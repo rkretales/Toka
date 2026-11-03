@@ -5,10 +5,11 @@ import { ThemeToggle } from '../app/ThemeToggle'
 import { useSignOut, useStaffMember, type StaffRole } from './auth'
 
 /** Each Role sees only the screens it may use; the API enforces the same rules. */
-const staffNavigation: { to: '/staff' | '/staff/floor' | '/staff/guests' | '/staff/menu' | '/staff/costing' | '/staff/sold-out'; label: string; roles: StaffRole[] }[] = [
+const staffNavigation: { to: '/staff' | '/staff/floor' | '/staff/guests' | '/staff/kitchen' | '/staff/menu' | '/staff/costing' | '/staff/sold-out'; label: string; roles: StaffRole[] }[] = [
   { to: '/staff', label: 'Today', roles: ['Manager', 'Host', 'Kitchen'] },
   { to: '/staff/floor', label: 'Floor', roles: ['Manager', 'Host'] },
   { to: '/staff/guests', label: 'Guests', roles: ['Manager', 'Host'] },
+  { to: '/staff/kitchen', label: 'Kitchen', roles: ['Manager', 'Kitchen'] },
   { to: '/staff/menu', label: 'Menu', roles: ['Manager'] },
   { to: '/staff/costing', label: 'Costing', roles: ['Manager'] },
   { to: '/staff/sold-out', label: 'Sold out', roles: ['Manager', 'Kitchen'] },
