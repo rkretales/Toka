@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Toka.Api.Features.Payments;
+using Toka.Api.Platform;
 using Toka.Api.Platform.Data;
 
 namespace Toka.Api.Features.Bookings;
@@ -45,7 +46,21 @@ public sealed class BookingDepositHandler(TokaDbContext db, BookingEmails emails
     }
 }
 
-/// <summary>Releases Bookings whose Deposit was not paid in time (R18).</summary>
+/// <summary>Releases Bookings whose Deposit was not paid in time (R18), and tells host screens.</summary>
+public sealed class BookingHolds(TokaDbContext db, IFloorNotifier floor) : IExpiringHolds
+{
+    public async Task<int> ReleaseOverdueAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        var lapsed = await BookingLapses.LapseOverdueAsync(db, now, ct);
+        if (lapsed > 0)
+        {
+            await floor.BookingsChangedAsync(ct);
+        }
+
+        return lapsed;
+    }
+}
+
 public static class BookingLapses
 {
     public static async Task<int> LapseOverdueAsync(TokaDbContext db, DateTimeOffset now, CancellationToken ct)
@@ -82,34 +97,3 @@ public static class BookingLapses
     }
 }
 
-/// <summary>Checks every minute for unpaid Bookings past their hold.</summary>
-public sealed partial class BookingLapseSweeper(IServiceScopeFactory scopes, TimeProvider time, ILogger<BookingLapseSweeper> logger) : BackgroundService
-{
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), time);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
-        {
-            try
-            {
-                await using var scope = scopes.CreateAsyncScope();
-                var lapsed = await BookingLapses.LapseOverdueAsync(scope.ServiceProvider.GetRequiredService<TokaDbContext>(), time.GetUtcNow(), stoppingToken);
-                if (lapsed > 0)
-                {
-                    LogLapsed(logger, lapsed);
-                    await scope.ServiceProvider.GetRequiredService<IFloorNotifier>().BookingsChangedAsync(stoppingToken);
-                }
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                LogSweepFailed(logger, ex);
-            }
-        }
-    }
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "{Count} unpaid bookings lapsed")]
-    private static partial void LogLapsed(ILogger logger, int count);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Lapsing unpaid bookings failed; will retry")]
-    private static partial void LogSweepFailed(ILogger logger, Exception exception);
-}

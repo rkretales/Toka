@@ -12,6 +12,7 @@ using Toka.Api.Features.Payments;
 using Toka.Api.Features.Sales;
 using Toka.Api.Features.Settings;
 using Toka.Api.Features.Staff;
+using Toka.Api.Platform;
 using Toka.Api.Platform.Data;
 using Toka.Api.Platform.Email;
 using Toka.Api.Platform.Errors;
@@ -47,10 +48,15 @@ builder.Services.AddScoped<GuestBook>();
 builder.Services.AddScoped<GuestStats>();
 builder.Services.AddScoped<IGeocoder, DemoGeocoder>();
 builder.Services.AddScoped<BasketPricer>();
+builder.Services.AddScoped<OrderTaker>();
+builder.Services.AddScoped<IKitchenNotifier, KitchenNotifier>();
+builder.Services.AddScoped<IPaymentHandler, OrderPaymentHandler>();
 builder.Services.AddTokaEmail(builder.Configuration);
 builder.Services.AddScoped<IPaymentProvider, SimulatedPaymentProvider>();
 builder.Services.AddScoped<IPaymentHandler, BookingDepositHandler>();
-builder.Services.AddHostedService<BookingLapseSweeper>();
+builder.Services.AddHostedService<HoldSweeper>();
+builder.Services.AddScoped<IExpiringHolds, BookingHolds>();
+builder.Services.AddScoped<IExpiringHolds, OrderLapses>();
 
 var app = builder.Build();
 
@@ -76,6 +82,9 @@ app.MapBillEndpoints();
 app.MapGuestEndpoints();
 app.MapGuestPrivacyEndpoints();
 app.MapBasketEndpoints();
+app.MapOrderEndpoints();
+app.MapHub<OrderTrackingHub>(OrderTrackingHub.Path).AllowAnonymous();
+app.MapHub<KitchenHub>(KitchenHub.Path).RequireAuthorization(StaffPolicies.Kitchen);
 
 app.Run();
 
