@@ -10,7 +10,15 @@ public static class StaffAuthentication
     public static IServiceCollection AddStaffAuthentication(this IServiceCollection services, IHostEnvironment environment)
     {
         services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
-        services.AddStaffIdentity().AddSignInManager();
+        services.AddStaffIdentity().AddSignInManager().AddDefaultTokenProviders();
+
+        // A changed Role or a disabled account reaches open sessions within a minute.
+        services.AddOptions<SecurityStampValidatorOptions>().Configure<TimeProvider>((options, time) =>
+        {
+            options.ValidationInterval = TimeSpan.FromMinutes(1);
+            options.TimeProvider = time;
+        });
+        services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromDays(3));
 
         services.ConfigureApplicationCookie(options =>
         {
@@ -25,6 +33,8 @@ public static class StaffAuthentication
             // An API answers with status codes, not redirects to a login page.
             options.Events = new CookieAuthenticationEvents
             {
+                // Identity's own check, kept: a new security stamp (role change, disabled account) ends old sessions.
+                OnValidatePrincipal = SecurityStampValidator.ValidatePrincipalAsync,
                 OnRedirectToLogin = context => Problems
                     .Problem(StatusCodes.Status401Unauthorized, "auth.required", "Sign in to continue.")
                     .ExecuteAsync(context.HttpContext),

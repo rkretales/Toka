@@ -1,8 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using Toka.Api.Platform.Data;
 using Toka.Api.Platform.Errors;
 
 namespace Toka.Api.Features.Staff;
@@ -20,7 +18,6 @@ public static class StaffEndpoints
         staff.MapPost("/login", LoginAsync).AllowAnonymous().RequireRateLimiting(Platform.Hosting.SignInLimit);
         staff.MapPost("/logout", LogoutAsync).RequireAuthorization();
         staff.MapGet("/me", GetMeAsync).RequireAuthorization();
-        staff.MapGet("/users", ListUsersAsync).RequireAuthorization(StaffPolicies.Manage);
 
         if (configuration.GetValue<bool>("Demo:Enabled"))
         {
@@ -38,6 +35,14 @@ public static class StaffEndpoints
             // Hash anyway so an unknown address takes as long as a wrong password.
             users.PasswordHasher.HashPassword(new StaffUser { DisplayName = "" }, request.Password);
             return InvalidCredentials();
+        }
+
+        // A disabled account says so, but only to someone who knows its password.
+        if (StaffUserEndpoints.IsDisabled(user))
+        {
+            return await users.CheckPasswordAsync(user, request.Password)
+                ? Problems.Problem(StatusCodes.Status403Forbidden, "auth.disabled", "This account is disabled. Ask a Manager to restore it.")
+                : InvalidCredentials();
         }
 
         var result = await signIn.PasswordSignInAsync(user, request.Password, isPersistent: false, lockoutOnFailure: true);
@@ -86,17 +91,6 @@ public static class StaffEndpoints
         return roles is [var role]
             ? TypedResults.Ok(new StaffMember(user.DisplayName, user.Email!, role))
             : Problems.Problem(StatusCodes.Status403Forbidden, "auth.no_role", "Your account has no role. Ask a manager to assign one.");
-    }
-
-    private static async Task<Ok<List<StaffMember>>> ListUsersAsync(TokaDbContext db, CancellationToken ct)
-    {
-        var members = await (
-            from user in db.Users
-            join userRole in db.UserRoles on user.Id equals userRole.UserId
-            join role in db.Roles on userRole.RoleId equals role.Id
-            orderby user.DisplayName
-            select new StaffMember(user.DisplayName, user.Email!, role.Name!)).ToListAsync(ct);
-        return TypedResults.Ok(members);
     }
 
     private static IResult InvalidCredentials() =>

@@ -82,6 +82,7 @@ app.UseCsrfHeaderCheck();
 
 app.MapDefaultEndpoints();
 app.MapStaffEndpoints(app.Configuration);
+app.MapStaffUserEndpoints();
 app.MapSettingsEndpoints();
 app.MapMenuEndpoints();
 app.MapSetMenuEndpoints();
