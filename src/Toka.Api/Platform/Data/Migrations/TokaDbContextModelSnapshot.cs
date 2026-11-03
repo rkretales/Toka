@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using NpgsqlTypes;
 using Toka.Api.Platform.Data;
 
 #nullable disable
@@ -21,6 +22,7 @@ namespace Toka.Api.Platform.Data.Migrations
                 .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
@@ -206,6 +208,389 @@ namespace Toka.Api.Platform.Data.Migrations
                         .HasName("pk_staff_user_tokens");
 
                     b.ToTable("staff_user_tokens", (string)null);
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Bookings.Booking", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Allergies")
+                        .HasColumnType("integer")
+                        .HasColumnName("allergies");
+
+                    b.Property<string>("Area")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("area");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal>("DepositDue")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("deposit_due");
+
+                    b.Property<DateTimeOffset>("DepositLockAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deposit_lock_at");
+
+                    b.Property<decimal>("DepositPaid")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("deposit_paid");
+
+                    b.Property<string>("DietaryNotes")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("dietary_notes");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<string>("GuestEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("guest_email");
+
+                    b.Property<string>("GuestName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("guest_name");
+
+                    b.Property<string>("GuestPhone")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("guest_phone");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("language");
+
+                    b.Property<bool>("MadeByStaff")
+                        .HasColumnType("boolean")
+                        .HasColumnName("made_by_staff");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Occasion")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("occasion");
+
+                    b.Property<int>("PartySize")
+                        .HasColumnType("integer")
+                        .HasColumnName("party_size");
+
+                    b.Property<DateTimeOffset?>("PaymentDueBy")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("payment_due_by");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("reference");
+
+                    b.Property<string>("SeatingPreference")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("seating_preference");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bookings");
+
+                    b.HasIndex("Reference")
+                        .IsUnique()
+                        .HasDatabaseName("ix_bookings_reference");
+
+                    b.HasIndex("Area", "StartsAt")
+                        .HasDatabaseName("ix_bookings_area_starts_at");
+
+                    b.ToTable("bookings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bookings_party_size", "party_size BETWEEN 1 AND 12");
+                        });
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Bookings.BookingAssignment", b =>
+                {
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_id");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
+
+                    b.Property<NpgsqlRange<DateTimeOffset>>("Occupied")
+                        .HasColumnType("tstzrange")
+                        .HasColumnName("occupied");
+
+                    b.HasKey("BookingId", "ResourceId")
+                        .HasName("pk_booking_assignments");
+
+                    b.HasIndex("ResourceId")
+                        .HasDatabaseName("ix_booking_assignments_resource_id");
+
+                    b.ToTable("booking_assignments", (string)null);
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Bookings.ClosureDay", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Service")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("service");
+
+                    b.HasKey("Id")
+                        .HasName("pk_closures");
+
+                    b.HasIndex("Date", "Service")
+                        .IsUnique()
+                        .HasDatabaseName("ix_closures_date_service");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("Date", "Service"), false);
+
+                    b.ToTable("closures", (string)null);
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Bookings.CounterSeating", b =>
+                {
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.HasKey("StartsAt")
+                        .HasName("pk_counter_seatings");
+
+                    b.ToTable("counter_seatings", (string)null);
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Bookings.Resource", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Area")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("area");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("code");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("integer")
+                        .HasColumnName("height");
+
+                    b.Property<int>("Seats")
+                        .HasColumnType("integer")
+                        .HasColumnName("seats");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("integer")
+                        .HasColumnName("width");
+
+                    b.Property<int>("X")
+                        .HasColumnType("integer")
+                        .HasColumnName("x");
+
+                    b.Property<int>("Y")
+                        .HasColumnType("integer")
+                        .HasColumnName("y");
+
+                    b.HasKey("Id")
+                        .HasName("pk_resources");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_resources_code");
+
+                    b.ToTable("resources", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("2e2e3154-2e2e-2e2e-2e2e-2e2e2e2e2e2e"),
+                            Area = "DiningRoom",
+                            Code = "T1",
+                            Height = 8,
+                            Seats = 2,
+                            Width = 8,
+                            X = 6,
+                            Y = 6
+                        },
+                        new
+                        {
+                            Id = new Guid("2e2e3254-2e2e-2e2e-2e2e-2e2e2e2e2e2e"),
+                            Area = "DiningRoom",
+                            Code = "T2",
+                            Height = 8,
+                            Seats = 2,
+                            Width = 8,
+                            X = 6,
+                            Y = 20
+                        },
+                        new
+                        {
+                            Id = new Guid("2e2e3354-2e2e-2e2e-2e2e-2e2e2e2e2e2e"),
+                            Area = "DiningRoom",
+                            Code = "T3",
+                            Height = 8,
+                            Seats = 2,
+                            Width = 8,
+                            X = 6,
+                            Y = 34
+                        },
+                        new
+                        {
+                            Id = new Guid("2e2e3454-2e2e-2e2e-2e2e-2e2e2e2e2e2e"),
+                            Area = "DiningRoom",
+                            Code = "T4",
+                            Height = 8,
+                            Seats = 2,
+                            Width = 8,
+                            X = 6,
+                            Y = 48
+                        },
+                        new
+                        {
+                            Id = new Guid("2e2e3554-2e2e-2e2e-2e2e-2e2e2e2e2e2e"),
+                            Area = "DiningRoom",
+                            Code = "T5",
+                            Height = 8,
+                            Seats = 4,
+                            Width = 12,
+                            X = 24,
+                            Y = 6
+                        },
+                        new
+                        {
+                            Id = new Guid("2e2e3654-2e2e-2e2e-2e2e-2e2e2e2e2e2e"),
+                            Area = "DiningRoom",
+                            Code = "T6",
+                            Height = 8,
+                            Seats = 4,
+                            Width = 12,
+                            X = 24,
+                            Y = 22
+                        },
+                        new
+                        {
+                            Id = new Guid("2e2e3754-2e2e-2e2e-2e2e-2e2e2e2e2e2e"),
+                            Area = "DiningRoom",
+                            Code = "T7",
+                            Height = 8,
+                            Seats = 4,
+                            Width = 12,
+                            X = 40,
+                            Y = 6
+                        },
+                        new
+                        {
+                            Id = new Guid("2e2e3854-2e2e-2e2e-2e2e-2e2e2e2e2e2e"),
+                            Area = "DiningRoom",
+                            Code = "T8",
+                            Height = 8,
+                            Seats = 4,
+                            Width = 12,
+                            X = 40,
+                            Y = 22
+                        },
+                        new
+                        {
+                            Id = new Guid("2e2e3954-2e2e-2e2e-2e2e-2e2e2e2e2e2e"),
+                            Area = "DiningRoom",
+                            Code = "T9",
+                            Height = 8,
+                            Seats = 6,
+                            Width = 16,
+                            X = 24,
+                            Y = 40
+                        },
+                        new
+                        {
+                            Id = new Guid("2e303154-2e2e-2e2e-2e2e-2e2e2e2e2e2e"),
+                            Area = "DiningRoom",
+                            Code = "T10",
+                            Height = 8,
+                            Seats = 6,
+                            Width = 16,
+                            X = 44,
+                            Y = 40
+                        },
+                        new
+                        {
+                            Id = new Guid("2e656d55-2e2e-2e2e-2e2e-2e2e2e2e2e2e"),
+                            Area = "TatamiRoom",
+                            Code = "Ume",
+                            Height = 24,
+                            Seats = 10,
+                            Width = 32,
+                            X = 64,
+                            Y = 4
+                        },
+                        new
+                        {
+                            Id = new Guid("7374614d-2e75-2e2e-2e2e-2e2e2e2e2e2e"),
+                            Area = "TatamiRoom",
+                            Code = "Matsu",
+                            Height = 24,
+                            Seats = 10,
+                            Width = 32,
+                            X = 64,
+                            Y = 32
+                        });
                 });
 
             modelBuilder.Entity("Toka.Api.Features.Costing.DishRecipe", b =>
@@ -787,6 +1172,23 @@ namespace Toka.Api.Platform.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_staff_user_tokens_staff_users_user_id");
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Bookings.BookingAssignment", b =>
+                {
+                    b.HasOne("Toka.Api.Features.Bookings.Booking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_booking_assignments_bookings_booking_id");
+
+                    b.HasOne("Toka.Api.Features.Bookings.Resource", null)
+                        .WithMany()
+                        .HasForeignKey("ResourceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_booking_assignments_resources_resource_id");
                 });
 
             modelBuilder.Entity("Toka.Api.Features.Costing.DishRecipe", b =>

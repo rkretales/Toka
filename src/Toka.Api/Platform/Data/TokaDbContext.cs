@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Toka.Api.Features.Bookings;
 using Toka.Api.Features.Costing;
 using Toka.Api.Features.Menu;
 using Toka.Api.Features.Settings;
@@ -32,9 +33,20 @@ public sealed class TokaDbContext(DbContextOptions<TokaDbContext> options)
 
     public DbSet<DishRecipe> DishRecipes => Set<DishRecipe>();
 
+    public DbSet<Resource> Resources => Set<Resource>();
+
+    public DbSet<ClosureDay> Closures => Set<ClosureDay>();
+
+    public DbSet<Booking> Bookings => Set<Booking>();
+
+    public DbSet<BookingAssignment> BookingAssignments => Set<BookingAssignment>();
+
+    public DbSet<CounterSeating> CounterSeatings => Set<CounterSeating>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.HasPostgresExtension("btree_gist");
         builder.ApplyConfigurationsFromAssembly(typeof(TokaDbContext).Assembly);
     }
 }

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Toka.Api.Features.Bookings;
 using Toka.Api.Features.Costing;
 using Toka.Api.Features.Menu;
 using Toka.Api.Features.Settings;
@@ -25,6 +26,7 @@ builder.Services.AddScoped<RestaurantClock>();
 builder.Services.AddSignalR();
 builder.Services.AddScoped<MenuChanges>();
 builder.Services.AddScoped<DishCosts>();
+builder.Services.AddScoped<Availability>();
 
 var app = builder.Build();
 
@@ -41,6 +43,7 @@ app.MapSetMenuEndpoints();
 app.MapPublicMenuEndpoints();
 app.MapSoldOutEndpoints();
 app.MapCostingEndpoints();
+app.MapAvailabilityEndpoints();
 
 app.Run();
 

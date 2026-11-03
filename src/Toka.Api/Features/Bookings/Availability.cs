@@ -1,0 +1,97 @@
+using Microsoft.EntityFrameworkCore;
+using Toka.Api.Features.Menu;
+using Toka.Api.Features.Settings;
+using Toka.Api.Platform.Data;
+
+namespace Toka.Api.Features.Bookings;
+
+/// <summary>One bookable start time, as a guest or host sees it.</summary>
+public sealed record OfferedTime(Slot Slot, DateTimeOffset StartsAt, bool Available, int? SeatsLeft);
+
+/// <summary>
+/// Turns the Service Schedule into concrete instants and checks them against the booking rules and
+/// current capacity. It answers "what can I offer?"; the database still has the final word when a
+/// Booking is made (ADR 0002).
+/// </summary>
+public sealed class Availability(TokaDbContext db, RestaurantClock clock, TimeProvider time)
+{
+    public async Task<IReadOnlyList<OfferedTime>> OnAsync(DateOnly date, Area area, int partySize, bool byStaff, CancellationToken ct)
+    {
+        var schedule = await ScheduleAsync(date, ct);
+        var zone = await clock.TimeZoneAsync(ct);
+        var now = time.GetUtcNow();
+
+        var slots = schedule.SlotsOn(date, area)
+            .Select(slot => (Slot: slot, StartsAt: ToInstant(date, slot.Start, zone)))
+            .ToList();
+        if (slots.Count == 0)
+        {
+            return [];
+        }
+
+        var dayStart = slots[0].StartsAt;
+        var dayEnd = slots.Max(s => s.StartsAt + s.Slot.Length);
+        var capacity = await CapacityAsync(area, partySize, dayStart, dayEnd, ct);
+
+        return [.. slots.Select(s =>
+        {
+            var facts = new BookingRequestFacts(area, partySize, s.StartsAt, Allergens.None, byStaff);
+            var allowed = BookingRules.Check(facts, now).Count == 0;
+            var (free, seatsLeft) = capacity(s.StartsAt, s.StartsAt + s.Slot.Length);
+            return new OfferedTime(s.Slot, s.StartsAt, allowed && free, seatsLeft);
+        })];
+    }
+
+    public async Task<ServiceSchedule> ScheduleAsync(DateOnly date, CancellationToken ct)
+    {
+        var closures = await db.Closures.AsNoTracking().Where(c => c.Date == date).Select(c => new Closure(c.Date, c.Service)).ToListAsync(ct);
+        return ServiceSchedule.Standard(closures);
+    }
+
+    public static DateTimeOffset ToInstant(DateOnly date, TimeOnly localTime, TimeZoneInfo zone)
+    {
+        var local = date.ToDateTime(localTime, DateTimeKind.Unspecified);
+        return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(local, zone), TimeSpan.Zero);
+    }
+
+    /// <summary>Loads the day's occupancy once and answers per slot: is there room, and (Counter) how many seats left.</summary>
+    private async Task<Func<DateTimeOffset, DateTimeOffset, (bool Free, int? SeatsLeft)>> CapacityAsync(
+        Area area, int partySize, DateTimeOffset dayStart, DateTimeOffset dayEnd, CancellationToken ct)
+    {
+        if (area == Area.Counter)
+        {
+            var taken = await db.Bookings.AsNoTracking()
+                .Where(b => b.Area == Area.Counter && b.StartsAt >= dayStart && b.StartsAt < dayEnd && Booking.Holding.Contains(b.Status))
+                .GroupBy(b => b.StartsAt)
+                .Select(g => new { StartsAt = g.Key, Seats = g.Sum(b => b.PartySize) })
+                .ToDictionaryAsync(g => g.StartsAt, g => g.Seats, ct);
+            return (start, _) =>
+            {
+                var left = CounterSeating.Seats - taken.GetValueOrDefault(start);
+                return (left >= partySize, left);
+            };
+        }
+
+        var resources = await db.Resources.AsNoTracking().Where(r => r.Area == area && r.Seats >= partySize).Select(r => r.Id).ToListAsync(ct);
+        var occupied = await db.BookingAssignments.AsNoTracking()
+            .Where(a => resources.Contains(a.ResourceId) && a.Occupied.LowerBound < dayEnd && a.Occupied.UpperBound > dayStart)
+            .Select(a => new { a.ResourceId, From = a.Occupied.LowerBound, To = a.Occupied.UpperBound })
+            .ToListAsync(ct);
+        return (start, end) => (resources.Any(r => !occupied.Any(o => o.ResourceId == r && o.From < end && o.To > start)), null);
+    }
+}
+
+public static class AreaCodes
+{
+    public static bool TryParse(string? code, out Area area)
+    {
+        (var ok, area) = code switch
+        {
+            "dining-room" => (true, Area.DiningRoom),
+            "counter" => (true, Area.Counter),
+            "tatami-room" => (true, Area.TatamiRoom),
+            _ => (false, default),
+        };
+        return ok;
+    }
+}
