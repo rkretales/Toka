@@ -1,0 +1,67 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
+using Npgsql;
+using Testcontainers.PostgreSql;
+using Toka.Api.Platform.Data;
+
+namespace Toka.IntegrationTests.Infrastructure;
+
+/// <summary>
+/// Hosts the real API against a real PostgreSQL. One container is shared by the whole test run;
+/// each factory gets its own freshly migrated database, so test classes never see each other's data.
+/// </summary>
+public sealed class TokaApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    private static readonly Lazy<Task<PostgreSqlContainer>> SharedContainer = new(StartContainerAsync);
+
+    private string _connectionString = "";
+
+    /// <summary>The clock the API reads. Starts at a fixed instant; tests move it explicitly.</summary>
+    public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 11, 3, 9, 0, 0, TimeSpan.Zero));
+
+    public async ValueTask InitializeAsync()
+    {
+        var container = await SharedContainer.Value;
+        var database = $"toka_test_{Guid.NewGuid():N}";
+        await using (var admin = new NpgsqlConnection(container.GetConnectionString()))
+        {
+            await admin.OpenAsync();
+            await using var create = new NpgsqlCommand($"CREATE DATABASE \"{database}\"", admin);
+            await create.ExecuteNonQueryAsync();
+        }
+
+        _connectionString = new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = database }.ConnectionString;
+
+        await using var scope = Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<TokaDbContext>().Database.MigrateAsync();
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+        builder.UseSetting("ConnectionStrings:toka", _connectionString);
+        builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(Clock);
+        });
+    }
+
+    public T GetService<T>() where T : notnull => Services.GetRequiredService<T>();
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        GC.SuppressFinalize(this);
+    }
+
+    private static async Task<PostgreSqlContainer> StartContainerAsync()
+    {
+        var container = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await container.StartAsync();
+        return container;
+    }
+}

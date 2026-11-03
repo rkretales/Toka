@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <UserSecretsId>toka-migrations-0b7d3a91</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Toka.Api/Toka.Api.csproj" />
+    <ProjectReference Include="../Toka.ServiceDefaults/Toka.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+</Project>

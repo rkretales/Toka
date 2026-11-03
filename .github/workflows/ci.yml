@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (build and test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore Toka.slnx
+      - name: Build
+        run: dotnet build Toka.slnx --no-restore -c Release
+      # Integration tests start PostgreSQL with Testcontainers; the runner has Docker.
+      - name: Test
+        run: dotnet test --solution Toka.slnx --no-build -c Release

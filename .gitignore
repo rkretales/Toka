@@ -1,0 +1,13 @@
+bin/
+obj/
+artifacts/
+.vs/
+.idea/
+*.user
+TestResults/
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.local

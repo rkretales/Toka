@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Toka.Api/Toka.Api.csproj" />
+    <Project Path="src/Toka.AppHost/Toka.AppHost.csproj" />
+    <Project Path="src/Toka.MigrationService/Toka.MigrationService.csproj" />
+    <Project Path="src/Toka.ServiceDefaults/Toka.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Toka.IntegrationTests/Toka.IntegrationTests.csproj" />
+    <Project Path="tests/Toka.UnitTests/Toka.UnitTests.csproj" />
+  </Folder>
+</Solution>
