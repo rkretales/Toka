@@ -119,4 +119,23 @@ public sealed class DishCostTests
         FoodCost.Percent(cost: 7.34m, netPrice: 22.02m).ShouldBe(33.3m);
         FoodCost.Percent(cost: 1m, netPrice: 0m).ShouldBeNull();
     }
+
+    [Fact]
+    public void Over_target_is_judged_on_the_exact_ratio_not_the_rounded_one()
+    {
+        FoodCost.Percent(cost: 3.004m, netPrice: 10m).ShouldBe(30.0m);
+        FoodCost.Exceeds(cost: 3.004m, netPrice: 10m, targetPercent: 30m).ShouldBeTrue();
+        FoodCost.Exceeds(cost: 3m, netPrice: 10m, targetPercent: 30m).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_recipe_line_for_an_unknown_prep_recipe_makes_the_cost_incomplete()
+    {
+        var unknownPrep = Guid.NewGuid();
+
+        var cost = Book.CostOf([RecipeLine.OfPrep(unknownPrep, 1m)], March1);
+
+        cost.IsComplete.ShouldBeFalse();
+        cost.Unpriced.ShouldBe([unknownPrep]);
+    }
 }

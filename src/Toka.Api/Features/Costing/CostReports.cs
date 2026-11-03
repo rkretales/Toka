@@ -2,9 +2,32 @@ using Microsoft.EntityFrameworkCore;
 using Toka.Api.Common;
 using Toka.Api.Features.Menu;
 using Toka.Api.Platform.Data;
-using static Toka.Api.Features.Costing.RecipeEndpoints;
 
 namespace Toka.Api.Features.Costing;
+
+public sealed record DishCostRow(
+    Guid DishId,
+    LocalizedText Name,
+    MenuKind Kind,
+    decimal NetPrice,
+    bool HasRecipe,
+    decimal? Cost,
+    bool CostIsComplete,
+    decimal? FoodCostPercent,
+    decimal TargetFoodCostPercent,
+    bool OverTarget);
+
+public sealed record SetMenuCostRow(
+    Guid SetMenuId,
+    LocalizedText Name,
+    decimal NetPrice,
+    decimal? Cost,
+    bool CostIsComplete,
+    decimal? FoodCostPercent,
+    decimal TargetFoodCostPercent,
+    bool OverTarget);
+
+public sealed record CostReport(DateOnly On, IReadOnlyList<DishCostRow> Dishes, IReadOnlyList<SetMenuCostRow> SetMenus);
 
 /// <summary>Builds the Dish and Set Menu cost report used by the costing screen and Margin Alerts.</summary>
 internal static class CostReports
@@ -29,7 +52,8 @@ internal static class CostReports
             var target = d.Dish.TargetFoodCostPercent ?? settings.TargetFoodCostPercentFor(d.Kind);
             var cost = dishCosts.GetValueOrDefault(d.Dish.Id);
             var percent = cost is null ? null : FoodCost.Percent(cost.Amount, net);
-            return new DishCostRow(d.Dish.Id, d.Dish.Name, d.Kind, net, cost is not null, cost?.Amount, cost?.IsComplete ?? false, percent, target, percent > target);
+            var over = cost is not null && FoodCost.Exceeds(cost.Amount, net, target);
+            return new DishCostRow(d.Dish.Id, d.Dish.Name, d.Kind, net, cost is not null, cost?.Amount, cost?.IsComplete ?? false, percent, target, over);
         }).ToList();
 
         var setMenus = await db.SetMenus.AsNoTracking().Where(s => !s.IsArchived).OrderBy(s => s.GrossPricePerGuest).ToListAsync(ct);
@@ -40,9 +64,12 @@ internal static class CostReports
             var net = NetOf(s.GrossPricePerGuest, s.VatCategoryCode);
             var target = settings.TargetFoodCostPercentFor(MenuKind.Food);
             // R9: a Set Menu costs the sum of its Courses; unknown if any Course has no Recipe.
-            decimal? cost = s.Courses.All(c => courseCosts.ContainsKey(c.DishId)) ? s.Courses.Sum(c => courseCosts[c.DishId].Amount) : null;
+            var costed = s.Courses.All(c => courseCosts.ContainsKey(c.DishId));
+            decimal? cost = costed ? s.Courses.Sum(c => courseCosts[c.DishId].Amount) : null;
+            var complete = costed && s.Courses.All(c => courseCosts[c.DishId].IsComplete);
             var percent = cost is null ? null : FoodCost.Percent(cost.Value, net);
-            return new SetMenuCostRow(s.Id, s.Name, net, cost, percent, target, percent > target);
+            var over = cost is not null && FoodCost.Exceeds(cost.Value, net, target);
+            return new SetMenuCostRow(s.Id, s.Name, net, cost, complete, percent, target, over);
         }).ToList();
 
         return new CostReport(on, dishRows, setMenuRows);

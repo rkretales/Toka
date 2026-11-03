@@ -14,6 +14,9 @@ public static class PriceList
 
     public sealed record Parsed(IReadOnlyList<Entry> Entries, IReadOnlyList<InvalidLine> Invalid);
 
+    /// <summary>The same ceiling the price endpoints enforce.</summary>
+    public const decimal MaxPrice = 100_000m;
+
     public static Parsed Parse(string csv)
     {
         var entries = new List<Entry>();
@@ -34,7 +37,7 @@ public static class PriceList
             {
                 invalid.Add(new(lineNumber, "Expected three columns: name, price_per_unit, effective_from."));
             }
-            else if (!decimal.TryParse(fields[1], NumberStyles.Number, CultureInfo.InvariantCulture, out var price) || price < 0)
+            else if (!decimal.TryParse(fields[1], NumberStyles.Number, CultureInfo.InvariantCulture, out var price) || price < 0 || price > MaxPrice)
             {
                 invalid.Add(new(lineNumber, $"'{fields[1]}' is not a price."));
             }

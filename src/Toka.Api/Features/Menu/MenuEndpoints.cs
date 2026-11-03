@@ -32,7 +32,8 @@ public static class MenuEndpoints
         [property: Required] string VatCategory,
         string[]? Allergens,
         string[]? Channels,
-        int SortOrder = 0);
+        int SortOrder = 0,
+        [property: Range(1, 100)] decimal? TargetFoodCostPercent = null);
 
     public sealed record DishResponse(
         Guid Id,
@@ -45,7 +46,8 @@ public static class MenuEndpoints
         IReadOnlyList<string> Allergens,
         IReadOnlyList<string> Channels,
         int SortOrder,
-        bool IsArchived);
+        bool IsArchived,
+        decimal? TargetFoodCostPercent);
 
     public static IEndpointRouteBuilder MapMenuEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -176,6 +178,7 @@ public static class MenuEndpoints
         dish.Allergens = allergens;
         dish.Channels = channels;
         dish.SortOrder = request.SortOrder;
+        dish.TargetFoodCostPercent = request.TargetFoodCostPercent;
         return null;
     }
 }

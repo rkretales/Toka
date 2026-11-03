@@ -53,6 +53,30 @@ public sealed class MarginAlertTests(TokaApiFactory api) : IClassFixture<TokaApi
         history!.ShouldHaveSingleItem().PricePerUnit.ShouldBe(18m);
     }
 
+    [Fact]
+    public async Task A_dish_can_carry_its_own_target_instead_of_the_restaurant_default()
+    {
+        var client = await api.CreateStaffClientAsync(StaffRole.Manager);
+        var otoro = await IngredientAsync(client, "Otoro, premium", 120m);
+        var dish = await new MenuBuilder(client).DishAsync("Otoro tasting", "大トロ三種", ["fish"], grossPrice: 30m); // 43.6%
+        await RecipeAsync(client, dish.Id, otoro, 0.1m);
+
+        var update = await client.PutAsJsonAsync($"/api/staff/menu/dishes/{dish.Id}", new
+        {
+            sectionId = dish.SectionId,
+            name = dish.Name,
+            grossPrice = 30m,
+            vatCategory = "food",
+            allergens = new[] { "fish" },
+            channels = new[] { "dine-in" },
+            targetFoodCostPercent = 45m,
+        }, Ct);
+        update.EnsureSuccessStatusCode();
+
+        var alerts = await client.GetFromJsonAsync<List<AlertBody>>("/api/staff/costing/alerts", Ct);
+        alerts!.ShouldNotContain(a => a.Id == dish.Id);
+    }
+
     private static async Task<Guid> IngredientAsync(HttpClient client, string name, decimal price, decimal yieldPercent = 100m)
     {
         var response = await client.PostAsJsonAsync("/api/staff/costing/ingredients", new { name, unit = "kg", yieldPercent, pricePerUnit = price, effectiveFrom = LongAgo }, Ct);

@@ -85,8 +85,15 @@ public sealed record CostBook(IReadOnlyDictionary<Guid, IngredientCost> Ingredie
 
                 total += line.Quantity * unitCost.Value;
             }
-            else if (line.PrepRecipeId is { } prepId && Preps.TryGetValue(prepId, out var prep))
+            else if (line.PrepRecipeId is { } prepId)
             {
+                if (!Preps.TryGetValue(prepId, out var prep))
+                {
+                    // An unknown Prep Recipe cannot be costed; say so rather than count it as free.
+                    unpriced.Add(prepId);
+                    continue;
+                }
+
                 total += line.Quantity * Sum(prep.Lines, on, unpriced) / prep.OutputQuantity;
             }
         }
@@ -100,4 +107,8 @@ public static class FoodCost
     /// <summary>R2: Dish Cost as a percentage of Net Price, to one decimal; null when there is no price.</summary>
     public static decimal? Percent(decimal cost, decimal netPrice) =>
         netPrice <= 0 ? null : Math.Round(cost / netPrice * 100m, 1, MidpointRounding.AwayFromZero);
+
+    /// <summary>R11 on the exact ratio, so 30.04% against a 30% target is over even though it displays as 30.0%.</summary>
+    public static bool Exceeds(decimal cost, decimal netPrice, decimal targetPercent) =>
+        netPrice > 0 && cost / netPrice * 100m > targetPercent;
 }

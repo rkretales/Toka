@@ -33,6 +33,7 @@ internal sealed class DishPricing(string currency, IReadOnlyDictionary<string, d
             dish.Allergens.ToCodes(),
             dish.Channels.ToCodes(),
             dish.SortOrder,
-            dish.IsArchived);
+            dish.IsArchived,
+            dish.TargetFoodCostPercent);
     }
 }

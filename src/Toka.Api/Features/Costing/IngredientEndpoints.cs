@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Toka.Api.Features.Settings;
@@ -37,7 +38,7 @@ public static class IngredientEndpoints
         costing.MapPut("/ingredients/{id:guid}", UpdateAsync);
         costing.MapGet("/ingredients/{id:guid}/prices", HistoryAsync);
         costing.MapPost("/ingredients/{id:guid}/prices", AddPriceAsync);
-        costing.MapPost("/price-list", ImportAsync).Accepts<string>("text/csv");
+        costing.MapPost("/price-list", ImportAsync).Accepts<string>("text/csv").WithMetadata(new RequestSizeLimitAttribute(MaxPriceListBytes));
         return costing;
     }
 
@@ -117,13 +118,17 @@ public static class IngredientEndpoints
         return TypedResults.Created($"/api/staff/costing/ingredients/{id}/prices", new PriceResponse(request.EffectiveFrom, request.PricePerUnit));
     }
 
-    private static async Task<Ok<ImportResponse>> ImportAsync(HttpRequest http, TokaDbContext db, CancellationToken ct)
+    /// <summary>A supplier price list is a few hundred lines; anything near a megabyte is a mistake.</summary>
+    private const long MaxPriceListBytes = 1_000_000;
+
+    private static async Task<IResult> ImportAsync(HttpRequest http, TokaDbContext db, CancellationToken ct)
     {
         using var reader = new StreamReader(http.Body);
         var parsed = PriceList.Parse(await reader.ReadToEndAsync(ct));
 
-        var ingredients = await db.Ingredients.Where(i => !i.IsArchived).ToListAsync(ct);
-        var byName = ingredients.ToDictionary(i => i.Name.Trim(), StringComparer.OrdinalIgnoreCase);
+        // Names are matched case-insensitively; if two Ingredients share a name, the older one wins.
+        var ingredients = await db.Ingredients.Where(i => !i.IsArchived).OrderBy(i => i.Id).ToListAsync(ct);
+        var byName = ingredients.GroupBy(i => i.Name.Trim(), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var existing = (await db.IngredientPrices.Select(p => new { p.IngredientId, p.EffectiveFrom }).ToListAsync(ct))
             .Select(p => (p.IngredientId, p.EffectiveFrom))
             .ToHashSet();
@@ -146,7 +151,15 @@ public static class IngredientEndpoints
             }
         }
 
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return Problems.Conflict("costing.import_conflict", "Prices were changed while the list was being imported. Import it again.");
+        }
+
         return TypedResults.Ok(new ImportResponse(imported, unknown, parsed.Invalid));
     }
 

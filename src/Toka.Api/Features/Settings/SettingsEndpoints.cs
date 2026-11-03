@@ -9,12 +9,22 @@ namespace Toka.Api.Features.Settings;
 
 public static class SettingsEndpoints
 {
-    public sealed record SettingsResponse(string Name, string Currency, string TimeZone, IReadOnlyList<VatCategoryResponse> VatCategories);
+    public sealed record SettingsResponse(
+        string Name,
+        string Currency,
+        string TimeZone,
+        decimal FoodTargetPercent,
+        decimal DrinkTargetPercent,
+        IReadOnlyList<VatCategoryResponse> VatCategories);
 
     public sealed record VatCategoryResponse(string Code, string Name, decimal RatePercent);
 
     /// <summary>Currency is fixed once the restaurant has prices; changing it would silently relabel every amount.</summary>
-    public sealed record UpdateSettingsRequest([property: Required, StringLength(100)] string Name, [property: Required] string TimeZone);
+    public sealed record UpdateSettingsRequest(
+        [property: Required, StringLength(100)] string Name,
+        [property: Required] string TimeZone,
+        [property: Range(1, 100)] decimal? FoodTargetPercent = null,
+        [property: Range(1, 100)] decimal? DrinkTargetPercent = null);
 
     public sealed record UpdateVatCategoryRequest(
         [property: Required, StringLength(64)] string Name,
@@ -38,7 +48,7 @@ public static class SettingsEndpoints
             .OrderBy(c => c.Code)
             .Select(c => new VatCategoryResponse(c.Code, c.Name, c.RatePercent))
             .ToListAsync(ct);
-        return TypedResults.Ok(new SettingsResponse(restaurant.Name, restaurant.Currency, restaurant.TimeZone, categories));
+        return TypedResults.Ok(new SettingsResponse(restaurant.Name, restaurant.Currency, restaurant.TimeZone, restaurant.FoodTargetPercent, restaurant.DrinkTargetPercent, categories));
     }
 
     private static async Task<IResult> UpdateAsync(UpdateSettingsRequest request, TokaDbContext db, CancellationToken ct)
@@ -51,6 +61,8 @@ public static class SettingsEndpoints
         var restaurant = await db.RestaurantSettings.SingleAsync(ct);
         restaurant.Name = request.Name.Trim();
         restaurant.TimeZone = request.TimeZone;
+        restaurant.FoodTargetPercent = request.FoodTargetPercent ?? restaurant.FoodTargetPercent;
+        restaurant.DrinkTargetPercent = request.DrinkTargetPercent ?? restaurant.DrinkTargetPercent;
         await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();
     }

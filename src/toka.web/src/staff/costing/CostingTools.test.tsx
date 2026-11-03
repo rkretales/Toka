@@ -1,0 +1,105 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderApp } from '../../test/renderApp'
+import { server } from '../../test/server'
+import { signInAs } from '../../test/staffSession'
+
+const name = (en: string) => ({ en, ja: '' })
+
+describe('costing tools', () => {
+  let putRecipe: unknown
+  let postedCsv: string | undefined
+  let postedIngredient: unknown
+
+  beforeEach(() => {
+    signInAs('Manager')
+    putRecipe = undefined
+    postedCsv = undefined
+    postedIngredient = undefined
+    server.use(
+      http.get('/api/staff/settings', () => HttpResponse.json({ name: 'Tōka', currency: 'EUR', timeZone: 'Europe/Amsterdam', foodTargetPercent: 30, drinkTargetPercent: 25, vatCategories: [] })),
+      http.get('/api/staff/costing/dish-costs', () =>
+        HttpResponse.json({
+          on: '2026-11-03',
+          dishes: [{ dishId: 'd1', name: name('Bream sashimi'), kind: 'food', netPrice: 22.02, hasRecipe: true, cost: 6, costIsComplete: true, foodCostPercent: 27.2, targetFoodCostPercent: 30, overTarget: false }],
+          setMenus: [{ setMenuId: 'm1', name: name('Autumn kaiseki'), netPrice: 114.68, cost: 31.2, costIsComplete: true, foodCostPercent: 27.2, targetFoodCostPercent: 30, overTarget: false }],
+        }),
+      ),
+      http.get('/api/staff/costing/alerts', () => HttpResponse.json([])),
+      http.get('/api/staff/costing/ingredients', () => HttpResponse.json([{ id: 'i1', name: 'Sea bream, whole', unit: 'kg', yieldPercent: 45, currentPrice: 18, currentPriceFrom: '2026-01-01' }])),
+      http.get('/api/staff/costing/prep-recipes', () => HttpResponse.json([{ id: 'p1', name: 'Sushi rice', outputQuantity: 2, outputUnit: 'kg', lines: [] }])),
+      http.get('/api/staff/costing/recipes/d1', () => HttpResponse.json({ dishId: 'd1', lines: [{ ingredientId: 'i1', prepRecipeId: null, quantity: 0.15 }] })),
+      http.put('/api/staff/costing/recipes/d1', async ({ request }) => {
+        putRecipe = await request.json()
+        return new HttpResponse(null, { status: 204 })
+      }),
+      http.post('/api/staff/costing/price-list', async ({ request }) => {
+        postedCsv = await request.text()
+        return HttpResponse.json({ imported: 2, unknownIngredients: ['Wasabi root'], invalidLines: [{ line: 5, message: "'x' is not a price." }] })
+      }),
+      http.post('/api/staff/costing/ingredients', async ({ request }) => {
+        postedIngredient = await request.json()
+        return HttpResponse.json({ id: 'i2' }, { status: 201 })
+      }),
+    )
+  })
+
+  it('shows set menu costs next to dish costs', async () => {
+    await renderApp('/staff/costing')
+
+    const setMenus = await screen.findByRole('table', { name: 'Set menu costs' })
+    expect(within(setMenus).getByRole('row', { name: /Autumn kaiseki/ })).toHaveTextContent('27.2%')
+  })
+
+  it('edits a dish recipe line by line', async () => {
+    const user = userEvent.setup()
+    await renderApp('/staff/costing')
+
+    await user.click(await screen.findByRole('button', { name: 'Recipe for Bream sashimi' }))
+    const form = await screen.findByRole('form', { name: 'Recipe: Bream sashimi' })
+    expect(await within(form).findByDisplayValue('0.15')).toBeInTheDocument()
+
+    await user.click(within(form).getByRole('button', { name: 'Add line' }))
+    const items = within(form).getAllByLabelText('Item')
+    await user.selectOptions(items[1], 'prep:p1')
+    await user.type(within(form).getAllByLabelText('Quantity')[1], '0.05')
+    await user.click(within(form).getByRole('button', { name: 'Save recipe' }))
+
+    await vi.waitFor(() =>
+      expect(putRecipe).toEqual({
+        lines: [
+          { ingredientId: 'i1', prepRecipeId: null, quantity: 0.15 },
+          { ingredientId: null, prepRecipeId: 'p1', quantity: 0.05 },
+        ],
+      }),
+    )
+  })
+
+  it('imports a supplier price list and reports what it could not use', async () => {
+    const user = userEvent.setup()
+    await renderApp('/staff/costing')
+
+    const file = new File(['name,price_per_unit,effective_from\nSea bream,19,2026-11-01\n'], 'prices.csv', { type: 'text/csv' })
+    await user.upload(await screen.findByLabelText('Import supplier price list (CSV)'), file)
+
+    expect(await screen.findByRole('status')).toHaveTextContent('2 prices imported. Not found: Wasabi root. Line 5: \'x\' is not a price.')
+    expect(postedCsv).toContain('Sea bream,19,2026-11-01')
+  })
+
+  it('adds an ingredient with its first price', async () => {
+    const user = userEvent.setup()
+    await renderApp('/staff/costing')
+
+    await user.click(await screen.findByRole('button', { name: 'Add ingredient' }))
+    const form = screen.getByRole('form', { name: 'New ingredient' })
+    await user.type(within(form).getByLabelText('Name'), 'Yuzu')
+    await user.type(within(form).getByLabelText('Price per unit'), '28')
+    await user.clear(within(form).getByLabelText('Yield %'))
+    await user.type(within(form).getByLabelText('Yield %'), '50')
+    await user.click(within(form).getByRole('button', { name: 'Save ingredient' }))
+
+    await vi.waitFor(() => expect(postedIngredient).toEqual({ name: 'Yuzu', unit: 'kg', yieldPercent: 50, pricePerUnit: 28, effectiveFrom: '2026-11-03' }))
+  })
+})

@@ -28,6 +28,7 @@ describe('costing screen', () => {
     signInAs('Manager')
     posted = undefined
     server.use(
+      http.get('/api/staff/settings', () => HttpResponse.json({ name: 'Tōka', currency: 'EUR', timeZone: 'Europe/Amsterdam', foodTargetPercent: 30, drinkTargetPercent: 25, vatCategories: [] })),
       http.get('/api/staff/costing/dish-costs', () => HttpResponse.json(report)),
       http.get('/api/staff/costing/alerts', () => HttpResponse.json(alerts)),
       http.get('/api/staff/costing/ingredients', () => HttpResponse.json(ingredients)),

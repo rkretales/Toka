@@ -2,22 +2,20 @@ import { TriangleAlert } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 import { ApiProblem, fieldErrorsOf } from '../../app/api'
 import { TextField } from '../ui/fields'
-import { usePricePreview, useSavePrice, type Ingredient, type NewPrice } from './costingApi'
+import { formatPercent as percent, parseAmount, usePricePreview, useSavePrice, type Ingredient, type NewPrice } from './costingApi'
 
-const todayIso = () => new Date().toISOString().slice(0, 10)
-const percent = (value: number | null) => (value === null ? '—' : `${value.toFixed(1)}%`)
 
 /** A new price is checked against every recipe that uses it before it is saved (R11). */
-export function NewPriceForm({ ingredient, onDone }: { ingredient: Ingredient; onDone: () => void }) {
+export function NewPriceForm({ ingredient, today, onDone }: { ingredient: Ingredient; today: string; onDone: () => void }) {
   const titleId = useId()
   const impactId = useId()
   const preview = usePricePreview(ingredient.id)
   const save = useSavePrice(ingredient.id)
   const [price, setPrice] = useState('')
-  const [from, setFrom] = useState(todayIso)
+  const [from, setFrom] = useState(today)
   const [checked, setChecked] = useState<NewPrice | null>(null)
 
-  const current: NewPrice = { pricePerUnit: Number(price), effectiveFrom: from }
+  const current: NewPrice = { pricePerUnit: parseAmount(price), effectiveFrom: from }
   const stillChecked = checked !== null && checked.pricePerUnit === current.pricePerUnit && checked.effectiveFrom === current.effectiveFrom
   const errors = { ...fieldErrorsOf(preview.error), ...fieldErrorsOf(save.error) }
   const failure = [preview.error, save.error].find((e) => e instanceof ApiProblem && Object.keys(e.errors).length === 0) as ApiProblem | undefined

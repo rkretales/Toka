@@ -46,7 +46,7 @@ Guests have no accounts. A Manage Link authorises one Booking or Quote (ADR 0006
 - R6. An Ingredient's price on date D is the latest Price History entry effective on or before D.
 - R7. Usable unit cost = purchase unit price ÷ Yield. A Recipe line costs quantity × usable unit cost.
 - R8. A Prep Recipe costs per unit of its output quantity. Recipes can use Prep Recipes one level deep; a Prep Recipe cannot use a Prep Recipe.
-- R9. A Set Menu's Dish Cost is the sum of its Courses' Dish Costs. A Drink by the glass costs bottle cost ÷ pours.
+- R9. A Set Menu's Dish Cost is the sum of its Courses' Dish Costs. A Drink by the glass costs bottle cost ÷ pours: its Recipe uses 1/pours of the bottle Ingredient (1/7 for a 100 ml glass from 720 ml).
 - R10. Every sold line stores a Cost Snapshot (ADR 0004).
 - R11. A Margin Alert exists while a Dish's current Food Cost % exceeds its Target Food Cost % (category default: Food 30%, Drink 25%; per-Dish override). Saving a price returns the Dishes it would push over target before it is confirmed.
 

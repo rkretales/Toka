@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Toka.Api.Features.Menu;
 using Toka.Api.Features.Settings;
 using Toka.Api.Platform.Data;
 using Toka.Api.Platform.Errors;
@@ -17,6 +16,7 @@ public static class RecipeEndpoints
 
     public sealed record RecipeRequest([property: Required] LineRequest[] Lines);
 
+
     public sealed record PrepRecipeRequest(
         [property: Required, StringLength(120)] string Name,
         [property: Range(typeof(decimal), "0.0001", "10000")] decimal OutputQuantity,
@@ -26,22 +26,6 @@ public static class RecipeEndpoints
     public sealed record LineResponse(Guid? IngredientId, Guid? PrepRecipeId, decimal Quantity);
 
     public sealed record PrepRecipeResponse(Guid Id, string Name, decimal OutputQuantity, PurchaseUnit OutputUnit, IReadOnlyList<LineResponse> Lines);
-
-    public sealed record DishCostRow(
-        Guid DishId,
-        LocalizedText Name,
-        MenuKind Kind,
-        decimal NetPrice,
-        bool HasRecipe,
-        decimal? Cost,
-        bool CostIsComplete,
-        decimal? FoodCostPercent,
-        decimal TargetFoodCostPercent,
-        bool OverTarget);
-
-    public sealed record SetMenuCostRow(Guid SetMenuId, LocalizedText Name, decimal NetPrice, decimal? Cost, decimal? FoodCostPercent, decimal TargetFoodCostPercent, bool OverTarget);
-
-    public sealed record CostReport(DateOnly On, IReadOnlyList<DishCostRow> Dishes, IReadOnlyList<SetMenuCostRow> SetMenus);
 
     public static RouteGroupBuilder MapRecipeEndpoints(this RouteGroupBuilder costing)
     {

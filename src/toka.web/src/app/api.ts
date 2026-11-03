@@ -24,17 +24,21 @@ export function fieldErrorsOf(error: unknown): Record<string, string[]> {
 const unsafe = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 /** Fetches JSON from the Toka API. State-changing calls carry the header the API requires against CSRF. */
-export async function api<T>(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  init: { method?: string; body?: unknown; text?: { content: string; type: string }; headers?: Record<string, string> } = {},
+): Promise<T> {
   const method = init.method ?? 'GET'
   const headers: Record<string, string> = { Accept: 'application/json', ...init.headers }
   if (unsafe.has(method)) headers['X-Toka-Request'] = '1'
   if (init.body !== undefined) headers['Content-Type'] = 'application/json'
+  if (init.text) headers['Content-Type'] = init.text.type
 
   const response = await fetch(path, {
     method,
     headers,
     credentials: 'same-origin',
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    body: init.text ? init.text.content : init.body === undefined ? undefined : JSON.stringify(init.body),
   })
 
   if (!response.ok) {

@@ -55,12 +55,16 @@ public static class MarginEndpoints
         var before = await CostReports.BuildAsync(db, costs, request.EffectiveFrom, ct);
         var after = await CostReports.BuildAsync(db, costs.WithPrice(id, new PriceEntry(request.EffectiveFrom, request.PricePerUnit)), request.EffectiveFrom, ct);
 
-        var dishes = before.Dishes.Zip(after.Dishes)
-            .Where(pair => pair.First.Cost != pair.Second.Cost)
-            .Select(pair => new Affected("dish", pair.First.DishId, pair.First.Name, pair.First.FoodCostPercent, pair.Second.FoodCostPercent, pair.First.TargetFoodCostPercent, !pair.First.OverTarget && pair.Second.OverTarget));
-        var setMenus = before.SetMenus.Zip(after.SetMenus)
-            .Where(pair => pair.First.Cost != pair.Second.Cost)
-            .Select(pair => new Affected("set-menu", pair.First.SetMenuId, pair.First.Name, pair.First.FoodCostPercent, pair.Second.FoodCostPercent, pair.First.TargetFoodCostPercent, !pair.First.OverTarget && pair.Second.OverTarget));
+        var dishesAfter = after.Dishes.ToDictionary(d => d.DishId);
+        var setMenusAfter = after.SetMenus.ToDictionary(s => s.SetMenuId);
+        var dishes = before.Dishes
+            .Select(b => (Before: b, After: dishesAfter[b.DishId]))
+            .Where(pair => pair.Before.Cost != pair.After.Cost)
+            .Select(pair => new Affected("dish", pair.Before.DishId, pair.Before.Name, pair.Before.FoodCostPercent, pair.After.FoodCostPercent, pair.Before.TargetFoodCostPercent, !pair.Before.OverTarget && pair.After.OverTarget));
+        var setMenus = before.SetMenus
+            .Select(b => (Before: b, After: setMenusAfter[b.SetMenuId]))
+            .Where(pair => pair.Before.Cost != pair.After.Cost)
+            .Select(pair => new Affected("set-menu", pair.Before.SetMenuId, pair.Before.Name, pair.Before.FoodCostPercent, pair.After.FoodCostPercent, pair.Before.TargetFoodCostPercent, !pair.Before.OverTarget && pair.After.OverTarget));
 
         return TypedResults.Ok(new Preview(request.EffectiveFrom, [.. dishes.Concat(setMenus).OrderByDescending(a => a.CrossesTarget).ThenByDescending(a => a.FoodCostPercentAfter)]));
     }
