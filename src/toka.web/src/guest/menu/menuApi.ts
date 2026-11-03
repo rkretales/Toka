@@ -25,10 +25,15 @@ export type MenuChannel = 'dine-in' | 'online'
 export function usePublicMenu(channel: MenuChannel) {
   const queryClient = useQueryClient()
   // When the kitchen marks a dish Sold Out, open menus refetch rather than wait for staleness.
-  useEffect(
-    () => subscribe('/hubs/menu', 'DishAvailabilityChanged', () => void queryClient.invalidateQueries({ queryKey: ['menu'] })),
-    [queryClient],
-  )
+  useEffect(() => {
+    const refetch = () => void queryClient.invalidateQueries({ queryKey: ['menu'] })
+    const offAvailability = subscribe('/hubs/menu', 'DishAvailabilityChanged', refetch)
+    const offChanges = subscribe('/hubs/menu', 'MenuChanged', refetch)
+    return () => {
+      offAvailability()
+      offChanges()
+    }
+  }, [queryClient])
   return useQuery({
     queryKey: ['menu', channel],
     queryFn: () => api<PublicMenu>(`/api/menu?channel=${channel}`),

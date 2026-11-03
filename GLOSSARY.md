@@ -118,6 +118,10 @@ A Guest's recorded permission, with its time, to receive marketing.
 
 ## Menu
 
+**Menu Section**:
+A heading on the menu (Sashimi, Grill, Sake) under which Dishes are listed.
+_Avoid_: Category, course (a Course belongs to a Set Menu)
+
 **Dish**:
 A single item a guest can order, with a price, VAT category, Allergens and Recipe.
 _Avoid_: Item, product, SKU

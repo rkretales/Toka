@@ -22,6 +22,7 @@ This file is the single source of truth for how Tōka looks. If CSS or component
 - **Imagery:** there are no photographs and no illustrations. Type, rules and white space carry the page.
 
 **Staff app.**
+- **Language:** English only, as SPEC.md states; only the guest site is bilingual.
 - **Base:** the same ink and paper tokens, made cooler and more neutral.
 - **Type and density:** a single sans family, tabular numerals and a tight scale. Rows are 36px.
 - **Colour:** used only for state, always paired with an icon and a text label.

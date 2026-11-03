@@ -1,0 +1,122 @@
+import { useId, useState, type FormEvent } from 'react'
+import { ApiProblem, fieldErrorsOf } from '../../app/api'
+import { SelectField, TextField } from '../ui/fields'
+import { useArchiveDish, useSaveDish, useVatCategories, type AdminDish, type DishInput, type MenuSection } from './menuAdminApi'
+
+type Props = {
+  dish?: AdminDish
+  sections: MenuSection[]
+  allergenCodes: readonly string[]
+  onDone: () => void
+}
+
+const channelOptions = [
+  { code: 'dine-in', label: 'In the restaurant' },
+  { code: 'online', label: 'Delivery and takeaway' },
+]
+
+export function DishForm({ dish, sections, allergenCodes, onDone }: Props) {
+  const vatCategories = useVatCategories()
+  const save = useSaveDish()
+  const archive = useArchiveDish()
+  const titleId = useId()
+  const [input, setInput] = useState<DishInput>(() => ({
+    sectionId: dish?.sectionId ?? sections[0]?.id ?? '',
+    name: dish?.name ?? { en: '', ja: '' },
+    description: dish?.description ?? { en: '', ja: '' },
+    grossPrice: dish?.grossPrice.amount ?? 0,
+    vatCategory: dish?.vatCategory ?? 'food',
+    allergens: dish?.allergens ?? [],
+    channels: dish?.channels ?? ['dine-in', 'online'],
+  }))
+  const [price, setPrice] = useState(dish ? String(dish.grossPrice.amount) : '')
+  const errors = fieldErrorsOf(save.error)
+
+  const toggleIn = (list: string[], code: string) => (list.includes(code) ? list.filter((c) => c !== code) : [...list, code])
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    save.mutate({ id: dish?.id, input: { ...input, grossPrice: Number(price) } }, { onSuccess: onDone })
+  }
+
+  const generalError =
+    save.error instanceof ApiProblem && Object.keys(save.error.errors).length === 0 ? save.error.title : archive.error instanceof ApiProblem ? archive.error.detail ?? archive.error.title : null
+
+  return (
+    <form aria-labelledby={titleId} onSubmit={submit} noValidate className="h-fit space-y-3 border border-rule bg-surface p-4">
+      <h2 id={titleId} className="text-s-lg font-semibold">
+        {dish ? `Edit ${dish.name.en}` : 'New dish'}
+      </h2>
+
+      <SelectField label="Menu section" value={input.sectionId} onChange={(e) => setInput({ ...input, sectionId: e.target.value })} errors={errors.sectionId}>
+        {sections.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name.en}
+          </option>
+        ))}
+      </SelectField>
+      <TextField label="Name (English)" value={input.name.en} onChange={(e) => setInput({ ...input, name: { ...input.name, en: e.target.value } })} errors={errors['name.en'] ?? errors.name} />
+      <TextField label="Name (Japanese)" lang="ja" value={input.name.ja} onChange={(e) => setInput({ ...input, name: { ...input.name, ja: e.target.value } })} errors={errors['name.ja']} />
+      <TextField label="Description (English)" value={input.description.en} onChange={(e) => setInput({ ...input, description: { ...input.description, en: e.target.value } })} />
+      <TextField label="Description (Japanese)" lang="ja" value={input.description.ja} onChange={(e) => setInput({ ...input, description: { ...input.description, ja: e.target.value } })} />
+      <div className="grid grid-cols-2 gap-3">
+        <TextField label="Price incl. VAT" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} errors={errors.grossPrice} />
+        <SelectField label="VAT category" value={input.vatCategory} onChange={(e) => setInput({ ...input, vatCategory: e.target.value })} errors={errors.vatCategory}>
+          {(vatCategories.data ?? [{ code: input.vatCategory, name: input.vatCategory, ratePercent: 0 }]).map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.name} {c.ratePercent ? `(${c.ratePercent}%)` : ''}
+            </option>
+          ))}
+        </SelectField>
+      </div>
+
+      <fieldset>
+        <legend className="font-medium">Allergens</legend>
+        <div className="mt-1 grid grid-cols-2 gap-x-3">
+          {allergenCodes.map((code) => (
+            <label key={code} className="flex min-h-6 items-center gap-2">
+              <input type="checkbox" checked={input.allergens.includes(code)} onChange={() => setInput({ ...input, allergens: toggleIn(input.allergens, code) })} />
+              {code}
+            </label>
+          ))}
+        </div>
+        {errors.allergens && <p className="mt-1 text-s-xs text-error">{errors.allergens[0]}</p>}
+      </fieldset>
+
+      <fieldset>
+        <legend className="font-medium">Sold</legend>
+        {channelOptions.map((c) => (
+          <label key={c.code} className="flex min-h-6 items-center gap-2">
+            <input type="checkbox" checked={input.channels.includes(c.code)} onChange={() => setInput({ ...input, channels: toggleIn(input.channels, c.code) })} />
+            {c.label}
+          </label>
+        ))}
+      </fieldset>
+
+      {generalError && (
+        <p role="alert" className="text-error">
+          {generalError}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 pt-2">
+        <button type="submit" disabled={save.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
+          Save dish
+        </button>
+        <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-paper">
+          Cancel
+        </button>
+        {dish && (
+          <button
+            type="button"
+            disabled={archive.isPending}
+            onClick={() => archive.mutate(dish.id, { onSuccess: onDone })}
+            className="ml-auto h-8 rounded-sm px-3 text-error underline-offset-2 hover:underline disabled:opacity-60"
+          >
+            Remove from menu
+          </button>
+        )}
+      </div>
+    </form>
+  )
+}

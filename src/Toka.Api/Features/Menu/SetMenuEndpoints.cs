@@ -39,6 +39,7 @@ public static class SetMenuEndpoints
         setMenus.MapGet("/", ListAsync);
         setMenus.MapPost("/", CreateAsync);
         setMenus.MapPut("/{id:guid}", UpdateAsync);
+        setMenus.MapDelete("/{id:guid}", ArchiveAsync);
 
         return routes;
     }
@@ -49,7 +50,7 @@ public static class SetMenuEndpoints
         return TypedResults.Ok(await ToResponsesAsync(setMenus, db, ct));
     }
 
-    private static async Task<IResult> CreateAsync(SetMenuRequest request, TokaDbContext db, CancellationToken ct)
+    private static async Task<IResult> CreateAsync(SetMenuRequest request, TokaDbContext db, MenuChanges changes, CancellationToken ct)
     {
         var setMenu = new SetMenu { Name = request.Name.ToText(), Description = LocalizedText.Empty };
         if (await ApplyAsync(setMenu, request, db, ct) is { } invalid)
@@ -59,11 +60,12 @@ public static class SetMenuEndpoints
 
         db.SetMenus.Add(setMenu);
         await db.SaveChangesAsync(ct);
+        await changes.PublishAsync(ct);
         var response = (await ToResponsesAsync([setMenu], db, ct)).Single();
         return TypedResults.Created($"/api/staff/menu/set-menus/{setMenu.Id}", response);
     }
 
-    private static async Task<IResult> UpdateAsync(Guid id, SetMenuRequest request, TokaDbContext db, CancellationToken ct)
+    private static async Task<IResult> UpdateAsync(Guid id, SetMenuRequest request, TokaDbContext db, MenuChanges changes, CancellationToken ct)
     {
         var setMenu = await db.SetMenus.SingleOrDefaultAsync(s => s.Id == id, ct);
         if (setMenu is null)
@@ -77,17 +79,30 @@ public static class SetMenuEndpoints
         }
 
         await db.SaveChangesAsync(ct);
+        await changes.PublishAsync(ct);
         return TypedResults.Ok((await ToResponsesAsync([setMenu], db, ct)).Single());
+    }
+
+    private static async Task<IResult> ArchiveAsync(Guid id, TokaDbContext db, MenuChanges changes, CancellationToken ct)
+    {
+        var archived = await db.SetMenus.Where(s => s.Id == id).ExecuteUpdateAsync(s => s.SetProperty(m => m.IsArchived, true), ct);
+        if (archived == 0)
+        {
+            return Problems.NotFound("menu.set_menu_not_found", "There is no set menu with that id.");
+        }
+
+        await changes.PublishAsync(ct);
+        return TypedResults.NoContent();
     }
 
     private static async Task<IResult?> ApplyAsync(SetMenu setMenu, SetMenuRequest request, TokaDbContext db, CancellationToken ct)
     {
-        var dishIds = request.Courses.Select(c => c.DishId).ToList();
+        var dishIds = request.Courses.Select(c => c.DishId).Distinct().ToList();
         var available = await db.Dishes.Where(d => dishIds.Contains(d.Id) && !d.IsArchived).Select(d => d.Id).ToListAsync(ct);
         var missing = dishIds.Except(available).ToList();
         if (missing.Count > 0)
         {
-            return Problems.Validation("courses", $"These dishes are not on the menu: {string.Join(", ", missing)}.");
+            return Problems.Validation("courses", "Every course must be served by a dish that is on the menu.");
         }
 
         setMenu.Name = request.Name.ToText();

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../app/api'
 import type { Localized } from '../../app/types'
 
-type KitchenDish = { id: string; name: Localized; section: Localized; soldOut: boolean }
+type KitchenDish = { id: string; name: Localized; sectionId: string; section: Localized; soldOut: boolean }
 
 const boardKey = ['kitchen', 'dishes'] as const
 
@@ -19,7 +19,7 @@ export function SoldOutPage() {
   if (board.isPending) return <p className="text-muted">Loading dishes…</p>
   if (board.isError) return <p role="alert">Dishes could not be loaded. Refresh to try again.</p>
 
-  const sections = Map.groupBy(board.data, (dish) => dish.section.en)
+  const sections = Map.groupBy(board.data, (dish) => dish.sectionId)
   const soldOutCount = board.data.filter((d) => d.soldOut).length
 
   return (
@@ -35,9 +35,9 @@ export function SoldOutPage() {
       <p className="mt-1 text-muted">Dishes come back automatically at the start of the next day.</p>
 
       <div className="mt-6 grid gap-x-8 gap-y-6 md:grid-cols-2 xl:grid-cols-3">
-        {[...sections].map(([section, dishes]) => (
-          <section key={section} aria-label={section}>
-            <h2 className="border-b border-rule pb-1 text-s-xs font-semibold tracking-wide text-muted uppercase">{section}</h2>
+        {[...sections].map(([sectionId, dishes]) => (
+          <section key={sectionId} aria-label={dishes[0].section.en}>
+            <h2 className="border-b border-rule pb-1 text-s-xs font-semibold tracking-wide text-muted uppercase">{dishes[0].section.en}</h2>
             <ul>
               {dishes.map((dish) => (
                 <li key={dish.id} className="flex h-9 items-center justify-between gap-3 border-b border-rule">

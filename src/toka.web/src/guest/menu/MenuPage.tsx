@@ -161,9 +161,10 @@ function DishRow({ dish }: { dish: PublicDish }) {
 }
 
 function AllergenLine({ allergens }: { allergens: Allergen[] }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
+  const { language } = useLocalized()
   if (allergens.length === 0) return null
-  const japanese = i18n.language === 'ja'
+  const japanese = language === 'ja'
   const names = allergens.map((a) => (japanese ? t(`allergen.${a}`) : t(`allergen.${a}`).toLowerCase()))
   return <p className="mt-1 text-g-sm text-muted">{t('menu.contains', { list: names.join(japanese ? '、' : ', ') })}</p>
 }

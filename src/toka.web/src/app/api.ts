@@ -16,6 +16,11 @@ export class ApiProblem extends Error {
   }
 }
 
+/** Server validation messages keyed by the JSON path of the field (for example `name.ja`). */
+export function fieldErrorsOf(error: unknown): Record<string, string[]> {
+  return error instanceof ApiProblem ? error.errors : {}
+}
+
 const unsafe = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 /** Fetches JSON from the Toka API. State-changing calls carry the header the API requires against CSRF. */

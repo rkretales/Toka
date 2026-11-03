@@ -8,8 +8,8 @@ import { server } from '../../test/server'
 import { signInAs } from '../../test/staffSession'
 
 const dishes = [
-  { id: 'd1', name: { en: 'Salmon nigiri', ja: '鮭握り' }, section: { en: 'Nigiri', ja: '握り' }, soldOut: false },
-  { id: 'd2', name: { en: 'Sea urchin gunkan', ja: '雲丹軍艦' }, section: { en: 'Nigiri', ja: '握り' }, soldOut: true },
+  { id: 'd1', name: { en: 'Salmon nigiri', ja: '鮭握り' }, sectionId: 's1', section: { en: 'Nigiri', ja: '握り' }, soldOut: false },
+  { id: 'd2', name: { en: 'Sea urchin gunkan', ja: '雲丹軍艦' }, sectionId: 's1', section: { en: 'Nigiri', ja: '握り' }, soldOut: true },
 ]
 
 describe('sold out board', () => {

@@ -89,6 +89,28 @@ public sealed class SetMenuTests(TokaApiFactory api) : IClassFixture<TokaApiFact
             .Single(s => s.Id == created.Id).Courses.Count.ShouldBe(2);
     }
 
+    [Fact]
+    public async Task A_dish_still_served_in_a_set_menu_cannot_be_archived_until_the_set_menu_is()
+    {
+        var client = await api.CreateStaffClientAsync(StaffRole.Manager);
+        var dish = await new MenuBuilder(client).DishAsync("Miso soup", "味噌汁", ["soybeans"]);
+        var setMenu = await (await client.PostAsJsonAsync("/api/staff/menu/set-menus", new
+        {
+            name = new { en = "Lunch set", ja = "昼の膳" },
+            kind = "kaiseki",
+            grossPricePerGuest = 48m,
+            courses = new[] { new { dishId = dish.Id } },
+        }, Ct)).Content.ReadFromJsonAsync<SetMenuBody>(Ct);
+
+        var blocked = await client.DeleteAsync($"/api/staff/menu/dishes/{dish.Id}", Ct);
+        blocked.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await blocked.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Code.ShouldBe("menu.dish_in_set_menu");
+
+        (await client.DeleteAsync($"/api/staff/menu/set-menus/{setMenu!.Id}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.GetFromJsonAsync<List<SetMenuBody>>("/api/staff/menu/set-menus", Ct))!.ShouldNotContain(s => s.Id == setMenu.Id);
+        (await client.DeleteAsync($"/api/staff/menu/dishes/{dish.Id}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
     private sealed record CourseBody(int Position, TextBody? CourseName, DishBody Dish);
 
     private sealed record SetMenuBody(Guid Id, TextBody Name, string Kind, MoneyBody GrossPricePerGuest, MoneyBody NetPricePerGuest, List<string> Allergens, List<CourseBody> Courses);

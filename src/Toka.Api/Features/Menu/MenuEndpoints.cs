@@ -86,7 +86,7 @@ public static class MenuEndpoints
         return TypedResults.Ok(dishes.Select(pricing.ToResponse).ToList());
     }
 
-    private static async Task<IResult> CreateDishAsync(DishRequest request, TokaDbContext db, CancellationToken ct)
+    private static async Task<IResult> CreateDishAsync(DishRequest request, TokaDbContext db, MenuChanges changes, CancellationToken ct)
     {
         var dish = new Dish { Name = request.Name.ToText(), Description = LocalizedText.Empty, VatCategoryCode = request.VatCategory };
         if (await ApplyAsync(dish, request, db, ct) is { } invalid)
@@ -96,11 +96,12 @@ public static class MenuEndpoints
 
         db.Dishes.Add(dish);
         await db.SaveChangesAsync(ct);
+        await changes.PublishAsync(ct);
         var pricing = await DishPricing.LoadAsync(db, ct);
         return TypedResults.Created($"/api/staff/menu/dishes/{dish.Id}", pricing.ToResponse(dish));
     }
 
-    private static async Task<IResult> UpdateDishAsync(Guid id, DishRequest request, TokaDbContext db, CancellationToken ct)
+    private static async Task<IResult> UpdateDishAsync(Guid id, DishRequest request, TokaDbContext db, MenuChanges changes, CancellationToken ct)
     {
         var dish = await db.Dishes.SingleOrDefaultAsync(d => d.Id == id, ct);
         if (dish is null)
@@ -114,14 +115,28 @@ public static class MenuEndpoints
         }
 
         await db.SaveChangesAsync(ct);
+        await changes.PublishAsync(ct);
         var pricing = await DishPricing.LoadAsync(db, ct);
         return TypedResults.Ok(pricing.ToResponse(dish));
     }
 
-    private static async Task<IResult> ArchiveDishAsync(Guid id, TokaDbContext db, CancellationToken ct)
+    private static async Task<IResult> ArchiveDishAsync(Guid id, TokaDbContext db, MenuChanges changes, CancellationToken ct)
     {
+        // A Set Menu must not keep serving a Dish that is off the menu; archive the Set Menu first.
+        var servedIn = await db.SetMenus.Where(s => !s.IsArchived && s.Courses.Any(c => c.DishId == id)).Select(s => s.Name.En).ToListAsync(ct);
+        if (servedIn.Count > 0)
+        {
+            return Problems.Conflict("menu.dish_in_set_menu", "This dish is still served in a set menu.", $"Remove it from: {string.Join(", ", servedIn)}.");
+        }
+
         var archived = await db.Dishes.Where(d => d.Id == id).ExecuteUpdateAsync(s => s.SetProperty(d => d.IsArchived, true), ct);
-        return archived == 0 ? Problems.NotFound("menu.dish_not_found", "There is no dish with that id.") : TypedResults.NoContent();
+        if (archived == 0)
+        {
+            return Problems.NotFound("menu.dish_not_found", "There is no dish with that id.");
+        }
+
+        await changes.PublishAsync(ct);
+        return TypedResults.NoContent();
     }
 
     /// <summary>Validates the references a request makes and copies it onto the Dish; returns a problem if invalid.</summary>
