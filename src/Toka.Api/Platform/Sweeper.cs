@@ -19,26 +19,26 @@ public sealed partial class Sweeper(IServiceScopeFactory scopes, TimeProvider ti
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
             await using var scope = scopes.CreateAsyncScope();
-            foreach (var holds in scope.ServiceProvider.GetServices<ISweep>())
+            foreach (var sweep in scope.ServiceProvider.GetServices<ISweep>())
             {
                 try
                 {
-                    var released = await holds.SweepAsync(time.GetUtcNow(), stoppingToken);
-                    if (released > 0)
+                    var swept = await sweep.SweepAsync(time.GetUtcNow(), stoppingToken);
+                    if (swept > 0)
                     {
-                        LogReleased(logger, released, holds.GetType().Name);
+                        LogSwept(logger, swept, sweep.GetType().Name);
                     }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    LogFailed(logger, holds.GetType().Name, ex);
+                    LogFailed(logger, sweep.GetType().Name, ex);
                 }
             }
         }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Swept {Count} records ({Kind})")]
-    private static partial void LogReleased(ILogger logger, int count, string kind);
+    private static partial void LogSwept(ILogger logger, int count, string kind);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Sweep failed ({Kind}); will retry")]
     private static partial void LogFailed(ILogger logger, string kind, Exception exception);

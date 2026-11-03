@@ -18,6 +18,8 @@ public static class StaffSeeder
 
     public static string DemoEmailFor(string role) => DemoUsers.Single(u => u.Role == role).Email;
 
+    public static bool IsDemoUser(string? email) => DemoUsers.Any(u => string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase));
+
     public static async Task SeedAsync(IServiceProvider services, string password)
     {
         var roles = services.GetRequiredService<RoleManager<IdentityRole<Guid>>>();

@@ -56,6 +56,17 @@ describe('staff users', () => {
     )
   })
 
+  it('sends an invitation again to someone who has not set a password', async () => {
+    server.use(http.get('/api/staff/users', () => HttpResponse.json([...users, { id: 'u5', name: 'Ola Berg', email: 'ola@toka.test', role: 'Host', disabled: false, invited: true }])))
+    const user = userEvent.setup()
+    await renderApp('/staff/users')
+
+    await user.click(await screen.findByRole('button', { name: 'Resend invitation to Ola Berg' }))
+
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/api/staff/users/u5/invitation', body: null }))
+    expect(screen.queryByRole('button', { name: 'Resend invitation to Mika Laine' })).not.toBeInTheDocument() // disabled
+  })
+
   it('invites someone by email', async () => {
     const user = userEvent.setup()
     await renderApp('/staff/users')

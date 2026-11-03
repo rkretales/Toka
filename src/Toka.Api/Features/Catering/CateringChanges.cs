@@ -88,6 +88,10 @@ public sealed class CateringChanges(TokaDbContext db, CateringQuotes quotes, IPa
 
             // Paid in full (even by the Deposit alone, after a big drop) means BalancePaid; otherwise a Balance is due.
             e.Status = e.Paid >= version.Gross ? CateringStatus.BalancePaid : CateringStatus.Confirmed;
+            if (e.Status == CateringStatus.Confirmed)
+            {
+                e.BalanceReminderSentAt = null; // a Balance due again earns a reminder again
+            }
             await db.SaveChangesAsync(cancellation);
             return new ChangeOutcome(e, null, refund);
         }, ct);

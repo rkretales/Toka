@@ -206,6 +206,20 @@ public sealed class CateringEventTests(TokaApiFactory api) : IClassFixture<TokaA
         rows!.Single(r => r.Id == id).BalanceOverdue.ShouldBeTrue();
     }
 
+    [Fact]
+    public async Task A_balance_already_past_due_gets_no_due_soon_email_but_shows_overdue()
+    {
+        var (token, id) = await QuotedAsync(api.DaysAhead(6), 20, 40m, "late.balance@example.com"); // the balance was due yesterday
+        await PayAsync((await AcceptAsync(token)).PaymentId);
+
+        api.Clock.Advance(TimeSpan.FromMinutes(2)); // a sweep runs
+        await Task.Delay(500, Ct);
+
+        api.Emails.SentTo("late.balance@example.com").ShouldNotContain(m => m.Subject.Contains("balance", StringComparison.OrdinalIgnoreCase));
+        var manager = await api.CreateStaffClientAsync(StaffRole.Manager);
+        (await manager.GetFromJsonAsync<List<StaffRow>>("/api/staff/catering", Ct))!.Single(r => r.Id == id).BalanceOverdue.ShouldBeTrue();
+    }
+
     private static async Task<T> EventuallyAsync<T>(Func<T?> probe)
         where T : class
     {

@@ -19,7 +19,8 @@ export function UsersPage() {
     mutationFn: ({ id, disabled }: { id: string; disabled: boolean }) => api<void>(`/api/staff/users/${id}/${disabled ? 'disable' : 'enable'}`, { method: 'POST' }),
     onSettled: refresh,
   })
-  const failed = changeRole.error ?? setDisabled.error
+  const resend = useMutation({ mutationFn: (id: string) => api<void>(`/api/staff/users/${id}/invitation`, { method: 'POST' }) })
+  const failed = changeRole.error ?? setDisabled.error ?? resend.error
 
   return (
     <div className="space-y-8">
@@ -72,6 +73,11 @@ export function UsersPage() {
                   </td>
                   <td className="py-1">{own ? 'You' : u.disabled ? 'Disabled' : u.invited ? 'Invited' : 'Active'}</td>
                   <td className="py-1 text-right">
+                    {!own && u.invited && !u.disabled && (
+                      <button type="button" onClick={() => resend.mutate(u.id)} className="mr-2 h-8 rounded-sm border border-rule px-2 text-s-xs">
+                        Resend invitation to {u.name}
+                      </button>
+                    )}
                     {!own && (
                       <button
                         type="button"
@@ -88,6 +94,7 @@ export function UsersPage() {
           </tbody>
         </table>
         {users.isError && <p role="alert">Users could not be loaded.</p>}
+        {resend.isSuccess && <p role="status">A new invitation is on its way.</p>}
       </section>
       <InviteForm onInvited={refresh} />
     </div>

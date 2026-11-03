@@ -6,7 +6,7 @@ import { expectNoAxeViolations } from '../../test/axe'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
 
-const link = '/staff/set-password?email=mika%40toka.test&token=abc_123'
+const link = '/staff/set-password#email=mika%40toka.test&token=abc_123'
 
 describe('set password', () => {
   it('sets a password from the invitation link and points to sign-in', async () => {

@@ -1,11 +1,16 @@
 import { useMutation } from '@tanstack/react-query'
-import { Link, useSearch } from '@tanstack/react-router'
+import { Link, useLocation } from '@tanstack/react-router'
 import { useId, useState, type FormEvent } from 'react'
 import { api, ApiProblem, fieldErrorsOf } from '../../app/api'
 
-/** Where an invitation link lands: the new User chooses their own password, once. */
+/**
+ * Where an invitation link lands: the new User chooses their own password, once. The email and
+ * token arrive in the URL fragment, which the browser never sends to a server.
+ */
 export function SetPasswordPage() {
-  const { email, token } = useSearch({ from: '/staff/set-password' })
+  const fragment = new URLSearchParams(useLocation({ select: (location) => location.hash }))
+  const email = fragment.get('email') ?? ''
+  const token = fragment.get('token') ?? ''
   const [password, setPassword] = useState('')
   const [repeat, setRepeat] = useState('')
   const [mismatch, setMismatch] = useState(false)

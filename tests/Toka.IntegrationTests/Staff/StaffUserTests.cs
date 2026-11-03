@@ -66,6 +66,37 @@ public sealed partial class StaffUserTests(TokaApiFactory api) : IClassFixture<T
     }
 
     [Fact]
+    public async Task A_lost_or_spoilt_invitation_can_be_sent_again()
+    {
+        var manager = await api.CreateStaffClientAsync(StaffRole.Manager);
+        var invite = await manager.PostAsJsonAsync("/api/staff/users", new { name = "Ola Berg", email = "ola@toka.test", role = "Host" }, Ct);
+        var id = (await invite.Content.ReadFromJsonAsync<IdBody>(Ct))!.Id;
+        (await manager.PutAsJsonAsync($"/api/staff/users/{id}/role", new { role = "Kitchen" }, Ct)).EnsureSuccessStatusCode(); // spoils the first link
+        var first = SetPasswordLink().Match(api.Emails.SentTo("ola@toka.test")[0].Body).Groups["token"].Value;
+
+        (await manager.PostAsync($"/api/staff/users/{id}/invitation", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var second = SetPasswordLink().Match(api.Emails.SentTo("ola@toka.test")[^1].Body).Groups["token"].Value;
+        (await api.CreateApiClient().PostAsJsonAsync("/api/staff/set-password", new { email = "ola@toka.test", token = first, password = NewPassword }, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await api.CreateApiClient().PostAsJsonAsync("/api/staff/set-password", new { email = "ola@toka.test", token = second, password = NewPassword }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await manager.PostAsync($"/api/staff/users/{id}/invitation", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.Conflict); // active now
+    }
+
+    [Fact]
+    public async Task The_demo_keeps_its_own_accounts_and_invites_only_example_addresses()
+    {
+        var manager = await api.CreateStaffClientAsync(StaffRole.Manager);
+        var lena = (await manager.GetFromJsonAsync<List<UserRow>>("/api/staff/users", Ct))!.Single(u => u.Email == "lena.fischer@toka.test");
+
+        var change = await manager.PostAsync($"/api/staff/users/{lena.Id}/disable", null, Ct);
+        var stranger = await manager.PostAsJsonAsync("/api/staff/users", new { name = "Stranger", email = "someone@gmail.com", role = "Host" }, Ct);
+
+        change.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await change.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Code.ShouldBe("staff.demo_user");
+        stranger.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task A_manager_cannot_lock_themselves_out()
     {
         var manager = await api.CreateStaffClientAsync(StaffRole.Manager);
@@ -107,7 +138,7 @@ public sealed partial class StaffUserTests(TokaApiFactory api) : IClassFixture<T
         return client;
     }
 
-    [GeneratedRegex(@"/staff/set-password\?email=(?<email>[^&\s]+)&token=(?<token>[A-Za-z0-9_-]+)")]
+    [GeneratedRegex(@"/staff/set-password#email=(?<email>[^&\s]+)&token=(?<token>[A-Za-z0-9_-]+)")]
     private static partial Regex SetPasswordLink();
 
     private sealed record IdBody(Guid Id);

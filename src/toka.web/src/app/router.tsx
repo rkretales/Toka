@@ -141,10 +141,6 @@ const usersRoute = createRoute({
 const setPasswordRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/staff/set-password',
-  validateSearch: (search: Record<string, unknown>): { email: string; token: string } => ({
-    email: typeof search.email === 'string' ? search.email : '',
-    token: typeof search.token === 'string' ? search.token : '',
-  }),
   component: lazyRouteComponent(() => import('../staff/users/SetPasswordPage'), 'SetPasswordPage'),
 })
 

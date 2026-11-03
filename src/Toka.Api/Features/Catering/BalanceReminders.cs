@@ -10,7 +10,7 @@ namespace Toka.Api.Features.Catering;
 /// in the same transaction that picks the event, and the email goes after the commit, so two app
 /// instances never remind twice and a failed email is logged, not retried into spam.
 /// </summary>
-public sealed class BalanceReminders(TokaDbContext db, RestaurantClock clock, CateringEmails emails) : ISweep
+public sealed class BalanceReminders(TokaDbContext db, RestaurantClock clock, CateringQuotes quotes, CateringEmails emails) : ISweep
 {
     public async Task<int> SweepAsync(DateTimeOffset now, CancellationToken ct)
     {
@@ -22,16 +22,16 @@ public sealed class BalanceReminders(TokaDbContext db, RestaurantClock clock, Ca
             db.ChangeTracker.Clear();
             due.Clear();
             var events = await db.CateringEvents
-                .FromSql($"SELECT * FROM catering_events WHERE status = 'Confirmed' AND balance_reminder_sent_at IS NULL FOR UPDATE SKIP LOCKED")
-                .Where(e => e.EventDate <= lastEventDate)
+                .FromSql($"SELECT * FROM catering_events WHERE status = 'Confirmed' AND balance_reminder_sent_at IS NULL AND event_date <= {lastEventDate} FOR UPDATE SKIP LOCKED")
                 .ToListAsync(cancellation);
             foreach (var e in events)
             {
-                var latest = await db.QuoteVersions.AsNoTracking().IgnoreAutoIncludes().Where(v => v.EventId == e.Id).MaxAsync(v => v.Gross, cancellation);
+                // Marked either way, so it is looked at once; a Balance already overdue is for staff to chase, not "due soon".
                 e.BalanceReminderSentAt = now;
-                if (latest - e.Paid > 0)
+                var balance = (await quotes.LatestAsync(e.Id, cancellation))!.Gross - e.Paid;
+                if (balance > 0 && today <= CateringRules.BalanceDueOn(e.EventDate))
                 {
-                    due.Add((e, latest - e.Paid));
+                    due.Add((e, balance));
                 }
             }
 

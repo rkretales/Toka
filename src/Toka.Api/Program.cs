@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using Toka.Api.Features.Bookings;
@@ -34,7 +35,9 @@ builder.Services.AddDataProtection().SetApplicationName("Toka").PersistKeysToDbC
 builder.Services.AddStaffAuthentication(builder.Environment);
 builder.Services.AddScoped<RestaurantClock>();
 // SignalR speaks the same JSON as the API: enums as kebab-case strings.
-builder.Services.AddSignalR().AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower)));
+builder.Services.AddSingleton<HubSessions>();
+builder.Services.AddSingleton<HubSessionFilter>();
+builder.Services.AddSignalR(options => options.AddFilter<HubSessionFilter>()).AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower)));
 builder.Services.AddScoped<MenuChanges>();
 builder.Services.AddScoped<DishCosts>();
 builder.Services.AddScoped<Availability>();

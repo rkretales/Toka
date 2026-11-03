@@ -40,9 +40,13 @@ public static class StaffEndpoints
         // A disabled account says so, but only to someone who knows its password.
         if (StaffUserEndpoints.IsDisabled(user))
         {
-            return await users.CheckPasswordAsync(user, request.Password)
-                ? Problems.Problem(StatusCodes.Status403Forbidden, "auth.disabled", "This account is disabled. Ask a Manager to restore it.")
-                : InvalidCredentials();
+            if (await users.CheckPasswordAsync(user, request.Password))
+            {
+                return Problems.Problem(StatusCodes.Status403Forbidden, "auth.disabled", "This account is disabled. Ask a Manager to restore it.");
+            }
+
+            await users.AccessFailedAsync(user);
+            return InvalidCredentials();
         }
 
         var result = await signIn.PasswordSignInAsync(user, request.Password, isPersistent: false, lockoutOnFailure: true);
@@ -63,7 +67,7 @@ public static class StaffEndpoints
         }
 
         var user = await users.FindByEmailAsync(StaffSeeder.DemoEmailFor(roleName));
-        if (user is null)
+        if (user is null || StaffUserEndpoints.IsDisabled(user))
         {
             return Problems.NotFound("auth.demo_user_missing", "The demo user has not been seeded.");
         }

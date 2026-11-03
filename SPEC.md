@@ -112,6 +112,7 @@ JSON over HTTP under `/api`. Errors are RFC 9457 ProblemDetails (`application/pr
 | Orders | `POST /api/baskets/quote` · `POST /api/orders` · `GET /api/orders/track/{token}` · `GET /api/fulfilment-slots?date&method` |
 | Catering | `GET /api/catering/packages` · `POST /api/catering/enquiries` · `GET/PATCH/DELETE /api/catering/quotes/{token}` (view, guest count, cancel) · `POST /api/catering/quotes/{token}/accept` · `POST /api/catering/quotes/{token}/balance` |
 | Staff auth | `POST /api/staff/login` · `POST /api/staff/demo-login/{role}` (demo mode only) · `POST /api/staff/logout` · `GET /api/staff/me` |
+| Staff users | `GET/POST /api/staff/users` · `POST /api/staff/users/{id}/invitation` · `PUT /api/staff/users/{id}/role` · `POST /api/staff/users/{id}/disable` · `POST /api/staff/users/{id}/enable` · `POST /api/staff/set-password` (anonymous, the invitation link) |
 | Staff | `/api/staff/settings` · `/menu/dishes` · `/menu/set-menus` · `/costing/ingredients` · `/costing/recipes` · `/costing/alerts` · `/bookings` · `/floor/{date}` · `/waitlist` · `/bills` · `/guests` · `/orders` · `/kitchen` · `/catering` · `/reports/overview` · `/reports/menu-engineering` |
 | Live | SignalR `/hubs/kitchen` (staff), `/hubs/orders` (order tracking), `/hubs/floor` (hosts), `/hubs/menu` (Sold Out) |
 
