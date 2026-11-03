@@ -46,6 +46,9 @@ public sealed class Dish
 
     public int SortOrder { get; set; }
 
+    /// <summary>The restaurant day on which the kitchen marked this Dish Sold Out; it is back on the next day.</summary>
+    public DateOnly? SoldOutOn { get; set; }
+
     /// <summary>Archived Dishes leave the menu but stay referenced by past sales.</summary>
     public bool IsArchived { get; set; }
 }

@@ -236,6 +236,10 @@ namespace Toka.Api.Platform.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("section_id");
 
+                    b.Property<DateOnly?>("SoldOutOn")
+                        .HasColumnType("date")
+                        .HasColumnName("sold_out_on");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");

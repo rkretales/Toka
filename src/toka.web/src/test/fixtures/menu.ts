@@ -9,15 +9,15 @@ export const dineInMenu: PublicMenu = {
       name: { en: 'Sashimi', ja: 'お造り' },
       kind: 'food',
       dishes: [
-        { id: 'd1', name: { en: 'Sea bream, kelp-cured', ja: '鯛の昆布締め' }, description: { en: 'Cured overnight in kombu.', ja: '一晩昆布で締めた鯛。' }, grossPrice: eur(24), allergens: ['fish', 'soybeans'] },
-        { id: 'd2', name: { en: 'Hokkaido scallop', ja: '北海道産帆立' }, description: { en: '', ja: '' }, grossPrice: eur(22), allergens: ['molluscs', 'soybeans'] },
+        { id: 'd1', name: { en: 'Sea bream, kelp-cured', ja: '鯛の昆布締め' }, description: { en: 'Cured overnight in kombu.', ja: '一晩昆布で締めた鯛。' }, grossPrice: eur(24), allergens: ['fish', 'soybeans'], soldOut: false },
+        { id: 'd2', name: { en: 'Hokkaido scallop', ja: '北海道産帆立' }, description: { en: '', ja: '' }, grossPrice: eur(22), allergens: ['molluscs', 'soybeans'], soldOut: true },
       ],
     },
     {
       id: 's2',
       name: { en: 'Sweets', ja: '甘味' },
       kind: 'food',
-      dishes: [{ id: 'd3', name: { en: 'Yuzu sorbet', ja: '柚子シャーベット' }, description: { en: '', ja: '' }, grossPrice: eur(8), allergens: [] }],
+      dishes: [{ id: 'd3', name: { en: 'Yuzu sorbet', ja: '柚子シャーベット' }, description: { en: '', ja: '' }, grossPrice: eur(8), allergens: [], soldOut: false }],
     },
   ],
   setMenus: [

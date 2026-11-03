@@ -136,7 +136,7 @@ function MenuSectionBlock({ name, dishes }: { name: { en: string; ja: string }; 
 }
 
 function DishRow({ dish }: { dish: PublicDish }) {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { primary, secondary, otherLanguage } = useLocalized()
   const nameId = useId()
 
@@ -152,7 +152,10 @@ function DishRow({ dish }: { dish: PublicDish }) {
         {primary(dish.description) && <p className="mt-1 max-w-prose text-g-sm leading-relaxed text-muted">{primary(dish.description)}</p>}
         <AllergenLine allergens={dish.allergens} />
       </div>
-      <p className="tabular text-right">{formatMoney(dish.grossPrice, i18n.language)}</p>
+      <div className="text-right">
+        <p className={dish.soldOut ? 'tabular text-muted line-through' : 'tabular'}>{formatMoney(dish.grossPrice, i18n.language)}</p>
+        {dish.soldOut && <p className="mt-1 text-g-sm text-muted">{t('menu.soldOut')}</p>}
+      </div>
     </li>
   )
 }

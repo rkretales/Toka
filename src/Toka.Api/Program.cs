@@ -20,6 +20,8 @@ builder.Services.AddValidation();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower)));
 builder.Services.AddDataProtection().SetApplicationName("Toka").PersistKeysToDbContext<TokaDbContext>();
 builder.Services.AddStaffAuthentication(builder.Environment);
+builder.Services.AddScoped<RestaurantClock>();
+builder.Services.AddSignalR();
 
 var app = builder.Build();
 
@@ -34,6 +36,7 @@ app.MapSettingsEndpoints();
 app.MapMenuEndpoints();
 app.MapSetMenuEndpoints();
 app.MapPublicMenuEndpoints();
+app.MapSoldOutEndpoints();
 
 app.Run();
 

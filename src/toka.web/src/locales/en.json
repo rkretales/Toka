@@ -54,7 +54,8 @@
     "hidden_other": "{{count}} items hidden",
     "loading": "Loading the menu…",
     "error": "The menu could not be loaded. Please try again shortly.",
-    "allergenNote": "Allergens are declared for every dish. Tell us about allergies when you book; the kitchen will adapt what it can."
+    "allergenNote": "Allergens are declared for every dish. Tell us about allergies when you book; the kitchen will adapt what it can.",
+    "soldOut": "Sold out today"
   },
   "allergen": {
     "gluten": "Gluten",

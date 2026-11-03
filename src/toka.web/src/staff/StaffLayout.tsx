@@ -2,7 +2,13 @@ import { Link, Navigate, Outlet, useNavigate } from '@tanstack/react-router'
 import { LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { ThemeToggle } from '../app/ThemeToggle'
-import { useSignOut, useStaffMember } from './auth'
+import { useSignOut, useStaffMember, type StaffRole } from './auth'
+
+/** Each Role sees only the screens it may use; the API enforces the same rules. */
+const staffNavigation: { to: '/staff' | '/staff/sold-out'; label: string; roles: StaffRole[] }[] = [
+  { to: '/staff', label: 'Today', roles: ['Manager', 'Host', 'Kitchen'] },
+  { to: '/staff/sold-out', label: 'Sold out', roles: ['Manager', 'Kitchen'] },
+]
 
 export function StaffLayout() {
   const me = useStaffMember()
@@ -25,6 +31,7 @@ export function StaffLayout() {
     )
   }
   if (!me.data) return <Navigate to="/staff/sign-in" />
+  const { role } = me.data
 
   return (
     <div data-region="staff" className="grid min-h-dvh grid-cols-[13rem_1fr] bg-paper text-s-base text-ink">
@@ -33,11 +40,19 @@ export function StaffLayout() {
           Tōka <span lang="ja">灯花</span>
         </Link>
         <ul className="mt-6 space-y-1">
-          <li>
-            <Link to="/staff" activeOptions={{ exact: true }} className="block rounded-sm px-2 py-1.5 hover:bg-paper [&.active]:bg-paper [&.active]:font-medium">
-              Today
-            </Link>
-          </li>
+          {staffNavigation
+            .filter((item) => item.roles.includes(role))
+            .map((item) => (
+              <li key={item.to}>
+                <Link
+                  to={item.to}
+                  activeOptions={{ exact: item.to === '/staff' }}
+                  className="block rounded-sm px-2 py-1.5 hover:bg-paper [&.active]:bg-paper [&.active]:font-medium"
+                >
+                  {item.label}
+                </Link>
+              </li>
+            ))}
         </ul>
       </nav>
       <div className="flex min-w-0 flex-col">

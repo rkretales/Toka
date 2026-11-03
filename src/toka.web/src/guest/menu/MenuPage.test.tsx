@@ -29,6 +29,14 @@ describe('guest menu page', () => {
     const seaBream = within(sashimi).getByRole('listitem', { name: 'Sea bream, kelp-cured' })
     expect(within(seaBream).getByText('€24.00')).toBeInTheDocument()
     expect(within(seaBream).getByText('Contains: fish, soy')).toBeInTheDocument()
+    expect(within(seaBream).queryByText('Sold out today')).not.toBeInTheDocument()
+  })
+
+  it('marks dishes the kitchen has sold out today', async () => {
+    await renderApp('/menu')
+
+    const scallop = await screen.findByRole('listitem', { name: 'Hokkaido scallop' })
+    expect(within(scallop).getByText('Sold out today')).toBeInTheDocument()
   })
 
   it('leaves out dishes that contain an allergen the guest ticks, and says how many', async () => {
