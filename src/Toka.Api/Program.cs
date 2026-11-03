@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Toka.Api.Features.Bookings;
 using Toka.Api.Features.Catering;
+using Toka.Api.Features.Reporting;
 using Toka.Api.Features.Costing;
 using Toka.Api.Features.Floor;
 using Toka.Api.Features.Guests;
@@ -95,6 +96,7 @@ app.MapKitchenEndpoints();
 app.MapCateringEndpoints();
 app.MapCateringStaffEndpoints();
 app.MapQuoteEndpoints();
+app.MapReportingEndpoints();
 app.MapHub<OrderTrackingHub>(OrderTrackingHub.Path).AllowAnonymous();
 app.MapHub<KitchenHub>(KitchenHub.Path).RequireAuthorization(StaffPolicies.Kitchen);
 
