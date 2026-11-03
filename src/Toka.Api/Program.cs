@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Toka.Api.Features.Settings;
 using Toka.Api.Features.Staff;
 using Toka.Api.Platform.Data;
 using Toka.Api.Platform.Errors;
@@ -11,6 +12,7 @@ builder.AddServiceDefaults();
 builder.AddNpgsqlDbContext<TokaDbContext>("toka", configureDbContextOptions: options => options.UseSnakeCaseNamingConvention());
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddTokaProblemDetails();
+builder.Services.AddValidation();
 builder.Services.AddDataProtection().SetApplicationName("Toka").PersistKeysToDbContext<TokaDbContext>();
 builder.Services.AddStaffAuthentication();
 
@@ -23,6 +25,7 @@ app.UseCsrfHeaderCheck();
 
 app.MapDefaultEndpoints();
 app.MapStaffEndpoints(app.Configuration);
+app.MapSettingsEndpoints();
 
 app.Run();
 

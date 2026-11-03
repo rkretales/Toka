@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Toka.Api.Features.Settings;
 using Toka.Api.Features.Staff;
 
 namespace Toka.Api.Platform.Data;
@@ -10,6 +11,10 @@ public sealed class TokaDbContext(DbContextOptions<TokaDbContext> options)
     : IdentityDbContext<StaffUser, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext
 {
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
+    public DbSet<RestaurantSettings> RestaurantSettings => Set<RestaurantSettings>();
+
+    public DbSet<VatCategory> VatCategories => Set<VatCategory>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

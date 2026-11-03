@@ -39,8 +39,15 @@ public sealed class TokaApiFactory : WebApplicationFactory<Program>, IAsyncLifet
 
         _connectionString = new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Database = database }.ConnectionString;
 
+        // Migrate before the host starts, as the migration worker does in Aspire, so nothing in
+        // the API (the Data Protection key ring, for one) ever sees a missing table.
+        var options = new DbContextOptionsBuilder<TokaDbContext>().UseNpgsql(_connectionString).UseSnakeCaseNamingConvention().Options;
+        await using (var db = new TokaDbContext(options))
+        {
+            await db.Database.MigrateAsync();
+        }
+
         await using var scope = Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<TokaDbContext>().Database.MigrateAsync();
         await StaffSeeder.SeedAsync(scope.ServiceProvider, StaffPassword);
     }
 

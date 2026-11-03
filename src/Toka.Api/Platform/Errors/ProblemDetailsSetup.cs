@@ -11,6 +11,10 @@ internal static class ProblemDetailsSetup
         {
             context.ProblemDetails.Instance ??= context.HttpContext.Request.Path;
             context.ProblemDetails.Extensions.TryAdd("traceId", context.HttpContext.TraceIdentifier);
+            if (context.ProblemDetails is HttpValidationProblemDetails)
+            {
+                context.ProblemDetails.Extensions.TryAdd("code", "validation.failed");
+            }
         });
 
     public static WebApplication UseTokaProblemDetails(this WebApplication app)

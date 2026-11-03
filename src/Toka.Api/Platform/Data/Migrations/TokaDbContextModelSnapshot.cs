@@ -207,6 +207,102 @@ namespace Toka.Api.Platform.Data.Migrations
                     b.ToTable("staff_user_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("Toka.Api.Features.Settings.RestaurantSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency")
+                        .IsFixedLength();
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("time_zone");
+
+                    b.HasKey("Id")
+                        .HasName("pk_restaurant_settings");
+
+                    b.ToTable("restaurant_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_restaurant_settings_singleton", "id = 1");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Currency = "EUR",
+                            Name = "Tōka",
+                            TimeZone = "Europe/Amsterdam"
+                        });
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Settings.VatCategory", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal>("RatePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("rate_percent");
+
+                    b.HasKey("Code")
+                        .HasName("pk_vat_categories");
+
+                    b.ToTable("vat_categories", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_vat_categories_rate", "rate_percent >= 0 AND rate_percent <= 100");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "food",
+                            Name = "Food",
+                            RatePercent = 9m
+                        },
+                        new
+                        {
+                            Code = "soft-drink",
+                            Name = "Non-alcoholic drink",
+                            RatePercent = 9m
+                        },
+                        new
+                        {
+                            Code = "alcohol",
+                            Name = "Alcohol",
+                            RatePercent = 21m
+                        },
+                        new
+                        {
+                            Code = "delivery-fee",
+                            Name = "Delivery fee",
+                            RatePercent = 9m
+                        });
+                });
+
             modelBuilder.Entity("Toka.Api.Features.Staff.StaffUser", b =>
                 {
                     b.Property<Guid>("Id")
