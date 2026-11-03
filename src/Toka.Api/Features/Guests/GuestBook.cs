@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using Toka.Api.Features.Menu;
 using Toka.Api.Platform.Data;
 
@@ -14,7 +13,11 @@ public sealed record GuestContact(string Email, string Name, string Phone, strin
 /// </summary>
 public sealed class GuestBook(TokaDbContext db, TimeProvider time)
 {
-    /// <summary>Finds or creates the profile for this email and records what the guest just told us. Call inside the caller's transaction.</summary>
+    /// <summary>
+    /// Finds or creates the profile for this email and records what the guest just told us. Runs
+    /// inside the caller's transaction: the insert cannot fail (ON CONFLICT DO NOTHING), and the row
+    /// is then locked so a concurrent merge or anonymisation waits for this booking to commit.
+    /// </summary>
     public async Task<Guid?> AttachAsync(GuestContact contact, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(contact.Email))
@@ -23,22 +26,14 @@ public sealed class GuestBook(TokaDbContext db, TimeProvider time)
         }
 
         var email = GuestProfile.Normalise(contact.Email);
-        var profile = await db.Guests.SingleOrDefaultAsync(g => g.Email == email, ct);
-        if (profile is null)
-        {
-            profile = new GuestProfile { Email = email, Name = contact.Name, CreatedAt = time.GetUtcNow() };
-            db.Guests.Add(profile);
-            try
-            {
-                await db.SaveChangesAsync(ct);
-            }
-            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-            {
-                // Two first bookings for the same new guest at once: the other one created the profile.
-                db.Entry(profile).State = EntityState.Detached;
-                profile = await db.Guests.SingleAsync(g => g.Email == email, ct);
-            }
-        }
+        var now = time.GetUtcNow();
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO guests (id, email, name, phone, language, allergies, preferences, notes, tags, created_at)
+            VALUES ({Guid.CreateVersion7()}, {email}, {contact.Name}, '', {contact.Language}, 0, '', '', 0, {now})
+            ON CONFLICT (email) DO NOTHING
+            """, ct);
+        var profile = await db.Guests.FromSql($"SELECT * FROM guests WHERE email = {email} FOR UPDATE").SingleAsync(ct);
 
         profile.Name = contact.Name;
         profile.Phone = string.IsNullOrWhiteSpace(contact.Phone) ? profile.Phone : contact.Phone;
@@ -46,7 +41,7 @@ public sealed class GuestBook(TokaDbContext db, TimeProvider time)
         profile.Allergies |= contact.Allergies;
         if (contact.MarketingConsent && profile.MarketingConsentAt is null)
         {
-            profile.MarketingConsentAt = time.GetUtcNow();
+            profile.MarketingConsentAt = now;
         }
 
         await db.SaveChangesAsync(ct);

@@ -94,7 +94,7 @@ public sealed class Booking
     public Guid? GuestId { get; set; }
 
     /// <summary>The guest ticked "send me news" when booking.</summary>
-    public bool MarketingConsent { get; init; }
+    public bool MarketingConsent { get; set; }
 
     /// <summary>A Walk-in: seated by a host without a prior Booking (R26).</summary>
     public bool IsWalkIn { get; init; }

@@ -14,6 +14,7 @@ describe('phone bookings on the floor', () => {
       http.get('/api/staff/floor', () => HttpResponse.json({ date: '2026-11-10', bookings: [], resources: [] })),
       http.get('/api/staff/waitlist', () => HttpResponse.json([])),
       http.get('/api/availability', () => HttpResponse.json([{ time: '19:00', service: 'Dinner', available: true, seatsLeft: null }])),
+      http.get('/api/staff/guests/lookup', () => HttpResponse.json({ id: 'g1', name: 'Mika Tanaka', tags: ['vip'], allergies: ['sesame'], preferences: 'Counter seat', visits: 6 })),
       http.post('/api/bookings', async ({ request }) => {
         posted = (await request.json()) as Record<string, unknown>
         return HttpResponse.json(
@@ -28,10 +29,12 @@ describe('phone bookings on the floor', () => {
     const form = await screen.findByRole('form', { name: 'Phone booking' })
     await user.type(within(form).getByLabelText('Name'), 'Mika Tanaka')
     await user.type(within(form).getByLabelText('Email'), 'mika@example.com')
+    await user.tab()
+    expect(await within(form).findByText('Returning guest, 6 visits · VIP · Allergy: sesame · Counter seat')).toBeInTheDocument()
     await user.selectOptions(await within(form).findByLabelText('Time'), '19:00')
     await user.click(within(form).getByRole('button', { name: 'Book' }))
 
     expect(await screen.findByRole('status')).toHaveTextContent('Booked TK-9ZZZ for Mika Tanaka. Note: this guest already has another booking that day.')
-    expect(posted).toMatchObject({ area: 'dining-room', date: '2026-11-10', time: '19:00', partySize: 2, guest: { name: 'Mika Tanaka', email: 'mika@example.com' } })
+    expect(posted).toMatchObject({ area: 'dining-room', date: '2026-11-10', time: '19:00', partySize: 2, guest: { name: 'Mika Tanaka', email: 'mika@example.com' }, allergies: ['sesame'] })
   })
 })

@@ -45,7 +45,10 @@ public sealed class GuestStats(TokaDbContext db, RestaurantClock clock, Restaura
         {
             var v = visits.GetValueOrDefault(id);
             DateOnly? last = v?.LastVisit is { } at ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, zone).DateTime) : null;
-            return new GuestFigures(v?.Visits ?? 0, last, v?.NoShows ?? 0, new Money(spend.GetValueOrDefault(id), currency), (v?.RecentVisits ?? 0) >= RegularVisits);
+            return new GuestFigures(v?.Visits ?? 0, last, v?.NoShows ?? 0, new Money(spend.GetValueOrDefault(id), currency), IsRegular(v?.RecentVisits ?? 0));
         });
     }
+
+    /// <summary>R28: Regular while a Guest has five or more completed visits in the last twelve months.</summary>
+    public static bool IsRegular(int completedVisitsInLastYear) => completedVisitsInLastYear >= RegularVisits;
 }

@@ -9,8 +9,6 @@ namespace Toka.Api.Features.Guests;
 /// <summary>Merging duplicates (R30), exporting and anonymising a Guest (R31, ADR 0007). Managers only.</summary>
 public static class GuestPrivacyEndpoints
 {
-    public const string AnonymisedName = "Anonymised guest";
-
     public sealed record MergeRequest(Guid IntoGuestId);
 
     public static IEndpointRouteBuilder MapGuestPrivacyEndpoints(this IEndpointRouteBuilder routes)
@@ -32,20 +30,18 @@ public static class GuestPrivacyEndpoints
         var merged = await db.InTransactionAsync(async (_, cancellation) =>
         {
             db.ChangeTracker.Clear();
-            var source = await db.Guests.SingleOrDefaultAsync(g => g.Id == id && g.AnonymisedAt == null, cancellation);
-            var target = await db.Guests.SingleOrDefaultAsync(g => g.Id == request.IntoGuestId && g.AnonymisedAt == null, cancellation);
+            // Lock both rows in a fixed order: concurrent bookings (which lock the profile they attach
+            // to) wait, and two opposite merges cannot deadlock.
+            Guid[] ids = [id, request.IntoGuestId];
+            var locked = await db.Guests.FromSql($"SELECT * FROM guests WHERE id = ANY({ids}) AND anonymised_at IS NULL ORDER BY id FOR UPDATE").ToListAsync(cancellation);
+            var source = locked.SingleOrDefault(g => g.Id == id);
+            var target = locked.SingleOrDefault(g => g.Id == request.IntoGuestId);
             if (source is null || target is null)
             {
                 return false;
             }
 
-            // Everything staff learnt about either profile survives on the one kept.
-            target.Allergies |= source.Allergies;
-            target.Tags |= source.Tags;
-            target.Notes = string.Join("\n", new[] { target.Notes, source.Notes }.Where(n => n.Length > 0));
-            target.Preferences = string.Join("\n", new[] { target.Preferences, source.Preferences }.Where(p => p.Length > 0));
-            target.MarketingConsentAt ??= source.MarketingConsentAt;
-            target.Phone = target.Phone.Length > 0 ? target.Phone : source.Phone;
+            target.Absorb(source);
 
             await db.Bookings.Where(b => b.GuestId == source.Id).ExecuteUpdateAsync(s => s.SetProperty(b => b.GuestId, target.Id), cancellation);
             db.Guests.Remove(source);
@@ -67,6 +63,7 @@ public static class GuestPrivacyEndpoints
         var bookings = await db.Bookings.AsNoTracking().Where(b => b.GuestId == id).OrderBy(b => b.StartsAt).ToListAsync(ct);
         var ids = bookings.Select(b => b.Id).ToList();
         var bills = await db.Bills.AsNoTracking().Where(b => ids.Contains(b.BookingId)).ToListAsync(ct);
+        var waitlist = guest.Email is null ? [] : await db.Waitlist.AsNoTracking().Where(w => w.Email == guest.Email).ToListAsync(ct);
 
         return TypedResults.Ok(new
         {
@@ -91,6 +88,10 @@ public static class GuestPrivacyEndpoints
                 b.Status,
                 b.StartsAt,
                 b.PartySize,
+                b.GuestName,
+                b.GuestEmail,
+                b.GuestPhone,
+                b.MarketingConsent,
                 b.Occasion,
                 allergies = b.Allergies.ToCodes(),
                 b.DietaryNotes,
@@ -99,27 +100,43 @@ public static class GuestPrivacyEndpoints
                 b.DepositPaid,
             }),
             bills = bills.Select(b => new { b.ClosedAt, b.Covers, b.Gross, lines = b.Lines.Select(l => new { l.Name, l.Quantity, l.Gross }) }),
+            waitlist = waitlist.Select(w => new { w.Date, w.Service, w.Area, w.PartySize, w.Name, w.Email, w.Phone, w.Status }),
         });
     }
 
     /// <summary>ADR 0007: personal data goes; amounts, dates and Dishes stay, so reports do not change.</summary>
     private static async Task<IResult> AnonymiseAsync(Guid id, TokaDbContext db, TimeProvider time, CancellationToken ct)
     {
-        var guest = await db.Guests.SingleOrDefaultAsync(g => g.Id == id, ct);
-        if (guest is null)
+        var found = await db.Guests.AsNoTracking().SingleOrDefaultAsync(g => g.Id == id, ct);
+        if (found is null)
         {
             return GuestEndpoints.NotFound();
         }
 
-        if (guest.AnonymisedAt is not null)
+        if (found.AnonymisedAt is not null)
         {
             return Problems.Conflict("guest.already_anonymised", "This guest has already been anonymised.");
         }
 
         await db.InTransactionAsync(async (_, cancellation) =>
         {
+            db.ChangeTracker.Clear();
+            // Lock the profile first: a booking attaching to it waits, then finds the email gone.
+            var guest = await db.Guests.FromSql($"SELECT * FROM guests WHERE id = {id} FOR UPDATE").SingleAsync(cancellation);
+            var email = guest.Email;
+
+            // Manage Links stop working: the token hash is replaced and the encrypted copy dropped.
+            var bookings = await db.Bookings.Where(b => b.GuestId == id).ToListAsync(cancellation);
+            foreach (var booking in bookings)
+            {
+                booking.ManageTokenHash = Common.ManageTokens.Issue().Hash;
+                booking.ProtectedManageToken = "";
+                booking.MarketingConsent = false;
+            }
+
+            await db.SaveChangesAsync(cancellation);
             await db.Bookings.Where(b => b.GuestId == id).ExecuteUpdateAsync(s => s
-                .SetProperty(b => b.GuestName, AnonymisedName)
+                .SetProperty(b => b.GuestName, GuestProfile.AnonymisedName)
                 .SetProperty(b => b.GuestEmail, "")
                 .SetProperty(b => b.GuestPhone, "")
                 .SetProperty(b => b.Occasion, "")
@@ -128,15 +145,12 @@ public static class GuestPrivacyEndpoints
                 .SetProperty(b => b.SeatingPreference, "")
                 .SetProperty(b => b.Notes, ""), cancellation);
 
-            guest.Name = AnonymisedName;
-            guest.Email = null;
-            guest.Phone = "";
-            guest.Allergies = Allergens.None;
-            guest.Preferences = "";
-            guest.Notes = "";
-            guest.Tags = GuestTags.None;
-            guest.MarketingConsentAt = null;
-            guest.AnonymisedAt = time.GetUtcNow();
+            if (email is not null)
+            {
+                await db.Waitlist.Where(w => w.Email == email).ExecuteDeleteAsync(cancellation);
+            }
+
+            guest.Anonymise(time.GetUtcNow());
             await db.SaveChangesAsync(cancellation);
             return true;
         }, ct);

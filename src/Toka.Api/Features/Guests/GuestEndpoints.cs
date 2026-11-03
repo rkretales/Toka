@@ -31,7 +31,15 @@ public static class GuestEndpoints
         Money? Spend,
         IReadOnlyList<Visit> History);
 
-    public sealed record UpdateGuestRequest(string[]? Tags, string[]? Allergies, [property: StringLength(2000)] string? Notes, [property: StringLength(500)] string? Preferences);
+    /// <summary>MarketingConsent can only be withdrawn here; consent is given by the guest when booking.</summary>
+    public sealed record UpdateGuestRequest(
+        string[]? Tags,
+        string[]? Allergies,
+        [property: StringLength(GuestProfile.NotesLength)] string? Notes,
+        [property: StringLength(GuestProfile.PreferencesLength)] string? Preferences,
+        bool? WithdrawMarketingConsent = null);
+
+    public sealed record GuestLookup(Guid Id, string Name, IReadOnlyList<string> Tags, IReadOnlyList<string> Allergies, string Preferences, int Visits);
 
     public static IEndpointRouteBuilder MapGuestEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -39,6 +47,7 @@ public static class GuestEndpoints
         guests.MapGet("/", SearchAsync);
         guests.MapGet("/{id:guid}", GetAsync);
         guests.MapPut("/{id:guid}", UpdateAsync);
+        guests.MapGet("/lookup", LookupAsync);
         return routes;
     }
 
@@ -89,6 +98,20 @@ public static class GuestEndpoints
             guest.Notes, guest.Preferences, guest.MarketingConsentAt, figures.NoShows, seesMoney ? figures.Spend : null, history));
     }
 
+    /// <summary>R29: a host taking a booking sees who is calling and what they told us before.</summary>
+    private static async Task<IResult> LookupAsync(string email, TokaDbContext db, GuestStats stats, CancellationToken ct)
+    {
+        var normalised = GuestProfile.Normalise(email);
+        var guest = await db.Guests.AsNoTracking().SingleOrDefaultAsync(g => g.Email == normalised, ct);
+        if (guest is null)
+        {
+            return NotFound();
+        }
+
+        var figures = (await stats.ForAsync([guest.Id], ct))[guest.Id];
+        return TypedResults.Ok(new GuestLookup(guest.Id, guest.Name, TagCodes(guest.Tags, figures.IsRegular), guest.Allergies.ToCodes(), guest.Preferences, figures.Visits));
+    }
+
     private static async Task<IResult> UpdateAsync(Guid id, UpdateGuestRequest request, TokaDbContext db, CancellationToken ct)
     {
         var guest = await db.Guests.SingleOrDefaultAsync(g => g.Id == id && g.AnonymisedAt == null, ct);
@@ -115,6 +138,11 @@ public static class GuestEndpoints
             }
 
             guest.Allergies = allergies;
+        }
+
+        if (request.WithdrawMarketingConsent == true)
+        {
+            guest.MarketingConsentAt = null;
         }
 
         guest.Notes = request.Notes?.Trim() ?? guest.Notes;

@@ -1,8 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Phone } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { ApiProblem } from '../../app/api'
-import { useAvailability, useCreateBooking, type Area } from '../../guest/booking/bookingApi'
+import { api, ApiProblem } from '../../app/api'
+import { useAvailability, useCreateBooking, type Area, type NewBooking } from '../../guest/booking/bookingApi'
+import { tagLabels } from '../guests/guestsApi'
 
 /**
  * A host takes a booking by phone. Staff may book inside the online cutoff and seat up to 12 in
@@ -16,13 +17,33 @@ export function PhoneBookingForm({ date, onBooked }: { date: string; onBooked: (
   const [time, setTime] = useState('')
   const [guest, setGuest] = useState({ name: '', email: '', phone: '' })
   const times = useAvailability(area, date, partySize)
+  const [lookupEmail, setLookupEmail] = useState('')
+  // R29: when the caller is known, their allergies and preferences come with the booking.
+  const known = useQuery({
+    queryKey: ['staff', 'guest-lookup', lookupEmail],
+    queryFn: () => api<{ name: string; tags: string[]; allergies: string[]; preferences: string; visits: number }>(`/api/staff/guests/lookup?email=${encodeURIComponent(lookupEmail)}`),
+    enabled: lookupEmail.includes('@'),
+    retry: false,
+  })
   const offered = (times.data ?? []).filter((t) => t.available)
   const chosenTime = offered.some((t) => t.time === time) ? time : ''
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     create.mutate(
-      { area, date, time: chosenTime, partySize, guest, language: 'en', occasion: '', allergies: [], dietaryNotes: '', seatingPreference: '', notes: 'Taken by phone' },
+      {
+        area,
+        date,
+        time: chosenTime,
+        partySize,
+        guest,
+        language: 'en',
+        occasion: '',
+        allergies: (known.data?.allergies ?? []) as NewBooking['allergies'],
+        dietaryNotes: '',
+        seatingPreference: known.data?.preferences ?? '',
+        notes: 'Taken by phone',
+      },
       {
         onSuccess: (booking) => {
           const warning = booking.warnings?.includes('same-guest-same-day') ? ' Note: this guest already has another booking that day.' : ''
@@ -73,13 +94,23 @@ export function PhoneBookingForm({ date, onBooked }: { date: string; onBooked: (
       <div className="grid grid-cols-2 gap-2 text-s-xs">
         <label>
           <span className="block font-medium">Email</span>
-          <input type="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} className={field} />
+          <input type="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} onBlur={() => setLookupEmail(guest.email.trim())} className={field} />
         </label>
         <label>
           <span className="block font-medium">Phone</span>
           <input type="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} className={field} />
         </label>
       </div>
+      {known.data && (
+        <p className="text-s-xs font-medium">
+          {[
+            `Returning guest, ${known.data.visits} visits`,
+            ...known.data.tags.map((t) => tagLabels[t] ?? t),
+            ...(known.data.allergies.length ? [`Allergy: ${known.data.allergies.join(', ')}`] : []),
+            ...(known.data.preferences ? [known.data.preferences] : []),
+          ].join(' · ')}
+        </p>
+      )}
       {create.isError && (
         <p role="alert" className="text-s-xs text-error">
           {create.error instanceof ApiProblem ? create.error.title : 'Could not book.'}

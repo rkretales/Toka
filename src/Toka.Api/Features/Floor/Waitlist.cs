@@ -101,7 +101,7 @@ public static class WaitlistEndpoints
             Area = area,
             PartySize = request.PartySize,
             Name = request.Name.Trim(),
-            Email = request.Email.Trim(),
+            Email = Guests.GuestProfile.Normalise(request.Email),
             Phone = request.Phone?.Trim() ?? "",
             Status = WaitlistStatus.Waiting,
             CreatedAt = time.GetUtcNow(),

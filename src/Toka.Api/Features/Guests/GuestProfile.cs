@@ -42,6 +42,41 @@ public sealed class GuestProfile
     public DateTimeOffset? AnonymisedAt { get; set; }
 
     public static string Normalise(string email) => email.Trim().ToLowerInvariant();
+
+    public const int NotesLength = 2000;
+    public const int PreferencesLength = 500;
+    public const string AnonymisedName = "Anonymised guest";
+
+    /// <summary>R30: takes in a duplicate profile; nothing staff learnt about either is lost.</summary>
+    public void Absorb(GuestProfile duplicate)
+    {
+        Allergies |= duplicate.Allergies;
+        Tags |= duplicate.Tags;
+        Notes = Join(Notes, duplicate.Notes, NotesLength);
+        Preferences = Join(Preferences, duplicate.Preferences, PreferencesLength);
+        MarketingConsentAt ??= duplicate.MarketingConsentAt;
+        Phone = Phone.Length > 0 ? Phone : duplicate.Phone;
+    }
+
+    /// <summary>ADR 0007: the person can no longer be identified from the profile.</summary>
+    public void Anonymise(DateTimeOffset now)
+    {
+        Name = AnonymisedName;
+        Email = null;
+        Phone = "";
+        Allergies = Allergens.None;
+        Preferences = "";
+        Notes = "";
+        Tags = GuestTags.None;
+        MarketingConsentAt = null;
+        AnonymisedAt = now;
+    }
+
+    private static string Join(string first, string second, int maxLength)
+    {
+        var joined = string.Join("\n", new[] { first, second }.Where(s => s.Length > 0));
+        return joined.Length <= maxLength ? joined : joined[..maxLength];
+    }
 }
 
 internal sealed class GuestProfileConfiguration : IEntityTypeConfiguration<GuestProfile>
@@ -54,7 +89,7 @@ internal sealed class GuestProfileConfiguration : IEntityTypeConfiguration<Guest
         builder.Property(g => g.Name).HasMaxLength(120);
         builder.Property(g => g.Phone).HasMaxLength(40);
         builder.Property(g => g.Language).HasMaxLength(2);
-        builder.Property(g => g.Preferences).HasMaxLength(500);
-        builder.Property(g => g.Notes).HasMaxLength(2000);
+        builder.Property(g => g.Preferences).HasMaxLength(GuestProfile.PreferencesLength);
+        builder.Property(g => g.Notes).HasMaxLength(GuestProfile.NotesLength);
     }
 }

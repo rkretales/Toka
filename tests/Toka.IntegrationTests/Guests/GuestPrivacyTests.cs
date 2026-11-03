@@ -64,6 +64,7 @@ public sealed class GuestPrivacyTests(TokaApiFactory api) : IClassFixture<TokaAp
         sheet!.Bookings.Single(b => b.Id == booking.Id).GuestName.ShouldBe("Anonymised guest");
         (await manager.GetFromJsonAsync<List<GuestRow>>("/api/staff/guests?search=forget", Ct))!.ShouldBeEmpty();
         (await manager.PostAsync($"/api/staff/guests/{guest.Id}/anonymise", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await api.CreateClient().GetAsync($"/api/bookings/manage/{booking.ManageToken}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
