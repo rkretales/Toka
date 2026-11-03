@@ -4,6 +4,7 @@ import { formatMoney, todayIn } from '../../app/format'
 import { useRestaurant } from '../../guest/booking/bookingApi'
 import { statusLabels } from '../catering/cateringAdminApi'
 import { HoursHeatmap, HoursTable } from './HoursHeatmap'
+import { ReportsNav } from './ReportsNav'
 import { useOverview, type OverviewFigures, type TopDish } from './reportsApi'
 import { RevenueChart, RevenueTable } from './RevenueChart'
 
@@ -34,6 +35,7 @@ export function OverviewPage() {
 
   return (
     <div className="space-y-6">
+      <ReportsNav />
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-s-xl font-semibold">Overview</h1>

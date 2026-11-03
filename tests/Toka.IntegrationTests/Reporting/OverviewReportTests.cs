@@ -44,6 +44,31 @@ public sealed class OverviewReportTests(TokaApiFactory api) : IClassFixture<Toka
     }
 
     [Fact]
+    public async Task Menu_engineering_classes_each_dish_within_its_section()
+    {
+        var manager = await api.CreateStaffClientAsync(StaffRole.Manager);
+        var menu = new MenuBuilder(manager);
+        var wagyu = await menu.DishAsync("Engineered wagyu", "和牛", [], grossPrice: 58m);
+        var tofu = await menu.DishAsync("Engineered tofu", "豆腐", [], grossPrice: 9.50m);
+        await using (var scope = api.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TokaDbContext>();
+            Visit(db, new DateTimeOffset(2026, 6, 9, 17, 0, 0, TimeSpan.Zero), BookingStatus.Completed, 2,
+            [
+                SalesPricing.Line(1, SaleLineKind.Dish, wagyu.Id, "Engineered wagyu", 2, 58m, 9m, 25m, "EUR"),
+                SalesPricing.Line(2, SaleLineKind.Dish, tofu.Id, "Engineered tofu", 8, 9.50m, 9m, 3m, "EUR"),
+            ]);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var report = await manager.GetFromJsonAsync<JsonElement>("/api/staff/reports/menu-engineering?from=2026-06-01&to=2026-06-30", Ct);
+
+        var dishes = report.GetProperty("sections")[0].GetProperty("dishes").EnumerateArray().ToDictionary(d => d.GetProperty("name").GetString()!, d => d.GetProperty("class").GetString());
+        dishes["Engineered tofu"].ShouldBe("ploughhorse"); // 80% of units, 5.72 margin
+        dishes["Engineered wagyu"].ShouldBe("puzzle"); // 20% of units, 28.21 margin
+    }
+
+    [Fact]
     public async Task Only_managers_see_reports_and_periods_are_bounded()
     {
         var host = await api.CreateStaffClientAsync(StaffRole.Host);
