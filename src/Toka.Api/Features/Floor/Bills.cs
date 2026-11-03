@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Toka.Api.Common;
@@ -81,7 +80,7 @@ public static class BillEndpoints
 
     private static async Task<IResult> CloseAsync(
         Guid bookingId, CloseBillRequest request, HttpContext http, TokaDbContext db, SalesPricing pricing, RestaurantClock clock,
-        RestaurantSettingsReader settings, IHubContext<FloorHub> hub, TimeProvider time, CancellationToken ct)
+        RestaurantSettingsReader settings, IFloorNotifier floor, TimeProvider time, CancellationToken ct)
     {
         if (request.Lines.Any(l => (l.DishId is null) == (l.SetMenuId is null)))
         {
@@ -107,13 +106,13 @@ public static class BillEndpoints
             }
 
             var lines = priced.Lines.ToList();
-            var net = lines.Sum(l => l.Net);
-            if (booking.Area == Area.TatamiRoom && net < BookingRules.TatamiMinimumSpendNet)
+            if (booking.Area == Area.TatamiRoom)
             {
-                // R25: the room's Minimum Spend is net; the shortfall is charged at the food rate.
                 var foodRate = await db.VatCategories.Where(c => c.Code == VatCategory.Food).Select(c => c.RatePercent).SingleAsync(cancellation);
-                var shortfallGross = Math.Round((BookingRules.TatamiMinimumSpendNet - net) * (1 + (foodRate / 100m)), 2, MidpointRounding.AwayFromZero);
-                lines.Add(SalesPricing.Line(lines.Count + 1, SaleLineKind.MinimumSpend, null, "Minimum spend", 1, shortfallGross, foodRate, unitCost: null, currency));
+                if (BillRules.MinimumSpendShortfallGross(lines.Sum(l => l.Net), BookingRules.TatamiMinimumSpendNet, foodRate) is { } shortfallGross)
+                {
+                    lines.Add(SalesPricing.Line(lines.Count + 1, SaleLineKind.MinimumSpend, null, "Minimum spend", 1, shortfallGross, foodRate, unitCost: null, currency));
+                }
             }
 
             bill = new Bill { BookingId = booking.Id, ClosedAt = time.GetUtcNow(), PaymentMethod = request.PaymentMethod, Covers = booking.PartySize };
@@ -129,7 +128,7 @@ public static class BillEndpoints
             return Problems.Conflict("bill.not_closable", "Only a seated party's bill can be closed, and only once.");
         }
 
-        await FloorEndpoints.FloorChanged(hub, ct);
+        await floor.BookingsChangedAsync(ct);
         return TypedResults.Created((string?)null, ToResponse(bill, currency, http.User.IsInRole(StaffRoles.Manager)));
     }
 

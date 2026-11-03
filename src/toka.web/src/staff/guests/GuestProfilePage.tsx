@@ -1,0 +1,240 @@
+import { Link, useNavigate } from '@tanstack/react-router'
+import { CircleAlert } from 'lucide-react'
+import { useId, useState, type FormEvent } from 'react'
+import { api, ApiProblem } from '../../app/api'
+import { formatMoney } from '../../app/format'
+import { allergens } from '../../guest/menu/allergens'
+import { useStaffMember } from '../auth'
+import { tagLabels, useAnonymiseGuest, useGuest, useGuestSearch, useMergeGuest, useUpdateGuest, type GuestProfile } from './guestsApi'
+
+/** One guest: what to remember when they arrive, their history, and (Managers) privacy requests. */
+export function GuestProfilePage({ guestId }: { guestId: string }) {
+  const guest = useGuest(guestId)
+  const isManager = useStaffMember().data?.role === 'Manager'
+  const titleId = useId()
+
+  if (guest.isPending) return <p className="text-muted">Loading guest…</p>
+  if (guest.isError) return <p role="alert">This guest could not be loaded.</p>
+  const g = guest.data
+
+  return (
+    <section aria-labelledby={titleId} className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+      <div className="min-w-0 space-y-6">
+        <header>
+          <Link to="/staff/guests" className="text-s-xs text-muted underline-offset-2 hover:underline">
+            ← Guests
+          </Link>
+          <h1 id={titleId} className="mt-1 text-s-xl font-semibold">
+            {g.name}
+          </h1>
+          <p className="text-muted">
+            {[g.email, g.phone, g.language === 'ja' ? 'Japanese' : 'English'].filter(Boolean).join(' · ')}
+          </p>
+          <ul aria-label="Tags" className="mt-2 flex flex-wrap gap-2 text-s-xs">
+            {g.tags.map((t) => (
+              <li key={t} className="rounded-sm border border-ink px-2 py-0.5 font-medium">
+                {tagLabels[t] ?? t}
+              </li>
+            ))}
+          </ul>
+        </header>
+
+        <dl className="grid grid-cols-[10rem_1fr] gap-y-2">
+          <dt className="text-muted">Allergies</dt>
+          <dd>
+            {g.allergies.length > 0 ? (
+              <span className="inline-flex items-center gap-1 font-medium">
+                <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" className="text-error" />
+                {`Allergy: ${g.allergies.join(', ')}`}
+              </span>
+            ) : (
+              'None declared'
+            )}
+          </dd>
+          <dt className="text-muted">No-shows</dt>
+          <dd>{g.noShows === 1 ? '1 no-show' : `${g.noShows} no-shows`}</dd>
+          {g.spend && (
+            <>
+              <dt className="text-muted">Spend (excl. VAT)</dt>
+              <dd className="tabular">{formatMoney(g.spend, 'en')}</dd>
+            </>
+          )}
+          <dt className="text-muted">Marketing</dt>
+          <dd>{g.marketingConsentAt ? `Consented ${g.marketingConsentAt.slice(0, 10)}` : 'No consent'}</dd>
+        </dl>
+
+        <table aria-label="Visits" className="tabular w-full border-collapse text-left">
+          <thead className="border-b border-rule text-s-xs text-muted">
+            <tr>
+              <th scope="col" className="py-1 font-medium">Date</th>
+              <th scope="col" className="py-1 font-medium">Reference</th>
+              <th scope="col" className="py-1 font-medium">Where</th>
+              <th scope="col" className="py-1 text-right font-medium">Party</th>
+              <th scope="col" className="py-1 pl-4 font-medium">Status</th>
+              {g.spend && <th scope="col" className="py-1 text-right font-medium">Spend</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {g.history.map((v) => (
+              <tr key={v.reference} aria-label={`${v.date} ${v.reference}`} className="h-9 border-b border-rule">
+                <td className="py-1">
+                  {v.date} {v.localTime}
+                </td>
+                <td className="py-1">{v.reference}</td>
+                <td className="py-1">{v.area.replace('-', ' ')}</td>
+                <td className="py-1 text-right">{v.partySize}</td>
+                <td className="py-1 pl-4">{v.status.replace('-', ' ')}</td>
+                {g.spend && <td className="py-1 text-right">{v.spend ? formatMoney(v.spend, 'en') : '—'}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <aside className="space-y-6">
+        <GuestEditor key={`${g.id}-${g.tags.join()}`} guest={g} />
+        {isManager && <PrivacyActions guest={g} />}
+      </aside>
+    </section>
+  )
+}
+
+function GuestEditor({ guest }: { guest: GuestProfile }) {
+  const update = useUpdateGuest(guest.id)
+  const [tags, setTags] = useState(guest.tags.filter((t) => t !== 'regular'))
+  const [chosen, setChosen] = useState(guest.allergies)
+  const [notes, setNotes] = useState(guest.notes)
+  const [preferences, setPreferences] = useState(guest.preferences)
+  const toggle = (list: string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    update.mutate({ tags, allergies: chosen, notes, preferences })
+  }
+
+  return (
+    <form aria-label="Guest notes" onSubmit={submit} className="space-y-3 border border-rule p-3">
+      <fieldset>
+        <legend className="font-medium">Tags</legend>
+        {['vip', 'press'].map((t) => (
+          <label key={t} className="mr-4 inline-flex min-h-6 items-center gap-2">
+            <input type="checkbox" checked={tags.includes(t)} onChange={() => setTags(toggle(tags, t))} />
+            {tagLabels[t]}
+          </label>
+        ))}
+        <p className="text-s-xs text-muted">Regular is added automatically after five visits in a year.</p>
+      </fieldset>
+      <fieldset>
+        <legend className="font-medium">Allergies</legend>
+        <div className="mt-1 grid grid-cols-2 text-s-xs">
+          {allergens.map((a) => (
+            <label key={a} className="inline-flex min-h-6 items-center gap-2">
+              <input type="checkbox" checked={chosen.includes(a)} onChange={() => setChosen(toggle(chosen, a))} />
+              {a}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label className="block">
+        <span className="block font-medium">Preferences</span>
+        <input value={preferences} onChange={(e) => setPreferences(e.target.value)} className="mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2" />
+      </label>
+      <label className="block">
+        <span className="block font-medium">Notes</span>
+        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className="mt-1 w-full rounded-sm border border-rule bg-paper px-2 py-1" />
+      </label>
+      {update.isError && (
+        <p role="alert" className="text-error">
+          {update.error instanceof ApiProblem ? update.error.title : 'Could not save.'}
+        </p>
+      )}
+      <button type="submit" disabled={update.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
+        Save
+      </button>
+    </form>
+  )
+}
+
+/** R30: the same person under two emails becomes one profile; everything moves to the one kept. */
+function MergeDuplicate({ guest }: { guest: GuestProfile }) {
+  const [search, setSearch] = useState('')
+  const matches = useGuestSearch(search)
+  const merge = useMergeGuest(guest.id)
+  const navigate = useNavigate()
+  const others = search.length >= 2 ? (matches.data ?? []).filter((m) => m.id !== guest.id).slice(0, 5) : []
+
+  return (
+    <div className="space-y-1">
+      <label className="block text-s-xs">
+        <span className="block font-medium">Merge this profile into another</span>
+        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find the profile to keep" className="mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2" />
+      </label>
+      <ul className="text-s-xs">
+        {others.map((m) => (
+          <li key={m.id} className="flex items-center justify-between gap-2 py-1">
+            <span>
+              {m.name} <span className="text-muted">{m.email}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => merge.mutate(m.id, { onSuccess: () => void navigate({ to: '/staff/guests/$guestId', params: { guestId: m.id } }) })}
+              className="h-7 rounded-sm border border-rule px-2"
+            >
+              Merge into {m.name}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function PrivacyActions({ guest }: { guest: GuestProfile }) {
+  const anonymise = useAnonymiseGuest(guest.id)
+  const navigate = useNavigate()
+  const [confirming, setConfirming] = useState(false)
+  const questionId = useId()
+
+  const download = async () => {
+    const data = await api<unknown>(`/api/staff/guests/${guest.id}/export`)
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `guest-${guest.id}.json`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  return (
+    <section aria-label="Privacy requests" className="space-y-2 border border-rule p-3">
+      <h2 className="font-semibold">Privacy requests</h2>
+      <p className="text-s-xs text-muted">For a guest who asks what we hold, or asks to be forgotten. Bills and totals are kept, as tax law requires.</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => void download()} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
+          Export data
+        </button>
+        <button type="button" onClick={() => setConfirming(true)} className="h-8 rounded-sm px-3 text-error underline-offset-2 hover:underline">
+          Anonymise
+        </button>
+      </div>
+      <MergeDuplicate guest={guest} />
+      {confirming && (
+        <div role="group" aria-labelledby={questionId} className="space-y-2 border-l-2 border-error pl-3">
+          <p id={questionId}>This removes {guest.name}&apos;s name, contact details, allergies and notes. It cannot be undone.</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => anonymise.mutate(undefined, { onSuccess: () => void navigate({ to: '/staff/guests' }) })}
+              className="h-8 rounded-sm bg-ink px-3 text-paper"
+            >
+              Anonymise {guest.name}
+            </button>
+            <button type="button" onClick={() => setConfirming(false)} className="h-8 rounded-sm border border-rule px-3">
+              Keep
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}

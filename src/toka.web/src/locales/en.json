@@ -114,7 +114,14 @@
     "submitWithDeposit": "Book and pay deposit",
     "booking": "Booking…",
     "largeGroups": "Seven to ten guests: book a tatami room. Larger groups or a whole evening:",
-    "largeGroupsLink": "send a private dining enquiry"
+    "largeGroupsLink": "send a private dining enquiry",
+    "waitlistIntro": "Fully booked. Join the waitlist and we will contact you if a place frees up; fill in your name and email below first.",
+    "waitlistJoin": "Join the waitlist for {{service}}",
+    "waitlisted": "You are on the waitlist. We will contact you if a place frees up.",
+    "service": {
+      "Lunch": "lunch",
+      "Dinner": "dinner"
+    }
   },
   "pay": {
     "title": "Pay {{amount}}",

@@ -101,7 +101,7 @@ public static class FloorEndpoints
         // Hosts see whether a Deposit is settled, never the amount (Roles: no money figures for Hosts).
         var seesMoney = http.User.IsInRole(StaffRoles.Manager);
         var currency = await settings.CurrencyAsync(ct);
-        string Local(DateTimeOffset instant) => TimeZoneInfo.ConvertTime(instant, zone).ToString("HH:mm", CultureInfo.InvariantCulture);
+        string Local(DateTimeOffset instant) => LocalTime(instant, zone);
 
         return TypedResults.Ok(new FloorDay(date, [.. bookings.Select(b => new FloorBooking(
             b.Id, b.Reference, b.Area, Local(b.StartsAt), Local(b.EndsAt), b.PartySize, b.GuestName, b.Status,
@@ -110,39 +110,72 @@ public static class FloorEndpoints
             seesMoney ? new Money(b.DepositPaid, currency) : null, b.DepositPaid >= b.DepositDue, b.IsWalkIn))], resources));
     }
 
-    private static async Task<IResult> SetStatusAsync(Guid id, StatusRequest request, TokaDbContext db, CapacityClaims claims, IHubContext<FloorHub> hub, TimeProvider time, CancellationToken ct)
+    private static async Task<IResult> SetStatusAsync(Guid id, StatusRequest request, TokaDbContext db, CapacityClaims claims, IFloorNotifier floor, TimeProvider time, CancellationToken ct)
     {
-        var booking = await db.Bookings.SingleOrDefaultAsync(b => b.Id == id, ct);
-        if (booking is null)
+        // Completed is reached only by closing a Bill; hosts move the evening along up to Seated or No-show.
+        if (request.Status is not (BookingStatus.Arrived or BookingStatus.Seated or BookingStatus.NoShow))
+        {
+            return Problems.Validation("status", "Hosts set arrived, seated or no-show; a bill completes the visit.");
+        }
+
+        IResult? problem = null;
+        var found = true;
+        await db.InTransactionAsync(async (_, cancellation) =>
+        {
+            (problem, found) = (null, true);
+            db.ChangeTracker.Clear();
+            var booking = await db.Bookings.FromSql($"SELECT * FROM bookings WHERE id = {id} FOR UPDATE").SingleOrDefaultAsync(cancellation);
+            if (booking is null)
+            {
+                found = false;
+                return false;
+            }
+
+            switch (BookingTransitions.Check(booking.Status, request.Status, booking.StartsAt, time.GetUtcNow()))
+            {
+                case TransitionProblem.NotAllowed:
+                    problem = Problems.Conflict("booking.transition_not_allowed", $"A {booking.Status} booking cannot become {request.Status}.");
+                    return false;
+                case TransitionProblem.TooEarlyForNoShow:
+                    problem = Problems.Conflict("booking.too_early_for_no_show", "A booking can be marked as a no-show 30 minutes after its start time.");
+                    return false;
+            }
+
+            booking.Status = request.Status;
+            await db.SaveChangesAsync(cancellation);
+            if (request.Status == BookingStatus.NoShow)
+            {
+                // The Deposit is kept as forfeited (R19); the Table goes back to the floor.
+                await claims.ReleaseAsync(booking.Id, cancellation);
+            }
+
+            return true;
+        }, ct);
+
+        if (!found)
         {
             return Problems.NotFound("booking.not_found", "There is no booking with that id.");
         }
 
-        switch (BookingTransitions.Check(booking.Status, request.Status, booking.StartsAt, time.GetUtcNow()))
+        if (problem is not null)
         {
-            case TransitionProblem.NotAllowed:
-                return Problems.Conflict("booking.transition_not_allowed", $"A {booking.Status} booking cannot become {request.Status}.");
-            case TransitionProblem.TooEarlyForNoShow:
-                return Problems.Conflict("booking.too_early_for_no_show", "A booking can be marked as a no-show 30 minutes after its start time.");
+            return problem;
         }
 
-        booking.Status = request.Status;
-        await db.SaveChangesAsync(ct);
-        if (request.Status == BookingStatus.NoShow)
-        {
-            // The Deposit is kept (R19); the Table goes back to the floor.
-            await claims.ReleaseAsync(booking.Id, ct);
-        }
-
-        await FloorChanged(hub, ct);
+        await floor.BookingsChangedAsync(ct);
         return TypedResults.NoContent();
     }
 
-    private static async Task<IResult> WalkInAsync(WalkInRequest request, WalkIns walkIns, IHubContext<FloorHub> hub, HttpContext http, CancellationToken ct)
+    private static async Task<IResult> WalkInAsync(WalkInRequest request, WalkIns walkIns, IFloorNotifier floor, RestaurantClock clock, CancellationToken ct)
     {
         if (!AreaCodes.TryParse(request.Area, out var area) || area == Area.Counter)
         {
             return Problems.Validation("area", "Walk-ins go to the dining-room or a tatami-room; the counter is seated by Seating.");
+        }
+
+        if (!BookingRules.PartySizeFits(area, request.PartySize, byStaff: true))
+        {
+            return Problems.Validation("partySize", "That party size does not fit this area.");
         }
 
         var booking = await walkIns.SeatAsync(area, request.PartySize, request.GuestName, ct);
@@ -151,14 +184,15 @@ public static class FloorEndpoints
             return Problems.Conflict("booking.capacity_taken", "No table is free for that party right now.");
         }
 
-        await FloorChanged(hub, ct);
+        await floor.BookingsChangedAsync(ct);
         var tables = await walkIns.TablesOfAsync(booking.Id, ct);
-        var local = await http.RequestServices.GetRequiredService<RestaurantClock>().LocalAsync(booking.StartsAt, ct);
-        var localEnd = await http.RequestServices.GetRequiredService<RestaurantClock>().LocalAsync(booking.EndsAt, ct);
-        return TypedResults.Created($"/api/staff/bookings/{booking.Id}", new FloorBooking(
-            booking.Id, booking.Reference, booking.Area, local.ToString("HH:mm", CultureInfo.InvariantCulture), localEnd.ToString("HH:mm", CultureInfo.InvariantCulture),
+        var zone = await clock.TimeZoneAsync(ct);
+        return TypedResults.Created((string?)null, new FloorBooking(
+            booking.Id, booking.Reference, booking.Area, LocalTime(booking.StartsAt, zone), LocalTime(booking.EndsAt, zone),
             booking.PartySize, booking.GuestName, booking.Status, tables, [], "", "", "", "", null, true, true));
     }
+
+    private static string LocalTime(DateTimeOffset instant, TimeZoneInfo zone) => TimeZoneInfo.ConvertTime(instant, zone).ToString("HH:mm", CultureInfo.InvariantCulture);
 
     public static Task FloorChanged(IHubContext<FloorHub> hub, CancellationToken ct) => hub.Clients.All.SendAsync("FloorChanged", ct);
 }

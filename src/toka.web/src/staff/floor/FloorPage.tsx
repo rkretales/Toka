@@ -4,6 +4,7 @@ import { ApiProblem } from '../../app/api'
 import { formatMoney } from '../../app/format'
 import { BillForm } from './BillForm'
 import { FloorPlan } from './FloorPlan'
+import { PhoneBookingForm } from './PhoneBookingForm'
 import { statusLabel, useFloor, useSetStatus, useWaitlistStatus, useWalkIn, type FloorBooking, type FloorStatus } from './floorApi'
 
 const actionsFor: Record<string, { status: FloorStatus; label: string }[]> = {
@@ -129,6 +130,7 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
             }}
           />
         )}
+        <PhoneBookingForm date={date} onBooked={setNotice} />
         <WalkInForm onSeated={(name, tables) => setNotice(`Walk-in seated: ${name} at ${tables.join(' + ')}`)} />
         <Waitlist entries={waitlist.data ?? []} />
       </aside>

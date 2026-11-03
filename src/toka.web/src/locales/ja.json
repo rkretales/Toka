@@ -114,7 +114,14 @@
     "submitWithDeposit": "予約して予約金を支払う",
     "booking": "予約しています…",
     "largeGroups": "七名様から十名様は座敷をご予約ください。それ以上の人数や貸切は、",
-    "largeGroupsLink": "個室・貸切のお問い合わせ"
+    "largeGroupsLink": "個室・貸切のお問い合わせ",
+    "waitlistIntro": "満席です。キャンセル待ちにご登録いただくと、空きが出た際にご連絡いたします。先に下のお名前とメールアドレスをご記入ください。",
+    "waitlistJoin": "{{service}}のキャンセル待ちに登録",
+    "waitlisted": "キャンセル待ちに登録しました。空きが出ましたらご連絡いたします。",
+    "service": {
+      "Lunch": "ランチ",
+      "Dinner": "ディナー"
+    }
   },
   "pay": {
     "title": "{{amount}} のお支払い",

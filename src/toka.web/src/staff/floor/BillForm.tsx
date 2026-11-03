@@ -23,7 +23,7 @@ export function BillForm({ booking, onClosed, onCancel }: { booking: FloorBookin
   ]
   const chosen = items.filter((i) => (quantities[i.key] ?? 0) > 0)
   const total = chosen.reduce((sum, i) => sum + i.unit * quantities[i.key], 0)
-  const change = (key: string, by: number) => setQuantities({ ...quantities, [key]: Math.max(0, (quantities[key] ?? 0) + by) })
+  const change = (key: string, by: number) => setQuantities((current) => ({ ...current, [key]: Math.max(0, (current[key] ?? 0) + by) }))
 
   const submit = (event: FormEvent) => {
     event.preventDefault()

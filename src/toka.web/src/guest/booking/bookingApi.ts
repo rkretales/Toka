@@ -23,7 +23,7 @@ export type NewBooking = {
   notes: string
 }
 
-export type CreatedBooking = { reference: string; status: BookingStatus; depositDue: Money; manageToken: string; paymentId: string | null }
+export type CreatedBooking = { reference: string; status: BookingStatus; depositDue: Money; manageToken: string; paymentId: string | null; warnings?: string[] }
 
 export type ManagedBooking = {
   reference: string
@@ -60,6 +60,12 @@ export const useAvailability = (area: Area, date: string, partySize: number) =>
     queryFn: () => api<TimeOffer[]>(`/api/availability?date=${date}&area=${area}&partySize=${partySize}`),
     enabled: date !== '',
     staleTime: 0,
+  })
+
+export const useJoinWaitlist = () =>
+  useMutation({
+    mutationFn: (entry: { date: string; service: string; area: Area; partySize: number; name: string; email: string; phone: string }) =>
+      api<{ id: string }>('/api/waitlist', { method: 'POST', body: entry }),
   })
 
 export const useCreateBooking = () => useMutation({ mutationFn: (booking: NewBooking) => api<CreatedBooking>('/api/bookings', { method: 'POST', body: booking }) })

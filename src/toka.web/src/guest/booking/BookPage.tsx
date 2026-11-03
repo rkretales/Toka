@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ApiProblem } from '../../app/api'
 import { formatMoney } from '../../app/format'
 import { allergens, type Allergen } from '../menu/allergens'
-import { counterCannotServe, depositPerGuest, partySizes, rememberPaymentFor, useAvailability, useCreateBooking, useRestaurant, type Area } from './bookingApi'
+import { counterCannotServe, depositPerGuest, partySizes, rememberPaymentFor, useAvailability, useCreateBooking, useJoinWaitlist, useRestaurant, type Area } from './bookingApi'
 import { GuestField, guestControl } from './GuestField'
 
 const areas: Area[] = ['dining-room', 'counter', 'tatami-room']
@@ -25,6 +25,8 @@ export function BookPage() {
   const [seatingPreference, setSeatingPreference] = useState('')
   const times = useAvailability(area, date, partySize)
   const restaurant = useRestaurant()
+  const waitlist = useJoinWaitlist()
+  const fullServices = [...new Set((times.data ?? []).map((o) => o.service))].filter((service) => !(times.data ?? []).some((o) => o.service === service && o.available))
   const timeLegendId = useId()
 
   const deposit = depositPerGuest[area] * partySize
@@ -161,6 +163,34 @@ export function BookPage() {
               </div>
             ) : (
               <p className="text-muted">{t('book.noTimes')}</p>
+            )}
+
+            {date !== '' && fullServices.length > 0 && (
+              <div className="max-w-prose space-y-3 border-l-2 border-rule pl-4">
+                <p className="text-muted">{t('book.waitlistIntro')}</p>
+                {waitlist.isSuccess ? (
+                  <p className="font-medium">{t('book.waitlisted')}</p>
+                ) : (
+                  <div className="flex flex-wrap gap-3">
+                    {fullServices.map((service) => (
+                      <button
+                        key={service}
+                        type="button"
+                        disabled={guest.name.trim() === '' || guest.email.trim() === '' || waitlist.isPending}
+                        onClick={() => waitlist.mutate({ date, service, area, partySize, name: guest.name, email: guest.email, phone: guest.phone })}
+                        className="rounded-sm border border-ink px-4 py-2 hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {t('book.waitlistJoin', { service: t(`book.service.${service}`) })}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {waitlist.isError && (
+                  <p role="alert" className="text-error">
+                    {waitlist.error instanceof ApiProblem ? waitlist.error.title : t('menu.error')}
+                  </p>
+                )}
+              </div>
             )}
           </div>
         </fieldset>

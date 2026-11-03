@@ -1,9 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Toka.Api.Features.Bookings;
+using Toka.Api.Features.Settings;
 using Toka.Api.Features.Staff;
 using Toka.Api.Platform.Data;
 using Toka.Api.Platform.Errors;
@@ -81,11 +81,17 @@ public static class WaitlistEndpoints
         return routes;
     }
 
-    private static async Task<IResult> JoinAsync(JoinRequest request, TokaDbContext db, IHubContext<FloorHub> hub, TimeProvider time, CancellationToken ct)
+    private static async Task<IResult> JoinAsync(JoinRequest request, TokaDbContext db, IFloorNotifier floor, RestaurantClock clock, TimeProvider time, CancellationToken ct)
     {
         if (!AreaCodes.TryParse(request.Area, out var area))
         {
             return Problems.Validation("area", "Use dining-room, counter or tatami-room.");
+        }
+
+        var today = await clock.TodayAsync(ct);
+        if (request.Date < today || request.Date > today.AddDays(BookingRules.BookingWindow.Days))
+        {
+            return Problems.Validation("date", "Join the waitlist for a day from today up to 60 days ahead.");
         }
 
         var entry = new WaitlistEntry
@@ -102,7 +108,7 @@ public static class WaitlistEndpoints
         };
         db.Waitlist.Add(entry);
         await db.SaveChangesAsync(ct);
-        await FloorEndpoints.FloorChanged(hub, ct);
+        await floor.BookingsChangedAsync(ct);
         return TypedResults.Created((string?)null, new EntryResponse(entry.Id, entry.Date, entry.Name, entry.Email, entry.Phone, entry.Service, entry.Area, entry.PartySize, entry.Status, false));
     }
 
@@ -114,18 +120,25 @@ public static class WaitlistEndpoints
             .OrderBy(e => e.CreatedAt)
             .ToListAsync(ct);
 
+        // One availability check per distinct (Area, Party Size), however many guests share it.
+        var offers = new Dictionary<(Area, int), IReadOnlyList<OfferedTime>>();
         var responses = new List<EntryResponse>();
         foreach (var e in entries)
         {
-            var offers = await availability.OnAsync(e.Date, e.Area, e.PartySize, byStaff: true, ct);
-            var canSeat = offers.Any(o => o.Available && o.Slot.Service == e.Service);
+            if (!offers.TryGetValue((e.Area, e.PartySize), out var times))
+            {
+                times = await availability.OnAsync(date, e.Area, e.PartySize, byStaff: true, ct);
+                offers[(e.Area, e.PartySize)] = times;
+            }
+
+            var canSeat = times.Any(o => o.Available && o.Slot.Service == e.Service);
             responses.Add(new EntryResponse(e.Id, e.Date, e.Name, e.Email, e.Phone, e.Service, e.Area, e.PartySize, e.Status, canSeat));
         }
 
         return TypedResults.Ok(responses);
     }
 
-    private static async Task<IResult> SetStatusAsync(Guid id, StatusRequest request, TokaDbContext db, IHubContext<FloorHub> hub, CancellationToken ct)
+    private static async Task<IResult> SetStatusAsync(Guid id, StatusRequest request, TokaDbContext db, IFloorNotifier floor, CancellationToken ct)
     {
         var updated = await db.Waitlist.Where(e => e.Id == id).ExecuteUpdateAsync(s => s.SetProperty(e => e.Status, request.Status), ct);
         if (updated == 0)
@@ -133,7 +146,7 @@ public static class WaitlistEndpoints
             return Problems.NotFound("waitlist.not_found", "There is no waitlist entry with that id.");
         }
 
-        await FloorEndpoints.FloorChanged(hub, ct);
+        await floor.BookingsChangedAsync(ct);
         return TypedResults.NoContent();
     }
 }

@@ -8,7 +8,8 @@ namespace Toka.Api.Features.Floor;
 /// <summary>A Walk-in: a party seated without a Booking, recorded so the visit counts (R26).</summary>
 public sealed class WalkIns(TokaDbContext db, CapacityClaims claims, TimeProvider time)
 {
-    public static readonly TimeSpan Stay = TimeSpan.FromHours(2.5);
+    /// <summary>A walk-in holds the table as long as a dinner booking; a tatami room as long as a room booking.</summary>
+    public static TimeSpan StayFor(Area area) => area == Area.TatamiRoom ? TimeSpan.FromHours(3) : TimeSpan.FromHours(2.5);
 
     public async Task<Booking?> SeatAsync(Area area, int partySize, string? guestName, CancellationToken ct)
     {
@@ -18,7 +19,7 @@ public sealed class WalkIns(TokaDbContext db, CapacityClaims claims, TimeProvide
             Reference = BookingMaker.NewReference(),
             Area = area,
             StartsAt = now,
-            EndsAt = now + Stay,
+            EndsAt = now + StayFor(area),
             PartySize = partySize,
             Status = BookingStatus.Seated,
             GuestName = string.IsNullOrWhiteSpace(guestName) ? "Walk-in" : guestName.Trim(),
