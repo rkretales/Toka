@@ -98,20 +98,20 @@ export const useRestaurant = () =>
   useQuery({ queryKey: ['restaurant'], queryFn: () => api<{ name: string; currency: string; timeZone: string }>('/api/restaurant'), staleTime: Infinity })
 
 /**
- * The pay page returns the guest to their booking. The Manage Link token is passed through session
- * storage rather than the URL, so it does not end up in browser history or server logs.
+ * Where the pay page returns the guest: their booking or their order. The path carries a private
+ * token, so it travels in session storage rather than the URL, out of browser history and logs.
  */
 const paymentKey = (paymentId: string) => `toka.payment.${paymentId}`
 
-export function rememberPaymentFor(paymentId: string, manageToken: string) {
+export function rememberPaymentFor(paymentId: string, returnPath: string) {
   try {
-    sessionStorage.setItem(paymentKey(paymentId), manageToken)
+    sessionStorage.setItem(paymentKey(paymentId), returnPath)
   } catch {
-    // Storage blocked: the pay page will link to the confirmation email instead.
+    // Storage blocked: the guest returns through the link in their email instead.
   }
 }
 
-export function bookingForPayment(paymentId: string): string | undefined {
+export function returnPathForPayment(paymentId: string): string | undefined {
   try {
     return sessionStorage.getItem(paymentKey(paymentId)) ?? undefined
   } catch {

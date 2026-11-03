@@ -48,7 +48,7 @@ export function BookPage() {
       {
         onSuccess: (booking) => {
           if (booking.paymentId) {
-            rememberPaymentFor(booking.paymentId, booking.manageToken)
+            rememberPaymentFor(booking.paymentId, `/booking/${booking.manageToken}`)
             void navigate({ to: '/pay/$paymentId', params: { paymentId: booking.paymentId } })
           } else {
             void navigate({ to: '/booking/$token', params: { token: booking.manageToken } })

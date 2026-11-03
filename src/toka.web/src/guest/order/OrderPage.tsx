@@ -1,0 +1,221 @@
+import { useNavigate } from '@tanstack/react-router'
+import { Minus, Plus } from 'lucide-react'
+import { useRef, useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { ApiProblem } from '../../app/api'
+import { formatMoney } from '../../app/format'
+import { useLocalized } from '../../app/useLocalized'
+import { rememberPaymentFor, useRestaurant } from '../booking/bookingApi'
+import { GuestField, guestControl } from '../booking/GuestField'
+import { usePublicMenu } from '../menu/menuApi'
+import { useBasketQuote, useSlots, useSubmitOrder, type Method, type PricedBasket } from './orderApi'
+
+const todayIn = (timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+
+/** Menu on the left, basket and checkout on the right: one page, no wizard. */
+export function OrderPage() {
+  const { t, i18n } = useTranslation()
+  const { primary } = useLocalized()
+  const navigate = useNavigate()
+  const menu = usePublicMenu('online')
+  const restaurant = useRestaurant()
+  const [quantities, setQuantities] = useState<Record<string, number>>({})
+  const [method, setMethod] = useState<Method>('delivery')
+  const [address, setAddress] = useState({ street: '', postcode: '' })
+  const [slot, setSlot] = useState('asap')
+  const [guest, setGuest] = useState({ name: '', email: '', phone: '' })
+  const [notes, setNotes] = useState('')
+  const [ageConfirmed, setAgeConfirmed] = useState(false)
+  const submit = useSubmitOrder()
+  // One key per distinct order: a retry of the same order reuses it, a changed order gets a new one.
+  const idempotency = useRef<{ fingerprint: string; key: string } | null>(null)
+
+  const language = i18n.language === 'ja' ? 'ja' : 'en'
+  const items = Object.entries(quantities).filter(([, q]) => q > 0).map(([dishId, quantity]) => ({ dishId, quantity }))
+  const quote = useBasketQuote(method, method === 'delivery' ? address.postcode : '', items)
+  const date = restaurant.data ? todayIn(restaurant.data.timeZone) : ''
+  const slots = useSlots(date, method)
+  const money = (amount: number) => formatMoney({ amount, currency: restaurant.data?.currency ?? 'EUR' }, language)
+  const change = (dishId: string, by: number) => setQuantities((current) => ({ ...current, [dishId]: Math.max(0, (current[dishId] ?? 0) + by) }))
+
+  const basket = quote.data
+  const available = (slots.data ?? []).filter((s) => s.available)
+  const changed = submit.error instanceof ApiProblem && submit.error.code === 'order.basket_changed' ? (submit.error.extensions.basket as PricedBasket | undefined) : undefined
+  const blocking = basket?.problems ?? []
+  const canSubmit = items.length > 0 && !!basket && blocking.length === 0 && (!basket.requiresAgeCheck || ageConfirmed) && (slot === 'asap' ? available.length > 0 : true)
+
+  const placeOrder = (event: FormEvent) => {
+    event.preventDefault()
+    if (!basket) return
+    const order = {
+      method,
+      date,
+      slot,
+      items,
+      expectedTotal: basket.total.amount,
+      guest,
+      street: address.street,
+      postcode: address.postcode,
+      ageConfirmed,
+      notes,
+      language,
+    } as const
+    const fingerprint = JSON.stringify(order)
+    if (idempotency.current?.fingerprint !== fingerprint) idempotency.current = { fingerprint, key: crypto.randomUUID() }
+    submit.mutate(
+      { key: idempotency.current.key, order },
+      {
+        onSuccess: (placed) => {
+          if (placed.trackingToken && placed.paymentId) {
+            rememberPaymentFor(placed.paymentId, `/order/${placed.trackingToken}`)
+            void navigate({ to: '/pay/$paymentId', params: { paymentId: placed.paymentId } })
+          }
+        },
+        onError: () => void quote.refetch(),
+      },
+    )
+  }
+
+  return (
+    <div className="border-t border-rule pt-12 md:pt-16">
+      <header className="grid grid-cols-12 gap-x-6">
+        <h1 className="col-span-12 font-serif text-g-3xl font-light md:col-span-5">{t('order.title')}</h1>
+        <p className="col-span-12 mt-4 max-w-prose leading-relaxed text-muted md:col-span-6 md:mt-3">{t('order.intro')}</p>
+      </header>
+
+      <div className="mt-12 grid grid-cols-12 gap-x-6 gap-y-12">
+        <section aria-label={t('menu.title')} className="col-span-12 space-y-10 lg:col-span-7">
+          {(menu.data?.sections ?? []).map((section) => (
+            <section key={section.id} aria-label={primary(section.name)}>
+              <h2 className="font-serif text-g-xl">{primary(section.name)}</h2>
+              <ul className="mt-3 divide-y divide-rule border-y border-rule">
+                {section.dishes.map((dish) => (
+                  <li key={dish.id} className="flex items-center gap-4 py-3">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-serif">{primary(dish.name)}</span>
+                      {dish.allergens.length > 0 && (
+                        <span className="block text-g-sm text-muted">{t('menu.contains', { list: dish.allergens.map((a) => t(`allergen.${a}`)).join(language === 'ja' ? '、' : ', ') })}</span>
+                      )}
+                    </span>
+                    <span className="tabular">{formatMoney(dish.grossPrice, language)}</span>
+                    {dish.soldOut ? (
+                      <span className="text-g-sm text-muted">{t('order.soldOut')}</span>
+                    ) : (
+                      <span className="flex items-center gap-2">
+                        <button type="button" aria-label={t('order.remove', { name: primary(dish.name) })} disabled={!quantities[dish.id]} onClick={() => change(dish.id, -1)} className="grid size-9 place-items-center rounded-sm border border-rule disabled:opacity-40">
+                          <Minus size={16} strokeWidth={1.5} aria-hidden="true" />
+                        </button>
+                        <span className="tabular w-5 text-center">{quantities[dish.id] ?? 0}</span>
+                        <button type="button" aria-label={t('order.add', { name: primary(dish.name) })} onClick={() => change(dish.id, 1)} className="grid size-9 place-items-center rounded-sm border border-ink">
+                          <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+                        </button>
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </section>
+
+        <form onSubmit={placeOrder} noValidate aria-labelledby="basket-title" className="col-span-12 space-y-6 lg:sticky lg:top-8 lg:col-span-5 lg:self-start">
+          <h2 id="basket-title" className="font-serif text-g-xl">
+            {t('order.basket')}
+          </h2>
+          {items.length === 0 || !basket ? (
+            <p className="text-muted">{t('order.empty')}</p>
+          ) : (
+            <dl className="tabular divide-y divide-rule border-y border-rule">
+              {basket.lines.filter((l) => l.kind === 'Dish').map((l) => (
+                <div key={`${l.dishId}`} className="flex justify-between py-2">
+                  <dt>
+                    {l.quantity} × {l.name}
+                  </dt>
+                  <dd>{formatMoney(l.gross, language)}</dd>
+                </div>
+              ))}
+              <div className="flex justify-between py-2 text-muted">
+                <dt>{t('order.deliveryFee')}</dt>
+                <dd>{method === 'delivery' ? (basket.deliveryFee.amount === 0 ? t('order.free') : formatMoney(basket.deliveryFee, language)) : '—'}</dd>
+              </div>
+              <div className="flex justify-between py-2 font-medium">
+                <dt>{t('order.total')}</dt>
+                <dd data-total>{formatMoney(basket.total, language)}</dd>
+              </div>
+            </dl>
+          )}
+
+          <fieldset>
+            <legend className="font-medium">{t('order.method')}</legend>
+            <div className="mt-2 flex gap-6">
+              {(['delivery', 'takeaway'] as const).map((m) => (
+                <label key={m} className="inline-flex min-h-6 items-center gap-2">
+                  <input type="radio" name="method" checked={method === m} onChange={() => setMethod(m)} className="size-4 accent-[var(--shu)]" />
+                  {t(`order.${m}`)}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          {method === 'delivery' && (
+            <div className="grid grid-cols-[1fr_8rem] gap-4">
+              <GuestField label={t('order.street')}>{(id) => <input id={id} autoComplete="street-address" value={address.street} onChange={(e) => setAddress({ ...address, street: e.target.value })} className={guestControl} />}</GuestField>
+              <GuestField label={t('order.postcode')}>{(id) => <input id={id} autoComplete="postal-code" value={address.postcode} onChange={(e) => setAddress({ ...address, postcode: e.target.value })} className={guestControl} />}</GuestField>
+            </div>
+          )}
+          {basket?.minimumOrder && <p className="text-g-sm text-muted">{t('order.minimum', { amount: formatMoney(basket.minimumOrder, language) })}</p>}
+
+          <GuestField label={method === 'delivery' ? t('order.deliveredAround') : t('order.readyAt')}>
+            {(id) =>
+              available.length === 0 && slots.isSuccess ? (
+                <p id={id} className="mt-1 text-muted">
+                  {t('order.noSlots')}
+                </p>
+              ) : (
+                <select id={id} value={slot} onChange={(e) => setSlot(e.target.value)} className={guestControl}>
+                  <option value="asap">{t('order.asap')}</option>
+                  {available.map((s) => (
+                    <option key={s.time} value={s.time}>
+                      {s.time}
+                    </option>
+                  ))}
+                </select>
+              )
+            }
+          </GuestField>
+
+          <fieldset className="space-y-4">
+            <legend className="font-medium">{t('order.details')}</legend>
+            <GuestField label={t('order.name')}>{(id) => <input id={id} autoComplete="name" value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} className={guestControl} />}</GuestField>
+            <GuestField label={t('order.email')}>{(id) => <input id={id} type="email" autoComplete="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} className={guestControl} />}</GuestField>
+            <GuestField label={t('order.phone')} hint={t('order.phoneHint')}>
+              {(id, describedBy) => <input id={id} type="tel" autoComplete="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} aria-describedby={describedBy} className={guestControl} />}
+            </GuestField>
+            <GuestField label={t('order.notes')}>{(id) => <input id={id} value={notes} onChange={(e) => setNotes(e.target.value)} className={guestControl} />}</GuestField>
+          </fieldset>
+
+          {basket?.requiresAgeCheck && (
+            <label className="flex items-start gap-3">
+              <input type="checkbox" checked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)} className="mt-1 size-4 accent-[var(--shu)]" />
+              <span>{t('order.age')}</span>
+            </label>
+          )}
+
+          {(blocking.length > 0 || submit.isError) && (
+            <div role="alert" className="space-y-1 text-error">
+              {blocking.map((p) => (
+                <p key={`${p.code}${p.dishId ?? ''}`}>{p.message}</p>
+              ))}
+              {submit.error instanceof ApiProblem && <p>{submit.error.title}</p>}
+              {changed && <p>{t('order.changed', { amount: money(changed.total.amount) })}</p>}
+            </div>
+          )}
+
+          <button type="submit" disabled={!canSubmit || submit.isPending} className="w-full rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
+            {t('order.submit', { amount: basket ? formatMoney(basket.total, language) : money(0) })}
+          </button>
+        </form>
+      </div>
+    </div>
+  )
+}

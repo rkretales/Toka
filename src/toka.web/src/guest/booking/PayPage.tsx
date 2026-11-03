@@ -10,7 +10,7 @@ import type { PaymentView } from './bookingApi'
  * The simulated provider's pay page (ADR 0009). A real provider would host this; here it lets the
  * demo approve or decline a payment and then returns the guest to their booking.
  */
-export function PayPage({ paymentId, bookingToken }: { paymentId: string; bookingToken?: string }) {
+export function PayPage({ paymentId, returnTo }: { paymentId: string; returnTo?: string }) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const [method, setMethod] = useState<'card' | 'pay-by-bank' | ''>('')
@@ -23,7 +23,7 @@ export function PayPage({ paymentId, bookingToken }: { paymentId: string; bookin
 
   const amount = formatMoney(payment.data.amount, i18n.language)
   const returnToBooking = () => {
-    if (bookingToken) void navigate({ to: '/booking/$token', params: { token: bookingToken } })
+    if (returnTo) void navigate({ href: returnTo })
   }
 
   const pay = (event: FormEvent) => {

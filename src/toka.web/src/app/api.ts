@@ -5,14 +5,17 @@ export class ApiProblem extends Error {
   readonly title: string
   readonly detail?: string
   readonly errors: Record<string, string[]>
+  /** The whole problem body, for extensions such as the new basket on a 409. */
+  readonly extensions: Record<string, unknown>
 
-  constructor(status: number, body: Partial<{ code: string; title: string; detail: string; errors: Record<string, string[]> }>) {
+  constructor(status: number, body: Partial<{ code: string; title: string; detail: string; errors: Record<string, string[]> }> & Record<string, unknown>) {
     super(body.title ?? `Request failed (${status})`)
     this.status = status
     this.code = body.code ?? 'unknown'
     this.title = body.title ?? 'Something went wrong. Please try again.'
     this.detail = body.detail
     this.errors = body.errors ?? {}
+    this.extensions = body
   }
 }
 

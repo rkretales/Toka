@@ -1,0 +1,121 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { renderApp } from '../../test/renderApp'
+import { server } from '../../test/server'
+
+const eur = (amount: number) => ({ amount, currency: 'EUR' })
+const onlineMenu = {
+  sections: [
+    {
+      id: 's1',
+      name: { en: 'Bento and platters', ja: '弁当' },
+      kind: 'food',
+      dishes: [
+        { id: 'd1', name: { en: 'Salmon and roe bento', ja: '鮭いくら弁当' }, description: { en: '', ja: '' }, grossPrice: eur(26), allergens: ['fish'], soldOut: false },
+        { id: 'd2', name: { en: 'Junmai daiginjo, bottle', ja: '純米大吟醸' }, description: { en: '', ja: '' }, grossPrice: eur(98), allergens: [], soldOut: false },
+      ],
+    },
+  ],
+  setMenus: [],
+}
+
+function basket(total: number, overrides: Record<string, unknown> = {}) {
+  return {
+    lines: [{ dishId: 'd1', kind: 'Dish', name: 'Salmon and roe bento', quantity: 2, unitPrice: eur(26), gross: eur(52) }],
+    subtotal: eur(total),
+    deliveryFee: eur(0),
+    total: eur(total),
+    minimumOrder: null,
+    distanceKm: null,
+    problems: [],
+    requiresAgeCheck: false,
+    ...overrides,
+  }
+}
+
+describe('online ordering', () => {
+  let submitted: { key: string | null; body: Record<string, unknown> }[]
+  beforeEach(() => {
+    submitted = []
+    server.use(
+      http.get('/api/menu', () => HttpResponse.json(onlineMenu)),
+      http.post('/api/baskets/quote', () => HttpResponse.json(basket(52))),
+      http.get('/api/fulfilment-slots', () => HttpResponse.json([{ time: '18:30', available: true, ordersLeft: 10 }, { time: '18:45', available: true, ordersLeft: 3 }])),
+    )
+  })
+
+  async function fillOrder(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Add Salmon and roe bento' }))
+    await user.click(screen.getByRole('button', { name: 'Add Salmon and roe bento' }))
+    await user.click(screen.getByRole('radio', { name: 'Takeaway' }))
+    await user.selectOptions(await screen.findByLabelText('Ready at'), '18:30')
+    await user.type(screen.getByLabelText('Name'), 'Kai Mori')
+    await user.type(screen.getByLabelText('Email'), 'kai@example.com')
+    await user.type(screen.getByLabelText('Phone'), '+00 600')
+  }
+
+  it('orders a takeaway with an idempotency key and the total the guest saw', async () => {
+    server.use(
+      http.post('/api/orders', async ({ request }) => {
+        submitted.push({ key: request.headers.get('Idempotency-Key'), body: (await request.json()) as Record<string, unknown> })
+        return HttpResponse.json({ id: 'o1', reference: 'TO-7KQ2', status: 'pending-payment', method: 'takeaway', slotTime: '18:30', total: eur(52), paymentId: 'p1', trackingToken: 'trk' }, { status: 201 })
+      }),
+      http.get('/api/payments/p1', () => HttpResponse.json({ id: 'p1', purpose: 'order', amount: eur(52), refunded: eur(0), description: 'Order TO-7KQ2', status: 'pending' })),
+    )
+    const user = userEvent.setup()
+    await renderApp('/order')
+
+    await fillOrder(user)
+    expect(await screen.findByText('€52.00', { selector: '[data-total]' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Order and pay €52.00' }))
+
+    expect(await screen.findByRole('heading', { name: 'Pay €52.00' })).toBeInTheDocument()
+    expect(submitted).toHaveLength(1)
+    expect(submitted[0].key).toMatch(/^[0-9a-f-]{36}$/)
+    expect(submitted[0].body).toMatchObject({ method: 'takeaway', slot: '18:30', expectedTotal: 52, items: [{ dishId: 'd1', quantity: 2 }], guest: { name: 'Kai Mori' } })
+  })
+
+  it('shows the new basket when prices changed and lets the guest confirm it', async () => {
+    server.use(
+      http.post('/api/orders', () =>
+        HttpResponse.json(
+          { status: 409, code: 'order.basket_changed', title: 'Your basket has changed since you saw it. Please check it and order again.', basket: basket(56) },
+          { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+      ),
+    )
+    const user = userEvent.setup()
+    await renderApp('/order')
+
+    await fillOrder(user)
+    await user.click(screen.getByRole('button', { name: 'Order and pay €52.00' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Your basket has changed')
+    expect(within(alert).getByText(/€56.00/)).toBeInTheDocument()
+  })
+
+  it('asks for the age confirmation when the basket has alcohol', async () => {
+    server.use(http.post('/api/baskets/quote', () => HttpResponse.json(basket(98, { requiresAgeCheck: true }))))
+    const user = userEvent.setup()
+    await renderApp('/order')
+
+    await user.click(await screen.findByRole('button', { name: 'Add Junmai daiginjo, bottle' }))
+
+    expect(await screen.findByRole('checkbox', { name: /I am 18 or over/ })).toBeInTheDocument()
+  })
+
+  it('tracks the order status', async () => {
+    server.use(
+      http.get('/api/orders/track/trk', () =>
+        HttpResponse.json({ reference: 'TO-7KQ2', status: 'preparing', method: 'takeaway', date: '2026-11-04', slotTime: '18:30', lines: [{ name: 'Salmon and roe bento', quantity: 2, gross: eur(52) }], total: eur(52), paymentId: null }),
+      ),
+    )
+    await renderApp('/order/trk')
+
+    expect(await screen.findByRole('heading', { name: 'Order TO-7KQ2' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Being prepared')
+  })
+})

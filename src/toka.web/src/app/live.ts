@@ -12,6 +12,21 @@ function connect(path: string) {
   return connection
 }
 
+/** Follows one Order on the tracking hub: the token proves it is the guest's own order. */
+export function subscribeOrder(token: string, handler: (status: string) => void): () => void {
+  const listener = (status: unknown) => handler(String(status))
+  const ready = connect('/hubs/orders')
+  ready
+    .then(async (hub) => {
+      hub.on('OrderStatus', listener)
+      await hub.invoke('Track', token)
+    })
+    .catch((error: unknown) => console.warn('Live order updates unavailable', error))
+  return () => {
+    void ready.then((hub) => hub.off('OrderStatus', listener)).catch(() => undefined)
+  }
+}
+
 /**
  * Listens for a server event on a SignalR hub; returns an unsubscribe function. Live updates are a
  * nicety on top of normal fetching, so a failed connection is logged and otherwise ignored.

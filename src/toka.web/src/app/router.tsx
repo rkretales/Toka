@@ -8,7 +8,8 @@ import {
 } from '@tanstack/react-router'
 import { GuestHome } from '../guest/GuestHome'
 import { BookPage } from '../guest/booking/BookPage'
-import { ManageBookingRoute, PayRoute } from '../guest/booking/BookingRoutes'
+import { ManageBookingRoute, PayRoute, TrackOrderRoute } from '../guest/booking/BookingRoutes'
+import { OrderPage } from '../guest/order/OrderPage'
 import { GuestLayout } from '../guest/GuestLayout'
 import { MenuPage } from '../guest/menu/MenuPage'
 import { PlaceholderPage } from '../guest/PlaceholderPage'
@@ -26,7 +27,8 @@ const payRoute = createRoute({
   component: PayRoute,
 })
 const manageRoute = createRoute({ getParentRoute: () => guestRoute, path: '/booking/$token', component: ManageBookingRoute })
-const orderRoute = createRoute({ getParentRoute: () => guestRoute, path: '/order', component: () => <PlaceholderPage titleKey="nav.order" /> })
+const orderRoute = createRoute({ getParentRoute: () => guestRoute, path: '/order', component: OrderPage })
+const trackOrderRoute = createRoute({ getParentRoute: () => guestRoute, path: '/order/$token', component: TrackOrderRoute })
 const cateringRoute = createRoute({
   getParentRoute: () => guestRoute,
   path: '/catering',
@@ -87,7 +89,7 @@ const guestProfileRoute = createRoute({
 })
 
 const routeTree = rootRoute.addChildren([
-  guestRoute.addChildren([homeRoute, menuRoute, bookRoute, payRoute, manageRoute, orderRoute, cateringRoute]),
+  guestRoute.addChildren([homeRoute, menuRoute, bookRoute, payRoute, manageRoute, orderRoute, trackOrderRoute, cateringRoute]),
   signInRoute,
   staffRoute.addChildren([staffHomeRoute, floorRoute, guestsRoute, guestProfileRoute, menuEditorRoute, costingRoute, soldOutRoute]),
 ])

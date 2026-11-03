@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 import { server } from './server'
 
 // SignalR is a live-update layer over normal fetching; component tests cover the fetched state.
-vi.mock('../app/live', () => ({ subscribe: () => () => undefined }))
+vi.mock('../app/live', () => ({ subscribe: () => () => undefined, subscribeOrder: () => () => undefined }))
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {

@@ -53,7 +53,7 @@ export function ManageBookingPage({ token }: { token: string }) {
             <Link
               to="/pay/$paymentId"
               params={{ paymentId: b.paymentId }}
-              onClick={() => rememberPaymentFor(b.paymentId!, token)}
+              onClick={() => rememberPaymentFor(b.paymentId!, `/booking/${token}`)}
               className="inline-block rounded-sm bg-shu px-5 py-3 text-shu-fg hover:opacity-90"
             >
               {t('manage.payDeposit')}
