@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-router'
 import { GuestHome } from '../guest/GuestHome'
 import { GuestLayout } from '../guest/GuestLayout'
+import { MenuPage } from '../guest/menu/MenuPage'
 import { PlaceholderPage } from '../guest/PlaceholderPage'
 
 const rootRoute = createRootRoute({ component: Outlet })
@@ -15,7 +16,7 @@ const rootRoute = createRootRoute({ component: Outlet })
 // Guest site -----------------------------------------------------------------------------------
 const guestRoute = createRoute({ getParentRoute: () => rootRoute, id: 'guest', component: GuestLayout })
 const homeRoute = createRoute({ getParentRoute: () => guestRoute, path: '/', component: GuestHome })
-const menuRoute = createRoute({ getParentRoute: () => guestRoute, path: '/menu', component: () => <PlaceholderPage titleKey="nav.menu" /> })
+const menuRoute = createRoute({ getParentRoute: () => guestRoute, path: '/menu', component: MenuPage })
 const bookRoute = createRoute({ getParentRoute: () => guestRoute, path: '/book', component: () => <PlaceholderPage titleKey="nav.book" /> })
 const orderRoute = createRoute({ getParentRoute: () => guestRoute, path: '/order', component: () => <PlaceholderPage titleKey="nav.order" /> })
 const cateringRoute = createRoute({

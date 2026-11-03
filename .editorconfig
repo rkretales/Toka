@@ -25,6 +25,8 @@ dotnet_diagnostic.CA1707.severity = none
 # Test classes are discovered by reflection; xUnit needs them public.
 dotnet_diagnostic.CA1515.severity = none
 dotnet_diagnostic.CA2007.severity = none
+# Literal arrays in assertions read better than static fields.
+dotnet_diagnostic.CA1861.severity = none
 
 [**/Migrations/*.cs]
 # EF Core generates these; analyzers and style rules do not apply.

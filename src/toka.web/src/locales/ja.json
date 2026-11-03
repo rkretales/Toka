@@ -41,5 +41,35 @@
   "theme": {
     "toLight": "ライトテーマにする",
     "toDark": "ダークテーマにする"
+  },
+  "menu": {
+    "title": "お品書き",
+    "intro": "懐石とおまかせは、客席とカウンターでお出しするコースです。そのほかはアラカルトでご注文いただけます。",
+    "setMenus": "コース",
+    "alaCarte": "アラカルト",
+    "perGuest": "お一人様 {{price}}",
+    "contains": "アレルゲン：{{list}}",
+    "filterLegend": "次を含む料理を除く",
+    "hidden_one": "{{count}}品を非表示",
+    "hidden_other": "{{count}}品を非表示",
+    "loading": "お品書きを読み込んでいます…",
+    "error": "お品書きを読み込めませんでした。しばらくしてからお試しください。",
+    "allergenNote": "すべての料理にアレルゲンを表示しています。アレルギーはご予約時にお知らせください。可能な限り対応いたします。"
+  },
+  "allergen": {
+    "gluten": "小麦",
+    "crustaceans": "甲殻類",
+    "eggs": "卵",
+    "fish": "魚",
+    "peanuts": "落花生",
+    "soybeans": "大豆",
+    "milk": "乳",
+    "nuts": "ナッツ類",
+    "celery": "セロリ",
+    "mustard": "マスタード",
+    "sesame": "ごま",
+    "sulphites": "亜硫酸塩",
+    "lupin": "ルピナス",
+    "molluscs": "軟体動物"
   }
 }

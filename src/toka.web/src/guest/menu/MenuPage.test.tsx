@@ -1,0 +1,61 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import i18n from '../../app/i18n'
+import { expectNoAxeViolations } from '../../test/axe'
+import { dineInMenu } from '../../test/fixtures/menu'
+import { renderApp } from '../../test/renderApp'
+import { server } from '../../test/server'
+
+describe('guest menu page', () => {
+  beforeEach(() => server.use(http.get('/api/menu', ({ request }) => {
+    expect(new URL(request.url).searchParams.get('channel')).toBe('dine-in')
+    return HttpResponse.json(dineInMenu)
+  })))
+  afterEach(() => i18n.changeLanguage('en'))
+
+  it('lists set menus with their courses, then à la carte dishes with prices and allergens', async () => {
+    await renderApp('/menu')
+
+    const kaiseki = await screen.findByRole('region', { name: 'Short kaiseki' })
+    expect(within(kaiseki).getByText('€95.00 per guest')).toBeInTheDocument()
+    expect(within(kaiseki).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      expect.stringContaining('Sea bream, kelp-cured'),
+      expect.stringContaining('Yuzu sorbet'),
+    ])
+
+    const sashimi = screen.getByRole('region', { name: 'Sashimi' })
+    const seaBream = within(sashimi).getByRole('listitem', { name: 'Sea bream, kelp-cured' })
+    expect(within(seaBream).getByText('€24.00')).toBeInTheDocument()
+    expect(within(seaBream).getByText('Contains: fish, soy')).toBeInTheDocument()
+  })
+
+  it('leaves out dishes that contain an allergen the guest ticks, and says how many', async () => {
+    const user = userEvent.setup()
+    await renderApp('/menu')
+    await screen.findByRole('region', { name: 'Sashimi' })
+
+    await user.click(screen.getByRole('checkbox', { name: 'Fish' }))
+
+    expect(screen.queryByRole('listitem', { name: 'Sea bream, kelp-cured' })).not.toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'Hokkaido scallop' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('2 items hidden')
+  })
+
+  it('shows Japanese names first when the site is in Japanese', async () => {
+    await i18n.changeLanguage('ja')
+    await renderApp('/menu')
+
+    const sashimi = await screen.findByRole('region', { name: 'お造り' })
+    const seaBream = within(sashimi).getByRole('listitem', { name: '鯛の昆布締め' })
+    expect(within(seaBream).getByText('アレルゲン：魚、大豆')).toBeInTheDocument()
+  })
+
+  it('has no detectable accessibility violations', async () => {
+    const { container } = await renderApp('/menu')
+    await screen.findByRole('region', { name: 'Sashimi' })
+
+    await expectNoAxeViolations(container)
+  })
+})

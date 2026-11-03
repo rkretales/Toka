@@ -41,5 +41,35 @@
   "theme": {
     "toLight": "Use light theme",
     "toDark": "Use dark theme"
+  },
+  "menu": {
+    "title": "Menu",
+    "intro": "Kaiseki and omakase are set menus served in the dining room and at the counter. Everything else can be ordered à la carte.",
+    "setMenus": "Set menus",
+    "alaCarte": "À la carte",
+    "perGuest": "{{price}} per guest",
+    "contains": "Contains: {{list}}",
+    "filterLegend": "Leave out dishes containing",
+    "hidden_one": "{{count}} item hidden",
+    "hidden_other": "{{count}} items hidden",
+    "loading": "Loading the menu…",
+    "error": "The menu could not be loaded. Please try again shortly.",
+    "allergenNote": "Allergens are declared for every dish. Tell us about allergies when you book; the kitchen will adapt what it can."
+  },
+  "allergen": {
+    "gluten": "Gluten",
+    "crustaceans": "Crustaceans",
+    "eggs": "Eggs",
+    "fish": "Fish",
+    "peanuts": "Peanuts",
+    "soybeans": "Soy",
+    "milk": "Milk",
+    "nuts": "Tree nuts",
+    "celery": "Celery",
+    "mustard": "Mustard",
+    "sesame": "Sesame",
+    "sulphites": "Sulphites",
+    "lupin": "Lupin",
+    "molluscs": "Molluscs"
   }
 }
