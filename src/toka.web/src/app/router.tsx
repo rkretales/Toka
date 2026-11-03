@@ -12,7 +12,6 @@ import { ManageBookingRoute, PayRoute, TrackOrderRoute } from '../guest/booking/
 import { OrderPage } from '../guest/order/OrderPage'
 import { GuestLayout } from '../guest/GuestLayout'
 import { MenuPage } from '../guest/menu/MenuPage'
-import { PlaceholderPage } from '../guest/PlaceholderPage'
 
 const rootRoute = createRootRoute({ component: Outlet })
 
@@ -32,7 +31,7 @@ const trackOrderRoute = createRoute({ getParentRoute: () => guestRoute, path: '/
 const cateringRoute = createRoute({
   getParentRoute: () => guestRoute,
   path: '/catering',
-  component: () => <PlaceholderPage titleKey="nav.catering" />,
+  component: lazyRouteComponent(() => import('../guest/catering/CateringPage'), 'CateringPage'),
 })
 
 // Staff app: loaded on first visit, so guests never download it (ADR 0010) -------------------

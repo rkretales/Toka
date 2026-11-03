@@ -51,6 +51,13 @@ public readonly record struct Money
 
 public static class MoneyExtensions
 {
+    /// <summary>Money as an email shows it: €42.00, or the currency code for others.</summary>
+    public static string ToDisplay(this Money money)
+    {
+        var figure = money.Amount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        return money.Currency == "EUR" ? $"€{figure}" : $"{money.Currency} {figure}";
+    }
+
     public static Money Sum(this IEnumerable<Money> amounts, string currency) =>
         amounts.Aggregate(Money.Zero(currency), (total, next) => total + next);
 }

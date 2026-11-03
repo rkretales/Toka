@@ -30,9 +30,6 @@
     "dinner": "Dinner, Tuesday to Sunday, 18:00–22:00",
     "closed": "Closed on Mondays"
   },
-  "placeholder": {
-    "body": "This page opens soon."
-  },
   "footer": {
     "contact": "Reservations: reservations@toka.test",
     "fiction": "Tōka is a fictional restaurant, built as a software portfolio project.",
@@ -218,5 +215,24 @@
       "lapsed": "Expired: the payment was not completed"
     },
     "pay": "Pay now"
+  },
+  "catering": {
+    "title": "Catering",
+    "intro": "We cook for gatherings elsewhere: office lunches, receptions, a counter set up in your own space. Tell us the date and the number of guests, and we will send a quote.",
+    "packages": "Packages",
+    "perGuest": "{{amount}} per guest",
+    "from_one": "From {{count}} guest",
+    "from_other": "From {{count}} guests",
+    "enquire": "Enquire",
+    "rules": "At least 10 guests and 5 days' notice. A quote is valid for 14 days; a 30% deposit confirms the date.",
+    "package": "Package",
+    "notSure": "Not sure yet",
+    "startTime": "Start time",
+    "address": "Address",
+    "message": "Anything we should know",
+    "messageHint": "The occasion, dietary needs, access for the van.",
+    "send": "Send enquiry",
+    "thanks": "Thank you",
+    "thanksBody": "Your enquiry {{reference}} has reached us. We will email a quote within two working days."
   }
 }

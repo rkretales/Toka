@@ -627,6 +627,296 @@ namespace Toka.Api.Platform.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Toka.Api.Features.Catering.CateringEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("address");
+
+                    b.Property<decimal>("BalancePaid")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("balance_paid");
+
+                    b.Property<Guid?>("BalancePaymentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("balance_payment_id");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTimeOffset?>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal>("DepositPaid")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("deposit_paid");
+
+                    b.Property<Guid?>("DepositPaymentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deposit_payment_id");
+
+                    b.Property<DateOnly>("EventDate")
+                        .HasColumnType("date")
+                        .HasColumnName("event_date");
+
+                    b.Property<string>("GuestEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("guest_email");
+
+                    b.Property<Guid?>("GuestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("guest_id");
+
+                    b.Property<string>("GuestName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("guest_name");
+
+                    b.Property<string>("GuestPhone")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("guest_phone");
+
+                    b.Property<int>("Guests")
+                        .HasColumnType("integer")
+                        .HasColumnName("guests");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("language");
+
+                    b.Property<string>("ManageTokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("manage_token_hash");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("message");
+
+                    b.Property<Guid?>("PackageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("package_id");
+
+                    b.Property<string>("ProtectedManageToken")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("protected_manage_token");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("reference");
+
+                    b.Property<decimal>("Refunded")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("refunded");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_time");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_catering_events");
+
+                    b.HasIndex("GuestId")
+                        .HasDatabaseName("ix_catering_events_guest_id");
+
+                    b.HasIndex("ManageTokenHash")
+                        .HasDatabaseName("ix_catering_events_manage_token_hash");
+
+                    b.HasIndex("PackageId")
+                        .HasDatabaseName("ix_catering_events_package_id");
+
+                    b.HasIndex("Reference")
+                        .IsUnique()
+                        .HasDatabaseName("ix_catering_events_reference");
+
+                    b.HasIndex("Status", "EventDate")
+                        .HasDatabaseName("ix_catering_events_status_event_date");
+
+                    b.ToTable("catering_events", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_catering_events_guests", "guests > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Catering.CateringPackage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.PrimitiveCollection<List<Guid>>("DishIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("dish_ids");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived");
+
+                    b.Property<int>("MinGuests")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_guests");
+
+                    b.Property<decimal>("PricePerGuest")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("price_per_guest");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("VatCategoryCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("vat_category_code");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Description", "Toka.Api.Features.Catering.CateringPackage.Description#LocalizedText", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("En")
+                                .IsRequired()
+                                .HasMaxLength(600)
+                                .HasColumnType("character varying(600)")
+                                .HasColumnName("description_en");
+
+                            b1.Property<string>("Ja")
+                                .IsRequired()
+                                .HasMaxLength(600)
+                                .HasColumnType("character varying(600)")
+                                .HasColumnName("description_ja");
+                        });
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Name", "Toka.Api.Features.Catering.CateringPackage.Name#LocalizedText", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("En")
+                                .IsRequired()
+                                .HasMaxLength(120)
+                                .HasColumnType("character varying(120)")
+                                .HasColumnName("name_en");
+
+                            b1.Property<string>("Ja")
+                                .IsRequired()
+                                .HasMaxLength(120)
+                                .HasColumnType("character varying(120)")
+                                .HasColumnName("name_ja");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_catering_packages");
+
+                    b.HasIndex("VatCategoryCode")
+                        .HasDatabaseName("ix_catering_packages_vat_category_code");
+
+                    b.ToTable("catering_packages", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_catering_packages_price", "price_per_guest > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Catering.QuoteVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<decimal>("Gross")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("gross");
+
+                    b.Property<int>("Guests")
+                        .HasColumnType("integer")
+                        .HasColumnName("guests");
+
+                    b.Property<decimal>("Net")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("net");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<decimal>("Vat")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("vat");
+
+                    b.HasKey("Id")
+                        .HasName("pk_quote_versions");
+
+                    b.HasIndex("EventId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_quote_versions_event_id_number");
+
+                    b.ToTable("quote_versions", (string)null);
+                });
+
             modelBuilder.Entity("Toka.Api.Features.Costing.DishRecipe", b =>
                 {
                     b.Property<Guid>("DishId")
@@ -1755,6 +2045,109 @@ namespace Toka.Api.Platform.Data.Migrations
                         .HasConstraintName("fk_booking_assignments_resources_resource_id");
                 });
 
+            modelBuilder.Entity("Toka.Api.Features.Catering.CateringEvent", b =>
+                {
+                    b.HasOne("Toka.Api.Features.Catering.CateringPackage", null)
+                        .WithMany()
+                        .HasForeignKey("PackageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_catering_events_catering_packages_package_id");
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Catering.CateringPackage", b =>
+                {
+                    b.HasOne("Toka.Api.Features.Settings.VatCategory", null)
+                        .WithMany()
+                        .HasForeignKey("VatCategoryCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_catering_packages_vat_categories_vat_category_code");
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Catering.QuoteVersion", b =>
+                {
+                    b.HasOne("Toka.Api.Features.Catering.CateringEvent", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_quote_versions_catering_events_event_id");
+
+                    b.OwnsMany("Toka.Api.Features.Sales.SaleLine", "Lines", b1 =>
+                        {
+                            b1.Property<Guid>("QuoteVersionId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("quote_version_id");
+
+                            b1.Property<int>("Position")
+                                .HasColumnType("integer")
+                                .HasColumnName("position");
+
+                            b1.Property<decimal?>("CostSnapshot")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)")
+                                .HasColumnName("cost_snapshot");
+
+                            b1.Property<decimal>("Gross")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)")
+                                .HasColumnName("gross");
+
+                            b1.Property<Guid?>("ItemId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("item_id");
+
+                            b1.Property<string>("Kind")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("kind");
+
+                            b1.Property<string>("Name")
+                                .IsRequired()
+                                .HasMaxLength(160)
+                                .HasColumnType("character varying(160)")
+                                .HasColumnName("name");
+
+                            b1.Property<decimal>("Net")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)")
+                                .HasColumnName("net");
+
+                            b1.Property<int>("Quantity")
+                                .HasColumnType("integer")
+                                .HasColumnName("quantity");
+
+                            b1.Property<decimal>("UnitGross")
+                                .HasPrecision(10, 2)
+                                .HasColumnType("numeric(10,2)")
+                                .HasColumnName("unit_gross");
+
+                            b1.Property<decimal>("Vat")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)")
+                                .HasColumnName("vat");
+
+                            b1.Property<decimal>("VatRatePercent")
+                                .HasPrecision(5, 2)
+                                .HasColumnType("numeric(5,2)")
+                                .HasColumnName("vat_rate_percent");
+
+                            b1.HasKey("QuoteVersionId", "Position");
+
+                            b1.HasIndex("ItemId")
+                                .HasDatabaseName("ix_quote_lines_item_id");
+
+                            b1.ToTable("quote_lines", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("QuoteVersionId")
+                                .HasConstraintName("fk_quote_lines_quote_versions_quote_version_id");
+                        });
+
+                    b.Navigation("Lines");
+                });
+
             modelBuilder.Entity("Toka.Api.Features.Costing.DishRecipe", b =>
                 {
                     b.HasOne("Toka.Api.Features.Menu.Dish", null)
@@ -1949,7 +2342,8 @@ namespace Toka.Api.Platform.Data.Migrations
                                 .HasColumnType("numeric(5,2)")
                                 .HasColumnName("vat_rate_percent");
 
-                            b1.HasKey("BillId", "Position");
+                            b1.HasKey("BillId", "Position")
+                                .HasName("pk_bill_lines");
 
                             b1.HasIndex("ItemId")
                                 .HasDatabaseName("ix_bill_lines_item_id");

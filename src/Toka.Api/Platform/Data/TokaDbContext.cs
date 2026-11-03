@@ -58,6 +58,12 @@ public sealed class TokaDbContext(DbContextOptions<TokaDbContext> options)
 
     public DbSet<Features.Ordering.OrderSlot> OrderSlots => Set<Features.Ordering.OrderSlot>();
 
+    public DbSet<Features.Catering.CateringPackage> CateringPackages => Set<Features.Catering.CateringPackage>();
+
+    public DbSet<Features.Catering.CateringEvent> CateringEvents => Set<Features.Catering.CateringEvent>();
+
+    public DbSet<Features.Catering.QuoteVersion> QuoteVersions => Set<Features.Catering.QuoteVersion>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
