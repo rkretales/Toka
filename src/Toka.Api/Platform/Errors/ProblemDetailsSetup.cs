@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Toka.Api.Platform.Errors;
@@ -14,7 +15,28 @@ internal static class ProblemDetailsSetup
             context.ProblemDetails.Instance ??= context.HttpContext.Request.Path;
             context.ProblemDetails.Extensions.TryAdd("traceId", context.HttpContext.TraceIdentifier);
             context.ProblemDetails.Extensions.TryAdd("code", DefaultCode(context.ProblemDetails));
+            if (context.ProblemDetails is HttpValidationProblemDetails validation)
+            {
+                CamelCaseKeys(validation.Errors);
+            }
         });
+
+    /// <summary>
+    /// Built-in validation names fields after C# properties (<c>Name.Ja</c>); clients see JSON names
+    /// (<c>name.ja</c>), so error keys are rewritten to match the request body.
+    /// </summary>
+    private static void CamelCaseKeys(IDictionary<string, string[]> errors)
+    {
+        foreach (var key in errors.Keys.ToList())
+        {
+            var camel = string.Join('.', key.Split('.').Select(JsonNamingPolicy.CamelCase.ConvertName));
+            if (camel != key)
+            {
+                errors[camel] = errors[key];
+                errors.Remove(key);
+            }
+        }
+    }
 
     /// <summary>Problems raised by the framework (unknown route, unhandled exception) still get a stable code.</summary>
     private static string DefaultCode(ProblemDetails problem) => problem switch

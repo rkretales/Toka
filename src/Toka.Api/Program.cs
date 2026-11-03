@@ -1,5 +1,8 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Toka.Api.Features.Menu;
 using Toka.Api.Features.Settings;
 using Toka.Api.Features.Staff;
 using Toka.Api.Platform.Data;
@@ -13,6 +16,8 @@ builder.AddNpgsqlDbContext<TokaDbContext>("toka", configureDbContextOptions: opt
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddTokaProblemDetails();
 builder.Services.AddValidation();
+// Enums travel as kebab-case strings ("dine-in", "food"), never as numbers.
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower)));
 builder.Services.AddDataProtection().SetApplicationName("Toka").PersistKeysToDbContext<TokaDbContext>();
 builder.Services.AddStaffAuthentication(builder.Environment);
 
@@ -26,6 +31,7 @@ app.UseCsrfHeaderCheck();
 app.MapDefaultEndpoints();
 app.MapStaffEndpoints(app.Configuration);
 app.MapSettingsEndpoints();
+app.MapMenuEndpoints();
 
 app.Run();
 
