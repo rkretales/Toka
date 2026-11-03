@@ -1,0 +1,61 @@
+import { Link, Navigate, Outlet, useNavigate } from '@tanstack/react-router'
+import { LogOut } from 'lucide-react'
+import { useSignOut, useStaffMember } from './auth'
+
+export function StaffLayout() {
+  const me = useStaffMember()
+  const signOut = useSignOut()
+  const navigate = useNavigate()
+
+  if (me.isPending) {
+    return (
+      <main data-region="staff" className="p-6 text-s-base text-muted" aria-busy="true">
+        Loading…
+      </main>
+    )
+  }
+  if (me.isError) {
+    return (
+      <main data-region="staff" className="p-6 text-s-base" role="alert">
+        The staff app could not reach the server. Refresh to try again.
+      </main>
+    )
+  }
+  if (!me.data) return <Navigate to="/staff/sign-in" />
+
+  return (
+    <div data-region="staff" className="grid min-h-dvh grid-cols-[13rem_1fr] bg-paper text-s-base text-ink">
+      <nav aria-label="Staff" className="border-r border-rule bg-surface px-3 py-4">
+        <Link to="/staff" className="block px-2 text-s-lg font-semibold">
+          Tōka <span lang="ja">灯花</span>
+        </Link>
+        <ul className="mt-6 space-y-1">
+          <li>
+            <Link to="/staff" activeOptions={{ exact: true }} className="block rounded-sm px-2 py-1.5 hover:bg-paper [&.active]:bg-paper [&.active]:font-medium">
+              Today
+            </Link>
+          </li>
+        </ul>
+      </nav>
+      <div className="flex min-w-0 flex-col">
+        <header className="flex h-12 items-center justify-end gap-4 border-b border-rule px-4">
+          <p className="text-right leading-tight">
+            <span className="block font-medium">{me.data.name}</span>
+            <span className="block text-s-xs text-muted">{me.data.role}</span>
+          </p>
+          <button
+            type="button"
+            aria-label="Sign out"
+            onClick={() => signOut.mutate(undefined, { onSuccess: () => void navigate({ to: '/staff/sign-in' }) })}
+            className="grid size-8 place-items-center rounded-sm hover:bg-surface"
+          >
+            <LogOut size={18} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+        </header>
+        <main className="min-w-0 flex-1 p-4">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  )
+}

@@ -20,11 +20,18 @@ var migrations = builder.AddProject<Projects.Toka_MigrationService>("migrations"
     .WithEnvironment("Demo__StaffPassword", demoStaffPassword)
     .WaitFor(database);
 
-builder.AddProject<Projects.Toka_Api>("api")
+var api = builder.AddProject<Projects.Toka_Api>("api")
     .WithReference(database)
     .WithReference(mail)
     .WithEnvironment("Demo__Enabled", "true")
     .WaitForCompletion(migrations)
     .WithHttpHealthCheck("/health");
+
+// Guests and staff reach the app on 5174; Vite proxies /api and /hubs to the API (ADR 0010).
+builder.AddViteApp("web", "../toka.web")
+    .WithNpm()
+    .WithReference(api)
+    .WaitFor(api)
+    .WithEndpoint("http", endpoint => endpoint.Port = 5174);
 
 builder.Build().Run();

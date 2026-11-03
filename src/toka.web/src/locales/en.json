@@ -1,0 +1,40 @@
+{
+  "nav": {
+    "label": "Main",
+    "home": "Tōka home",
+    "menu": "Menu",
+    "book": "Book a table",
+    "order": "Order",
+    "catering": "Catering",
+    "switchLanguage": "日本語"
+  },
+  "home": {
+    "seasonLabel": "Current micro-season",
+    "seasonIntro": "Our kaiseki follows the 72 micro-seasons of the old calendar. The menu changes when the season does, about every five days.",
+    "lede": "A kaiseki dining room, two tatami rooms and an eight-seat omakase counter.",
+    "rooms": {
+      "title": "Three ways to dine",
+      "diningTitle": "The dining room",
+      "diningBody": "Seasonal kaiseki in eight or eleven courses, or dishes from the à la carte list. Tables for two to six.",
+      "diningPrice": "Kaiseki from €95",
+      "counterTitle": "The counter",
+      "counterBody": "Eight seats facing the chef. Omakase at two seatings, 18:00 and 20:45, Tuesday to Sunday.",
+      "counterPrice": "Omakase €165",
+      "tatamiTitle": "Tatami rooms",
+      "tatamiBody": "Two private rooms for four to ten guests, with their own server. Minimum spend applies.",
+      "tatamiPrice": "From €600 per room"
+    },
+    "hoursTitle": "Hours",
+    "lunch": "Lunch, Thursday to Sunday, 12:00–14:30",
+    "dinner": "Dinner, Tuesday to Sunday, 18:00–22:00",
+    "closed": "Closed on Mondays"
+  },
+  "placeholder": {
+    "body": "This page opens soon."
+  },
+  "footer": {
+    "contact": "Reservations: reservations@toka.test",
+    "fiction": "Tōka is a fictional restaurant, built as a software portfolio project.",
+    "staff": "Staff sign-in"
+  }
+}

@@ -1,0 +1,60 @@
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  lazyRouteComponent,
+  Outlet,
+  type RouterHistory,
+} from '@tanstack/react-router'
+import { GuestHome } from '../guest/GuestHome'
+import { GuestLayout } from '../guest/GuestLayout'
+import { PlaceholderPage } from '../guest/PlaceholderPage'
+
+const rootRoute = createRootRoute({ component: Outlet })
+
+// Guest site -----------------------------------------------------------------------------------
+const guestRoute = createRoute({ getParentRoute: () => rootRoute, id: 'guest', component: GuestLayout })
+const homeRoute = createRoute({ getParentRoute: () => guestRoute, path: '/', component: GuestHome })
+const menuRoute = createRoute({ getParentRoute: () => guestRoute, path: '/menu', component: () => <PlaceholderPage titleKey="nav.menu" /> })
+const bookRoute = createRoute({ getParentRoute: () => guestRoute, path: '/book', component: () => <PlaceholderPage titleKey="nav.book" /> })
+const orderRoute = createRoute({ getParentRoute: () => guestRoute, path: '/order', component: () => <PlaceholderPage titleKey="nav.order" /> })
+const cateringRoute = createRoute({
+  getParentRoute: () => guestRoute,
+  path: '/catering',
+  component: () => <PlaceholderPage titleKey="nav.catering" />,
+})
+
+// Staff app: loaded on first visit, so guests never download it (ADR 0010) -------------------
+const signInRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/staff/sign-in',
+  component: lazyRouteComponent(() => import('../staff/SignInPage'), 'SignInPage'),
+})
+const staffRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/staff',
+  component: lazyRouteComponent(() => import('../staff/StaffLayout'), 'StaffLayout'),
+})
+const staffHomeRoute = createRoute({
+  getParentRoute: () => staffRoute,
+  path: '/',
+  component: lazyRouteComponent(() => import('../staff/StaffHome'), 'StaffHome'),
+})
+
+const routeTree = rootRoute.addChildren([
+  guestRoute.addChildren([homeRoute, menuRoute, bookRoute, orderRoute, cateringRoute]),
+  signInRoute,
+  staffRoute.addChildren([staffHomeRoute]),
+])
+
+export function createAppRouter(options: { history?: RouterHistory } = {}) {
+  return createRouter({ routeTree, history: options.history, defaultPreload: 'intent', scrollRestoration: true })
+}
+
+export type AppRouter = ReturnType<typeof createAppRouter>
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: AppRouter
+  }
+}

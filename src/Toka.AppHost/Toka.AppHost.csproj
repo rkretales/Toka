@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <AspireUseCliBundle>true</AspireUseCliBundle>
     <UserSecretsId>toka-apphost-c3768228-41a6-406b-96c9-617950dfbac0</UserSecretsId>
   </PropertyGroup>
 

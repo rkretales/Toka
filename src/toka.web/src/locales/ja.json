@@ -1,0 +1,40 @@
+{
+  "nav": {
+    "label": "メイン",
+    "home": "灯花 ホーム",
+    "menu": "お品書き",
+    "book": "ご予約",
+    "order": "お持ち帰り・配達",
+    "catering": "ケータリング",
+    "switchLanguage": "English"
+  },
+  "home": {
+    "seasonLabel": "ただいまの候",
+    "seasonIntro": "灯花の懐石は、七十二候に沿って移ろいます。季節が変わるたび、およそ五日ごとに献立を改めます。",
+    "lede": "懐石の客席、二間の座敷、八席の鮨カウンター。",
+    "rooms": {
+      "title": "三つのお席",
+      "diningTitle": "客席",
+      "diningBody": "八品または十一品の季節の懐石、またはアラカルト。二名様から六名様までのテーブル席です。",
+      "diningPrice": "懐石 €95より",
+      "counterTitle": "カウンター",
+      "counterBody": "板前の目の前に八席。おまかせは18:00と20:45の二部制、火曜から日曜まで。",
+      "counterPrice": "おまかせ €165",
+      "tatamiTitle": "座敷",
+      "tatamiBody": "四名様から十名様までの個室が二間。専任の係がご案内します。最低ご利用金額がございます。",
+      "tatamiPrice": "一室 €600より"
+    },
+    "hoursTitle": "営業時間",
+    "lunch": "昼　木曜〜日曜　12:00–14:30",
+    "dinner": "夜　火曜〜日曜　18:00–22:00",
+    "closed": "月曜定休"
+  },
+  "placeholder": {
+    "body": "このページは準備中です。"
+  },
+  "footer": {
+    "contact": "ご予約：reservations@toka.test",
+    "fiction": "灯花は、ソフトウェアのポートフォリオのために作られた架空の料理店です。",
+    "staff": "スタッフ用ログイン"
+  }
+}
