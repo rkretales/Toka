@@ -71,6 +71,7 @@ app.MapFloorEndpoints();
 app.MapWaitlistEndpoints();
 app.MapBillEndpoints();
 app.MapGuestEndpoints();
+app.MapGuestPrivacyEndpoints();
 
 app.Run();
 
