@@ -19,6 +19,10 @@ public sealed record BookingRequestFacts(Area Area, int PartySize, DateTimeOffse
 public static class BookingRules
 {
     public static readonly TimeSpan OnlineCutoff = TimeSpan.FromHours(2);
+
+    /// <summary>R15: a Tatami Room Bill must reach this much excluding VAT.</summary>
+    public const decimal TatamiMinimumSpendNet = 600m;
+
     public static readonly TimeSpan BookingWindow = TimeSpan.FromDays(60);
 
     /// <summary>The omakase is one fixed menu of seafood; these allergies cannot be served at the Counter.</summary>

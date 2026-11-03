@@ -731,6 +731,59 @@ namespace Toka.Api.Platform.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Toka.Api.Features.Floor.Bill", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_id");
+
+                    b.Property<DateTimeOffset>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<int>("Covers")
+                        .HasColumnType("integer")
+                        .HasColumnName("covers");
+
+                    b.Property<decimal>("Gross")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("gross");
+
+                    b.Property<decimal>("Net")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("net");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("payment_method");
+
+                    b.Property<decimal>("Vat")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("vat");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bills");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_bills_booking_id");
+
+                    b.HasIndex("ClosedAt")
+                        .HasDatabaseName("ix_bills_closed_at");
+
+                    b.ToTable("bills", (string)null);
+                });
+
             modelBuilder.Entity("Toka.Api.Features.Floor.WaitlistEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1469,6 +1522,91 @@ namespace Toka.Api.Platform.Data.Migrations
                             b1.WithOwner()
                                 .HasForeignKey("OwnerPrepRecipeId")
                                 .HasConstraintName("fk_prep_recipe_lines_prep_recipes_owner_prep_recipe_id");
+                        });
+
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Floor.Bill", b =>
+                {
+                    b.HasOne("Toka.Api.Features.Bookings.Booking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bills_bookings_booking_id");
+
+                    b.OwnsMany("Toka.Api.Features.Sales.SaleLine", "Lines", b1 =>
+                        {
+                            b1.Property<Guid>("BillId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("bill_id");
+
+                            b1.Property<int>("Position")
+                                .HasColumnType("integer")
+                                .HasColumnName("position");
+
+                            b1.Property<decimal?>("CostSnapshot")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)")
+                                .HasColumnName("cost_snapshot");
+
+                            b1.Property<decimal>("Gross")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)")
+                                .HasColumnName("gross");
+
+                            b1.Property<Guid?>("ItemId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("item_id");
+
+                            b1.Property<string>("Kind")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("kind");
+
+                            b1.Property<string>("Name")
+                                .IsRequired()
+                                .HasMaxLength(160)
+                                .HasColumnType("character varying(160)")
+                                .HasColumnName("name");
+
+                            b1.Property<decimal>("Net")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)")
+                                .HasColumnName("net");
+
+                            b1.Property<int>("Quantity")
+                                .HasColumnType("integer")
+                                .HasColumnName("quantity");
+
+                            b1.Property<decimal>("UnitGross")
+                                .HasPrecision(10, 2)
+                                .HasColumnType("numeric(10,2)")
+                                .HasColumnName("unit_gross");
+
+                            b1.Property<decimal>("Vat")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)")
+                                .HasColumnName("vat");
+
+                            b1.Property<decimal>("VatRatePercent")
+                                .HasPrecision(5, 2)
+                                .HasColumnType("numeric(5,2)")
+                                .HasColumnName("vat_rate_percent");
+
+                            b1.HasKey("BillId", "Position")
+                                .HasName("pk_bill_lines");
+
+                            b1.HasIndex("ItemId")
+                                .HasDatabaseName("ix_bill_lines_item_id");
+
+                            b1.ToTable("bill_lines", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("BillId")
+                                .HasConstraintName("fk_bill_lines_bills_bill_id");
                         });
 
                     b.Navigation("Lines");

@@ -48,6 +48,8 @@ public sealed class TokaDbContext(DbContextOptions<TokaDbContext> options)
 
     public DbSet<Features.Floor.WaitlistEntry> Waitlist => Set<Features.Floor.WaitlistEntry>();
 
+    public DbSet<Features.Floor.Bill> Bills => Set<Features.Floor.Bill>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
