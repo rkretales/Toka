@@ -86,7 +86,7 @@ export function MenuEngineeringPage() {
                 {section.averageMargin !== null && <line x1={0} x2={size.width} y1={y(section.averageMargin)} y2={y(section.averageMargin)} stroke="var(--muted)" strokeWidth={0.3} strokeDasharray="1.2 1" />}
                 <line x1={0} x2={size.width} y1={y(0)} y2={y(0)} stroke="var(--muted)" strokeWidth={0.3} />
                 <line x1={0} x2={0} y1={0} y2={size.height} stroke="var(--muted)" strokeWidth={0.3} />
-                <g className="fill-muted" fontSize={2.6}>
+                <g className="fill-muted" fontSize={3.2}>
                   <text x={size.width - 1} y={3} textAnchor="end">Stars</text>
                   <text x={1} y={3}>Puzzles</text>
                   <text x={size.width - 1} y={size.height - 1.5} textAnchor="end">Ploughhorses</text>
@@ -127,9 +127,9 @@ export function MenuEngineeringPage() {
               <thead className="border-b border-rule text-s-xs text-muted">
                 <tr>
                   <th scope="col" className="py-1 font-medium">Dish</th>
-                  <th scope="col" className="py-1 text-right font-medium">Sold</th>
-                  <th scope="col" className="py-1 text-right font-medium">Share</th>
-                  <th scope="col" className="py-1 text-right font-medium">Margin</th>
+                  <th scope="col" className="py-1 pl-3 text-right font-medium">Sold</th>
+                  <th scope="col" className="py-1 pl-3 text-right font-medium">Share</th>
+                  <th scope="col" className="py-1 pl-3 text-right font-medium">Margin</th>
                   <th scope="col" className="py-1 pl-4 font-medium">Class</th>
                 </tr>
               </thead>
@@ -137,9 +137,9 @@ export function MenuEngineeringPage() {
                 {section.dishes.map((d) => (
                   <tr key={d.dishId} className="border-b border-rule">
                     <td className="py-1">{d.name}</td>
-                    <td className="py-1 text-right">{d.units}</td>
-                    <td className="py-1 text-right">{d.popularityPercent.toFixed(1)}%</td>
-                    <td className="py-1 text-right">{d.averageMargin === null ? '—' : money(d.averageMargin)}</td>
+                    <td className="py-1 pl-3 text-right">{d.units}</td>
+                    <td className="py-1 pl-3 text-right">{d.popularityPercent.toFixed(1)}%</td>
+                    <td className="py-1 pl-3 text-right">{d.averageMargin === null ? '—' : money(d.averageMargin)}</td>
                     <td className="py-1 pl-4">{d.class ? classes[d.class].label : section.dishes.length < 2 ? 'Only dish in section' : 'No recipe cost'}</td>
                   </tr>
                 ))}

@@ -102,11 +102,11 @@ export function RevenueTable({ days, currency }: { days: DayRevenue[]; currency:
         <tr>
           <th scope="col" className="py-1 font-medium">Day</th>
           {channels.map((c) => (
-            <th key={c.key} scope="col" className="py-1 text-right font-medium">
+            <th key={c.key} scope="col" className="py-1 pl-3 text-right font-medium">
               {c.label}
             </th>
           ))}
-          <th scope="col" className="py-1 text-right font-medium">Total</th>
+          <th scope="col" className="py-1 pl-3 text-right font-medium">Total</th>
         </tr>
       </thead>
       <tbody>
@@ -116,11 +116,11 @@ export function RevenueTable({ days, currency }: { days: DayRevenue[]; currency:
               {shortDate(d.date)}
             </th>
             {channels.map((c) => (
-              <td key={c.key} className="py-1 text-right">
+              <td key={c.key} className="py-1 pl-3 text-right">
                 {money(d[c.key])}
               </td>
             ))}
-            <td className="py-1 text-right font-medium">{money(d.dineIn + d.delivery + d.takeaway + d.catering)}</td>
+            <td className="py-1 pl-3 text-right font-medium">{money(d.dineIn + d.delivery + d.takeaway + d.catering)}</td>
           </tr>
         ))}
       </tbody>

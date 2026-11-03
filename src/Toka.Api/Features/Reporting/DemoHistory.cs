@@ -328,6 +328,12 @@ public static class DemoHistory
                 var slot = slots[Peak(slots.Count)];
                 var slotStartsAt = Availability.ToInstant(day, slot, zone);
                 var createdAt = slotStartsAt.AddMinutes(-_rng.Next(45, 300));
+                if (createdAt > now && _rng.NextDouble() < 0.5)
+                {
+                    // Some guests pre-order for tonight, so the Kitchen Screen has work before service.
+                    createdAt = now.AddMinutes(-_rng.Next(5, 600));
+                }
+
                 if (createdAt > now || _slotOrders.GetValueOrDefault(slotStartsAt) >= FulfilmentSlots.OrdersPerSlot)
                 {
                     continue;

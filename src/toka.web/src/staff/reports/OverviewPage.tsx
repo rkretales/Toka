@@ -125,16 +125,16 @@ export function OverviewPage() {
                 <thead className="border-b border-rule text-s-xs text-muted">
                   <tr>
                     <th scope="col" className="py-1 font-medium">Status</th>
-                    <th scope="col" className="py-1 text-right font-medium">Events</th>
-                    <th scope="col" className="py-1 text-right font-medium">Net value</th>
+                    <th scope="col" className="py-1 pl-3 text-right font-medium">Events</th>
+                    <th scope="col" className="py-1 pl-3 text-right font-medium">Net value</th>
                   </tr>
                 </thead>
                 <tbody>
                   {overview.data.current.pipeline.map((p) => (
                     <tr key={p.status} className="border-b border-rule">
                       <td className="py-1">{statusLabels[p.status]}</td>
-                      <td className="py-1 text-right">{p.events}</td>
-                      <td className="py-1 text-right">{money(p.value)}</td>
+                      <td className="py-1 pl-3 text-right">{p.events}</td>
+                      <td className="py-1 pl-3 text-right">{money(p.value)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -201,16 +201,16 @@ function DishTable({ label, dishes, money }: { label: string; dishes: TopDish[];
         <thead className="border-b border-rule text-s-xs text-muted">
           <tr>
             <th scope="col" className="py-1 font-medium">Dish</th>
-            <th scope="col" className="py-1 text-right font-medium">Sold</th>
-            <th scope="col" className="py-1 text-right font-medium">Net</th>
+            <th scope="col" className="py-1 pl-3 text-right font-medium">Sold</th>
+            <th scope="col" className="py-1 pl-3 text-right font-medium">Net</th>
           </tr>
         </thead>
         <tbody>
           {dishes.map((d) => (
             <tr key={`${d.itemId}-${d.name}`} className="border-b border-rule">
               <td className="py-1">{d.name}</td>
-              <td className="py-1 text-right">{d.quantity}</td>
-              <td className="py-1 text-right">{money(d.net)}</td>
+              <td className="py-1 pl-3 text-right">{d.quantity}</td>
+              <td className="py-1 pl-3 text-right">{money(d.net)}</td>
             </tr>
           ))}
         </tbody>

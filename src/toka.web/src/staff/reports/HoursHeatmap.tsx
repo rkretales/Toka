@@ -80,18 +80,18 @@ export function HoursTable({ cells }: { cells: Cell[] }) {
       <thead className="border-b border-rule text-s-xs text-muted">
         <tr>
           <th scope="col" className="py-1 font-medium">Weekday</th>
-          <th scope="col" className="py-1 text-right font-medium">Hour</th>
-          <th scope="col" className="py-1 text-right font-medium">Covers</th>
-          <th scope="col" className="py-1 text-right font-medium">Orders</th>
+          <th scope="col" className="py-1 pl-3 text-right font-medium">Hour</th>
+          <th scope="col" className="py-1 pl-3 text-right font-medium">Covers</th>
+          <th scope="col" className="py-1 pl-3 text-right font-medium">Orders</th>
         </tr>
       </thead>
       <tbody>
         {[...cells].sort((a, b) => b.covers + b.orders - (a.covers + a.orders)).map((c) => (
           <tr key={`${c.weekday}-${c.hour}`} className="border-b border-rule">
             <td className="py-1 capitalize">{c.weekday}</td>
-            <td className="py-1 text-right">{c.hour}:00</td>
-            <td className="py-1 text-right">{c.covers}</td>
-            <td className="py-1 text-right">{c.orders}</td>
+            <td className="py-1 pl-3 text-right">{c.hour}:00</td>
+            <td className="py-1 pl-3 text-right">{c.covers}</td>
+            <td className="py-1 pl-3 text-right">{c.orders}</td>
           </tr>
         ))}
       </tbody>
