@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Testcontainers.PostgreSql;
+using Toka.Api.Features.Staff;
 using Toka.Api.Platform.Data;
 
 namespace Toka.IntegrationTests.Infrastructure;
@@ -15,6 +16,9 @@ namespace Toka.IntegrationTests.Infrastructure;
 /// </summary>
 public sealed class TokaApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    public const string StaffPassword = "Test-only-password-1";
+    public const string ManagerEmail = StaffSeeder.ManagerEmail;
+
     private static readonly Lazy<Task<PostgreSqlContainer>> SharedContainer = new(StartContainerAsync);
 
     private string _connectionString = "";
@@ -37,20 +41,20 @@ public sealed class TokaApiFactory : WebApplicationFactory<Program>, IAsyncLifet
 
         await using var scope = Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<TokaDbContext>().Database.MigrateAsync();
+        await StaffSeeder.SeedAsync(scope.ServiceProvider, StaffPassword);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:toka", _connectionString);
+        builder.UseSetting("Demo:Enabled", "true");
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
         });
     }
-
-    public T GetService<T>() where T : notnull => Services.GetRequiredService<T>();
 
     public override async ValueTask DisposeAsync()
     {

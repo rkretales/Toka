@@ -1,15 +1,18 @@
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
+using Toka.Api.Features.Staff;
 using Toka.Api.Platform.Data;
 
 namespace Toka.MigrationService;
 
 /// <summary>
-/// Applies EF Core migrations, then stops the process. Aspire starts the API only after this
+/// Applies EF Core migrations and, in demo mode, seeds demo data; then stops the process.
+/// Aspire starts the API only after this
 /// completes, so the API never runs against an out-of-date schema.
 /// </summary>
 internal sealed partial class DatabaseInitializer(
     IServiceProvider services,
+    IConfiguration configuration,
     IHostApplicationLifetime lifetime,
     ILogger<DatabaseInitializer> logger) : BackgroundService
 {
@@ -24,6 +27,13 @@ internal sealed partial class DatabaseInitializer(
             var db = scope.ServiceProvider.GetRequiredService<TokaDbContext>();
             await db.Database.MigrateAsync(stoppingToken);
             LogMigrated(logger);
+
+            if (configuration.GetValue<bool>("Demo:Enabled"))
+            {
+                await StaffSeeder.SeedAsync(scope.ServiceProvider, configuration["Demo:StaffPassword"]
+                    ?? throw new InvalidOperationException("Demo:StaffPassword is required when demo mode is on."));
+                LogSeeded(logger);
+            }
         }
         catch (Exception ex)
         {
@@ -36,4 +46,7 @@ internal sealed partial class DatabaseInitializer(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Database migrated")]
     private static partial void LogMigrated(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Demo data seeded")]
+    private static partial void LogSeeded(ILogger logger);
 }
