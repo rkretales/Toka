@@ -155,7 +155,7 @@ public sealed class BookingMaker(
         _ => throw new ArgumentOutOfRangeException(nameof(rule)),
     };
 
-    private static string NewReference() =>
+    public static string NewReference() =>
         "TK-" + string.Create(4, 0, (chars, _) =>
         {
             for (var i = 0; i < chars.Length; i++)

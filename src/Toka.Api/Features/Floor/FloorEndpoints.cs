@@ -1,0 +1,141 @@
+using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
+using Toka.Api.Common;
+using Toka.Api.Features.Bookings;
+using Toka.Api.Features.Menu;
+using Toka.Api.Features.Settings;
+using Toka.Api.Features.Staff;
+using Toka.Api.Platform.Data;
+using Toka.Api.Platform.Errors;
+
+namespace Toka.Api.Features.Floor;
+
+/// <summary>Live floor updates for hosts. Clients only listen.</summary>
+public sealed class FloorHub : Hub
+{
+    public const string Path = "/hubs/floor";
+}
+
+/// <summary>The host stand: the day's Bookings on the floor plan, arrivals, Walk-ins and No-shows (R21, R24, R26).</summary>
+public static class FloorEndpoints
+{
+    public sealed record FloorBooking(
+        Guid Id,
+        string Reference,
+        Area Area,
+        string LocalTime,
+        string LocalEndTime,
+        int PartySize,
+        string GuestName,
+        BookingStatus Status,
+        IReadOnlyList<string> Tables,
+        IReadOnlyList<string> Allergies,
+        string DietaryNotes,
+        string Occasion,
+        string SeatingPreference,
+        string Notes,
+        Money? DepositPaid,
+        bool DepositSettled,
+        bool IsWalkIn);
+
+    public sealed record FloorResource(Guid Id, string Code, Area Area, int Seats, int X, int Y, int Width, int Height);
+
+    public sealed record FloorDay(DateOnly Date, IReadOnlyList<FloorBooking> Bookings, IReadOnlyList<FloorResource> Resources);
+
+    public sealed record StatusRequest(BookingStatus Status);
+
+    public sealed record WalkInRequest([property: Required] string Area, [property: Range(1, 12)] int PartySize, [property: StringLength(120)] string? GuestName);
+
+    public static IEndpointRouteBuilder MapFloorEndpoints(this IEndpointRouteBuilder routes)
+    {
+        var floor = routes.MapGroup("/api/staff").WithTags("Floor").RequireAuthorization(StaffPolicies.FrontOfHouse);
+        floor.MapGet("/floor", GetDayAsync);
+        floor.MapPost("/bookings/{id:guid}/status", SetStatusAsync);
+        floor.MapPost("/walk-ins", WalkInAsync);
+        routes.MapHub<FloorHub>(FloorHub.Path).RequireAuthorization(StaffPolicies.FrontOfHouse);
+        return routes;
+    }
+
+    private static async Task<IResult> GetDayAsync(DateOnly date, HttpContext http, TokaDbContext db, RestaurantClock clock, RestaurantSettingsReader settings, CancellationToken ct)
+    {
+        var zone = await clock.TimeZoneAsync(ct);
+        var dayStart = Availability.ToInstant(date, TimeOnly.MinValue, zone);
+        var dayEnd = Availability.ToInstant(date.AddDays(1), TimeOnly.MinValue, zone);
+        var bookings = await db.Bookings.AsNoTracking()
+            .Where(b => b.StartsAt >= dayStart && b.StartsAt < dayEnd && b.Status != BookingStatus.Lapsed)
+            .OrderBy(b => b.StartsAt)
+            .ToListAsync(ct);
+        var ids = bookings.Select(b => b.Id).ToList();
+        var tables = (await (
+            from a in db.BookingAssignments
+            join r in db.Resources on a.ResourceId equals r.Id
+            where ids.Contains(a.BookingId)
+            select new { a.BookingId, r.Code }).ToListAsync(ct)).ToLookup(t => t.BookingId, t => t.Code);
+        var resources = await db.Resources.AsNoTracking().OrderBy(r => r.Area).ThenBy(r => r.Code)
+            .Select(r => new FloorResource(r.Id, r.Code, r.Area, r.Seats, r.X, r.Y, r.Width, r.Height)).ToListAsync(ct);
+
+        // Hosts see whether a Deposit is settled, never the amount (Roles: no money figures for Hosts).
+        var seesMoney = http.User.IsInRole(StaffRoles.Manager);
+        var currency = await settings.CurrencyAsync(ct);
+        string Local(DateTimeOffset instant) => TimeZoneInfo.ConvertTime(instant, zone).ToString("HH:mm", CultureInfo.InvariantCulture);
+
+        return TypedResults.Ok(new FloorDay(date, [.. bookings.Select(b => new FloorBooking(
+            b.Id, b.Reference, b.Area, Local(b.StartsAt), Local(b.EndsAt), b.PartySize, b.GuestName, b.Status,
+            [.. tables[b.Id].Order(StringComparer.Ordinal)], b.Allergies.ToCodes(), b.DietaryNotes, b.Occasion, b.SeatingPreference, b.Notes,
+            seesMoney ? new Money(b.DepositPaid, currency) : null, b.DepositPaid >= b.DepositDue, b.IsWalkIn))], resources));
+    }
+
+    private static async Task<IResult> SetStatusAsync(Guid id, StatusRequest request, TokaDbContext db, CapacityClaims claims, IHubContext<FloorHub> hub, TimeProvider time, CancellationToken ct)
+    {
+        var booking = await db.Bookings.SingleOrDefaultAsync(b => b.Id == id, ct);
+        if (booking is null)
+        {
+            return Problems.NotFound("booking.not_found", "There is no booking with that id.");
+        }
+
+        switch (BookingTransitions.Check(booking.Status, request.Status, booking.StartsAt, time.GetUtcNow()))
+        {
+            case TransitionProblem.NotAllowed:
+                return Problems.Conflict("booking.transition_not_allowed", $"A {booking.Status} booking cannot become {request.Status}.");
+            case TransitionProblem.TooEarlyForNoShow:
+                return Problems.Conflict("booking.too_early_for_no_show", "A booking can be marked as a no-show 30 minutes after its start time.");
+        }
+
+        booking.Status = request.Status;
+        await db.SaveChangesAsync(ct);
+        if (request.Status == BookingStatus.NoShow)
+        {
+            // The Deposit is kept (R19); the Table goes back to the floor.
+            await claims.ReleaseAsync(booking.Id, ct);
+        }
+
+        await FloorChanged(hub, ct);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<IResult> WalkInAsync(WalkInRequest request, WalkIns walkIns, IHubContext<FloorHub> hub, HttpContext http, CancellationToken ct)
+    {
+        if (!AreaCodes.TryParse(request.Area, out var area) || area == Area.Counter)
+        {
+            return Problems.Validation("area", "Walk-ins go to the dining-room or a tatami-room; the counter is seated by Seating.");
+        }
+
+        var booking = await walkIns.SeatAsync(area, request.PartySize, request.GuestName, ct);
+        if (booking is null)
+        {
+            return Problems.Conflict("booking.capacity_taken", "No table is free for that party right now.");
+        }
+
+        await FloorChanged(hub, ct);
+        var tables = await walkIns.TablesOfAsync(booking.Id, ct);
+        var local = await http.RequestServices.GetRequiredService<RestaurantClock>().LocalAsync(booking.StartsAt, ct);
+        var localEnd = await http.RequestServices.GetRequiredService<RestaurantClock>().LocalAsync(booking.EndsAt, ct);
+        return TypedResults.Created($"/api/staff/bookings/{booking.Id}", new FloorBooking(
+            booking.Id, booking.Reference, booking.Area, local.ToString("HH:mm", CultureInfo.InvariantCulture), localEnd.ToString("HH:mm", CultureInfo.InvariantCulture),
+            booking.PartySize, booking.GuestName, booking.Status, tables, [], "", "", "", "", null, true, true));
+    }
+
+    public static Task FloorChanged(IHubContext<FloorHub> hub, CancellationToken ct) => hub.Clients.All.SendAsync("FloorChanged", ct);
+}

@@ -36,7 +36,8 @@ public static class BookingEndpoints
         int PartySize,
         Money DepositDue,
         string? ManageToken,
-        Guid? PaymentId);
+        Guid? PaymentId,
+        IReadOnlyList<string> Warnings);
 
     public static IEndpointRouteBuilder MapBookingEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -47,7 +48,7 @@ public static class BookingEndpoints
         return routes;
     }
 
-    private static async Task<IResult> CreateAsync(BookingRequest request, HttpContext http, BookingMaker maker, RestaurantSettingsReader settings, CancellationToken ct)
+    private static async Task<IResult> CreateAsync(BookingRequest request, HttpContext http, BookingMaker maker, RestaurantSettingsReader settings, DuplicateBookings duplicates, CancellationToken ct)
     {
         if (!AreaCodes.TryParse(request.Area, out var area))
         {
@@ -83,9 +84,11 @@ public static class BookingEndpoints
         }
 
         var currency = await settings.CurrencyAsync(ct);
+        // R24: hosts are warned, not blocked; guests are not told about other people's bookings.
+        IReadOnlyList<string> warnings = byStaff && await duplicates.SameGuestSameDayAsync(booking, ct) ? ["same-guest-same-day"] : [];
         return TypedResults.Created($"/api/bookings/{booking.Reference}", new BookingResponse(
             booking.Id, booking.Reference, booking.Area, booking.Status, booking.StartsAt, booking.PartySize,
-            new Money(booking.DepositDue, currency), outcome.ManageToken, booking.DepositPaymentId));
+            new Money(booking.DepositDue, currency), outcome.ManageToken, booking.DepositPaymentId, warnings));
     }
 
     public sealed record ManagedBooking(

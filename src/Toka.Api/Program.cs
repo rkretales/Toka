@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Toka.Api.Features.Bookings;
 using Toka.Api.Features.Costing;
+using Toka.Api.Features.Floor;
 using Toka.Api.Features.Menu;
 using Toka.Api.Features.Payments;
 using Toka.Api.Features.Settings;
@@ -35,6 +36,8 @@ builder.Services.AddScoped<ManagedBookings>();
 builder.Services.AddScoped<CapacityClaims>();
 builder.Services.AddScoped<BookingEmails>();
 builder.Services.AddScoped<BookingChanges>();
+builder.Services.AddScoped<DuplicateBookings>();
+builder.Services.AddScoped<WalkIns>();
 builder.Services.AddTokaEmail(builder.Configuration);
 builder.Services.AddScoped<IPaymentProvider, SimulatedPaymentProvider>();
 builder.Services.AddScoped<IPaymentHandler, BookingDepositHandler>();
@@ -58,6 +61,7 @@ app.MapCostingEndpoints();
 app.MapAvailabilityEndpoints();
 app.MapBookingEndpoints();
 app.MapPaymentEndpoints();
+app.MapFloorEndpoints();
 
 app.Run();
 

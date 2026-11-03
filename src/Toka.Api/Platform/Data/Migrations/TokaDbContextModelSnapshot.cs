@@ -277,6 +277,10 @@ namespace Toka.Api.Platform.Data.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("guest_phone");
 
+                    b.Property<bool>("IsWalkIn")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_walk_in");
+
                     b.Property<string>("Language")
                         .IsRequired()
                         .HasMaxLength(2)

@@ -90,6 +90,9 @@ public sealed class Booking
 
     public bool MadeByStaff { get; init; }
 
+    /// <summary>A Walk-in: seated by a host without a prior Booking (R26).</summary>
+    public bool IsWalkIn { get; init; }
+
     public decimal DepositDue { get; set; }
 
     public decimal DepositPaid { get; set; }
