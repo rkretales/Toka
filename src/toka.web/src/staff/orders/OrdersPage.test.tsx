@@ -1,0 +1,45 @@
+import { fireEvent, screen, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { describe, expect, it, vi } from 'vitest'
+import { expectNoAxeViolations } from '../../test/axe'
+import { renderApp } from '../../test/renderApp'
+import { server } from '../../test/server'
+import { signInAs } from '../../test/staffSession'
+
+const eur = (amount: number) => ({ amount, currency: 'EUR' })
+const orders = [
+  { id: 'o1', reference: 'TO-AAAAAA', status: 'completed', method: 'delivery', slotTime: '18:30', guestName: 'Kai Mori', total: eur(52) },
+  { id: 'o2', reference: 'TO-BBBBBB', status: 'rejected', method: 'takeaway', slotTime: '19:00', guestName: 'Ana Costa', total: eur(26) },
+  { id: 'o3', reference: 'TO-CCCCCC', status: 'pending-payment', method: 'takeaway', slotTime: '19:15', guestName: 'Ida Berg', total: eur(20) },
+]
+
+describe('orders list', () => {
+  it("lists a day's orders with their status and what they took", async () => {
+    signInAs('Manager')
+    const asked: string[] = []
+    server.use(
+      http.get('/api/staff/orders', ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get('date') ?? '')
+        return HttpResponse.json(orders)
+      }),
+    )
+    await renderApp('/staff/orders')
+
+    const table = await screen.findByRole('table', { name: 'Orders' })
+    expect(await within(table).findByRole('row', { name: /18:30 TO-AAAAAA Kai Mori Delivery Completed €52.00/ })).toBeInTheDocument()
+    expect(within(table).getByRole('row', { name: /TO-BBBBBB .* Rejected, refunded/ })).toBeInTheDocument()
+    expect(screen.getByText('1 paid order, €52.00')).toBeInTheDocument() // rejected and unpaid orders take nothing
+
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-01' } })
+    await vi.waitFor(() => expect(asked.at(-1)).toBe('2026-11-01'))
+  })
+
+  it('has no detectable accessibility violations', async () => {
+    signInAs('Manager')
+    server.use(http.get('/api/staff/orders', () => HttpResponse.json(orders)))
+    const { container } = await renderApp('/staff/orders')
+    await screen.findByRole('row', { name: /TO-AAAAAA/ })
+
+    await expectNoAxeViolations(container)
+  })
+})
