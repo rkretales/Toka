@@ -11,7 +11,8 @@ public static class CostingEndpoints
             .WithTags("Costing")
             .RequireAuthorization(StaffPolicies.Manage)
             .MapIngredientEndpoints()
-            .MapRecipeEndpoints();
+            .MapRecipeEndpoints()
+            .MapMarginEndpoints();
         return routes;
     }
 }

@@ -103,6 +103,17 @@ public sealed class DishCostTests
     }
 
     [Fact]
+    public void A_what_if_price_changes_costs_from_its_date_and_leaves_the_original_book_alone()
+    {
+        var withRise = Book.WithPrice(SeaBream, new PriceEntry(June1, 21.60m));
+        RecipeLine[] fillet = [RecipeLine.OfIngredient(SeaBream, 0.1m)];
+
+        withRise.CostOf(fillet, June1).Amount.ShouldBe(4.80m);
+        withRise.CostOf(fillet, March1).Amount.ShouldBe(4.00m);
+        Book.CostOf(fillet, June1).Amount.ShouldBe(4.00m);
+    }
+
+    [Fact]
     public void Food_cost_percent_is_dish_cost_over_net_price()
     {
         FoodCost.Percent(cost: 7.34m, netPrice: 22.02m).ShouldBe(33.3m);

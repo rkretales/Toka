@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
+using Toka.Api.Features.Costing;
 using Toka.Api.Features.Menu;
+using Toka.Api.Features.Settings;
 using Toka.Api.Features.Staff;
 using Toka.Api.Platform.Data;
 
@@ -34,6 +36,8 @@ internal sealed partial class DatabaseInitializer(
                 await StaffSeeder.SeedAsync(scope.ServiceProvider, configuration["Demo:StaffPassword"]
                     ?? throw new InvalidOperationException("Demo:StaffPassword is required when demo mode is on."));
                 await DemoMenuSeeder.SeedAsync(db, stoppingToken);
+                var today = await scope.ServiceProvider.GetRequiredService<RestaurantClock>().TodayAsync(stoppingToken);
+                await DemoCostingSeeder.SeedAsync(db, today, stoppingToken);
                 LogSeeded(logger);
             }
         }

@@ -49,6 +49,18 @@ public sealed record CostBook(IReadOnlyDictionary<Guid, IngredientCost> Ingredie
 {
     public static readonly CostBook Empty = new(new Dictionary<Guid, IngredientCost>(), new Dictionary<Guid, PrepRecipeCost>());
 
+    /// <summary>The same book with one more price for an Ingredient, for "what if" previews. Replaces a price on the same day.</summary>
+    public CostBook WithPrice(Guid ingredientId, PriceEntry price)
+    {
+        var ingredients = new Dictionary<Guid, IngredientCost>(Ingredients);
+        if (ingredients.TryGetValue(ingredientId, out var ingredient))
+        {
+            ingredients[ingredientId] = ingredient with { Prices = [.. ingredient.Prices.Where(p => p.EffectiveFrom != price.EffectiveFrom), price] };
+        }
+
+        return this with { Ingredients = ingredients };
+    }
+
     /// <summary>The cost of one portion made from these lines, rounded to cents once at the end.</summary>
     public DishCost CostOf(IEnumerable<RecipeLine> lines, DateOnly on)
     {
