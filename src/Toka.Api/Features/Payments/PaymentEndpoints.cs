@@ -9,7 +9,7 @@ namespace Toka.Api.Features.Payments;
 /// <summary>The simulated provider's pay page API. A real provider would call back with a signed webhook instead.</summary>
 public static class PaymentEndpoints
 {
-    public sealed record PaymentView(Guid Id, PaymentPurpose Purpose, Money Amount, string Description, PaymentStatus Status, string? Method);
+    public sealed record PaymentView(Guid Id, PaymentPurpose Purpose, Money Amount, Money Refunded, string Description, PaymentStatus Status, string? Method);
 
     public sealed record ApproveRequest([property: Required, RegularExpression("^(card|pay-by-bank)$")] string Method);
 
@@ -96,7 +96,7 @@ public static class PaymentEndpoints
     }
 
     private static PaymentView ToView(Payment p) =>
-        new(p.Id, p.Purpose, new Money(p.Amount, p.Currency), p.Description, p.Status, p.Method);
+        new(p.Id, p.Purpose, new Money(p.Amount, p.Currency), new Money(p.RefundedAmount, p.Currency), p.Description, p.Status, p.Method);
 
     private static IResult NotFound() => Problems.NotFound("payment.not_found", "There is no payment with that id.");
 

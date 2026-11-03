@@ -30,7 +30,8 @@ builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.C
 builder.Services.AddDataProtection().SetApplicationName("Toka").PersistKeysToDbContext<TokaDbContext>();
 builder.Services.AddStaffAuthentication(builder.Environment);
 builder.Services.AddScoped<RestaurantClock>();
-builder.Services.AddSignalR();
+// SignalR speaks the same JSON as the API: enums as kebab-case strings.
+builder.Services.AddSignalR().AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower)));
 builder.Services.AddScoped<MenuChanges>();
 builder.Services.AddScoped<DishCosts>();
 builder.Services.AddScoped<Availability>();
@@ -83,6 +84,7 @@ app.MapGuestEndpoints();
 app.MapGuestPrivacyEndpoints();
 app.MapBasketEndpoints();
 app.MapOrderEndpoints();
+app.MapKitchenEndpoints();
 app.MapHub<OrderTrackingHub>(OrderTrackingHub.Path).AllowAnonymous();
 app.MapHub<KitchenHub>(KitchenHub.Path).RequireAuthorization(StaffPolicies.Kitchen);
 
