@@ -335,6 +335,80 @@ namespace Toka.Api.Platform.Data.Migrations
                     b.ToTable("menu_sections", (string)null);
                 });
 
+            modelBuilder.Entity("Toka.Api.Features.Menu.SetMenu", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("GrossPricePerGuest")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("gross_price_per_guest");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("VatCategoryCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("vat_category_code");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Description", "Toka.Api.Features.Menu.SetMenu.Description#LocalizedText", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("En")
+                                .IsRequired()
+                                .HasMaxLength(600)
+                                .HasColumnType("character varying(600)")
+                                .HasColumnName("description_en");
+
+                            b1.Property<string>("Ja")
+                                .IsRequired()
+                                .HasMaxLength(600)
+                                .HasColumnType("character varying(600)")
+                                .HasColumnName("description_ja");
+                        });
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Name", "Toka.Api.Features.Menu.SetMenu.Name#LocalizedText", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("En")
+                                .IsRequired()
+                                .HasMaxLength(120)
+                                .HasColumnType("character varying(120)")
+                                .HasColumnName("name_en");
+
+                            b1.Property<string>("Ja")
+                                .IsRequired()
+                                .HasMaxLength(120)
+                                .HasColumnType("character varying(120)")
+                                .HasColumnName("name_ja");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_set_menus");
+
+                    b.HasIndex("VatCategoryCode")
+                        .HasDatabaseName("ix_set_menus_vat_category_code");
+
+                    b.ToTable("set_menus", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_set_menus_gross_price", "gross_price_per_guest > 0");
+                        });
+                });
+
             modelBuilder.Entity("Toka.Api.Features.Settings.RestaurantSettings", b =>
                 {
                     b.Property<int>("Id")
@@ -590,6 +664,85 @@ namespace Toka.Api.Platform.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_dishes_vat_categories_vat_category_code");
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Menu.SetMenu", b =>
+                {
+                    b.HasOne("Toka.Api.Features.Settings.VatCategory", null)
+                        .WithMany()
+                        .HasForeignKey("VatCategoryCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_set_menus_vat_categories_vat_category_code");
+
+                    b.OwnsMany("Toka.Api.Features.Menu.Course", "Courses", b1 =>
+                        {
+                            b1.Property<Guid>("SetMenuId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("set_menu_id");
+
+                            b1.Property<int>("Position")
+                                .HasColumnType("integer")
+                                .HasColumnName("position");
+
+                            b1.Property<Guid>("DishId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("dish_id");
+
+                            b1.HasKey("SetMenuId", "Position")
+                                .HasName("pk_set_menu_courses");
+
+                            b1.HasIndex("DishId")
+                                .HasDatabaseName("ix_set_menu_courses_dish_id");
+
+                            b1.ToTable("set_menu_courses", (string)null);
+
+                            b1.HasOne("Toka.Api.Features.Menu.Dish", null)
+                                .WithMany()
+                                .HasForeignKey("DishId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired()
+                                .HasConstraintName("fk_set_menu_courses_dishes_dish_id");
+
+                            b1.WithOwner()
+                                .HasForeignKey("SetMenuId")
+                                .HasConstraintName("fk_set_menu_courses_set_menus_set_menu_id");
+
+                            b1.OwnsOne("Toka.Api.Features.Menu.LocalizedText", "CourseName", b2 =>
+                                {
+                                    b2.Property<Guid>("CourseSetMenuId")
+                                        .HasColumnType("uuid")
+                                        .HasColumnName("set_menu_id");
+
+                                    b2.Property<int>("CoursePosition")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("position");
+
+                                    b2.Property<string>("En")
+                                        .IsRequired()
+                                        .HasMaxLength(60)
+                                        .HasColumnType("character varying(60)")
+                                        .HasColumnName("course_name_en");
+
+                                    b2.Property<string>("Ja")
+                                        .IsRequired()
+                                        .HasMaxLength(60)
+                                        .HasColumnType("character varying(60)")
+                                        .HasColumnName("course_name_ja");
+
+                                    b2.HasKey("CourseSetMenuId", "CoursePosition");
+
+                                    b2.ToTable("set_menu_courses");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("CourseSetMenuId", "CoursePosition")
+                                        .HasConstraintName("fk_set_menu_courses_set_menu_courses_set_menu_id_position");
+                                });
+
+                            b1.Navigation("CourseName");
+                        });
+
+                    b.Navigation("Courses");
                 });
 #pragma warning restore 612, 618
         }

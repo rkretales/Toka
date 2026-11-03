@@ -32,6 +32,7 @@ app.MapDefaultEndpoints();
 app.MapStaffEndpoints(app.Configuration);
 app.MapSettingsEndpoints();
 app.MapMenuEndpoints();
+app.MapSetMenuEndpoints();
 
 app.Run();
 

@@ -21,6 +21,8 @@ public sealed class TokaDbContext(DbContextOptions<TokaDbContext> options)
 
     public DbSet<Dish> Dishes => Set<Dish>();
 
+    public DbSet<SetMenu> SetMenus => Set<SetMenu>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

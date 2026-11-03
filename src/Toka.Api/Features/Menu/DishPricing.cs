@@ -14,7 +14,10 @@ internal sealed class DishPricing(string currency, IReadOnlyDictionary<string, d
         return new DishPricing(currency, rates);
     }
 
-    public VatLine Price(Dish dish) => Vat.Split(new Money(dish.GrossPrice, currency), ratePercentByCategory[dish.VatCategoryCode]);
+    public VatLine Price(Dish dish) => Price(dish.GrossPrice, dish.VatCategoryCode);
+
+    public VatLine Price(decimal grossPrice, string vatCategoryCode) =>
+        Vat.Split(new Money(grossPrice, currency), ratePercentByCategory[vatCategoryCode]);
 
     public MenuEndpoints.DishResponse ToResponse(Dish dish)
     {
