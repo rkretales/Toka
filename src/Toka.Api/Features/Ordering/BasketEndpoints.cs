@@ -9,7 +9,7 @@ public static class BasketEndpoints
 {
     public sealed record ItemRequest(Guid DishId, [property: Range(1, 50)] int Quantity);
 
-    public sealed record QuoteRequest(FulfilmentMethod Method, [property: StringLength(12)] string? Postcode, [property: Required] ItemRequest[] Items);
+    public sealed record QuoteRequest(FulfilmentMethod Method, [property: StringLength(12)] string? Postcode, [property: Required] ItemRequest[] Items, DateOnly? Date = null);
 
     public sealed record BasketLine(Guid? DishId, string Kind, string Name, int Quantity, Money UnitPrice, Money Gross);
 
@@ -36,7 +36,7 @@ public static class BasketEndpoints
             return Problems.Validation("items", "A basket holds at most 40 different dishes.");
         }
 
-        var basket = await pricer.PriceAsync(request.Method, request.Postcode, [.. request.Items.Select(i => new BasketItem(i.DishId, i.Quantity))], ct);
+        var basket = await pricer.PriceAsync(request.Method, request.Postcode, [.. request.Items.Select(i => new BasketItem(i.DishId, i.Quantity))], request.Date, ct);
         return TypedResults.Ok(ToResponse(basket, await settings.CurrencyAsync(ct)));
     }
 

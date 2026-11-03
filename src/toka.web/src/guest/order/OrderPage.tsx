@@ -3,14 +3,12 @@ import { Minus, Plus } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiProblem } from '../../app/api'
-import { formatMoney } from '../../app/format'
+import { formatMoney, todayIn } from '../../app/format'
 import { useLocalized } from '../../app/useLocalized'
 import { rememberPaymentFor, useRestaurant } from '../booking/bookingApi'
 import { GuestField, guestControl } from '../booking/GuestField'
 import { usePublicMenu } from '../menu/menuApi'
 import { useBasketQuote, useSlots, useSubmitOrder, type Method, type PricedBasket } from './orderApi'
-
-const todayIn = (timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 
 /** Menu on the left, basket and checkout on the right: one page, no wizard. */
 export function OrderPage() {

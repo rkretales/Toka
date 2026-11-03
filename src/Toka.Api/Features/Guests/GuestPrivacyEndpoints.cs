@@ -44,6 +44,7 @@ public static class GuestPrivacyEndpoints
             target.Absorb(source);
 
             await db.Bookings.Where(b => b.GuestId == source.Id).ExecuteUpdateAsync(s => s.SetProperty(b => b.GuestId, target.Id), cancellation);
+            await db.Orders.Where(o => o.GuestId == source.Id).ExecuteUpdateAsync(s => s.SetProperty(o => o.GuestId, target.Id), cancellation);
             db.Guests.Remove(source);
             await db.SaveChangesAsync(cancellation);
             return true;
@@ -63,6 +64,7 @@ public static class GuestPrivacyEndpoints
         var bookings = await db.Bookings.AsNoTracking().Where(b => b.GuestId == id).OrderBy(b => b.StartsAt).ToListAsync(ct);
         var ids = bookings.Select(b => b.Id).ToList();
         var bills = await db.Bills.AsNoTracking().Where(b => ids.Contains(b.BookingId)).ToListAsync(ct);
+        var orders = await db.Orders.AsNoTracking().Where(o => o.GuestId == id).OrderBy(o => o.SlotStartsAt).ToListAsync(ct);
         var waitlist = guest.Email is null ? [] : await db.Waitlist.AsNoTracking().Where(w => w.Email == guest.Email).ToListAsync(ct);
 
         return TypedResults.Ok(new
@@ -100,6 +102,21 @@ public static class GuestPrivacyEndpoints
                 b.DepositPaid,
             }),
             bills = bills.Select(b => new { b.ClosedAt, b.Covers, b.Gross, lines = b.Lines.Select(l => new { l.Name, l.Quantity, l.Gross }) }),
+            orders = orders.Select(o => new
+            {
+                o.Reference,
+                o.Method,
+                o.Status,
+                o.SlotStartsAt,
+                o.GuestName,
+                o.GuestEmail,
+                o.GuestPhone,
+                o.Street,
+                o.Postcode,
+                o.Notes,
+                o.Gross,
+                lines = o.Lines.Select(l => new { l.Name, l.Quantity, l.Gross }),
+            }),
             waitlist = waitlist.Select(w => new { w.Date, w.Service, w.Area, w.PartySize, w.Name, w.Email, w.Phone, w.Status }),
         });
     }
@@ -144,6 +161,23 @@ public static class GuestPrivacyEndpoints
                 .SetProperty(b => b.DietaryNotes, "")
                 .SetProperty(b => b.SeatingPreference, "")
                 .SetProperty(b => b.Notes, ""), cancellation);
+
+            // Tracking links die the same way; the Order's amounts and lines stay for the reports.
+            var orders = await db.Orders.Where(o => o.GuestId == id).ToListAsync(cancellation);
+            foreach (var order in orders)
+            {
+                order.TrackingTokenHash = Common.ManageTokens.Issue().Hash;
+                order.ProtectedTrackingToken = "";
+            }
+
+            await db.SaveChangesAsync(cancellation);
+            await db.Orders.Where(o => o.GuestId == id).ExecuteUpdateAsync(s => s
+                .SetProperty(o => o.GuestName, GuestProfile.AnonymisedName)
+                .SetProperty(o => o.GuestEmail, "")
+                .SetProperty(o => o.GuestPhone, "")
+                .SetProperty(o => o.Street, "")
+                .SetProperty(o => o.Postcode, "")
+                .SetProperty(o => o.Notes, ""), cancellation);
 
             if (email is not null)
             {

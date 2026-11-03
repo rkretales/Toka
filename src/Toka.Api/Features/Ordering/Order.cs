@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Toka.Api.Features.Sales;
@@ -25,6 +26,10 @@ public sealed class Order
     /// <summary>Statuses that take a place in their Fulfilment Slot.</summary>
     public static readonly OrderStatus[] Holding =
         [OrderStatus.PendingPayment, OrderStatus.Placed, OrderStatus.Accepted, OrderStatus.Preparing, OrderStatus.Ready, OrderStatus.OutForDelivery, OrderStatus.Completed];
+
+    /// <summary>Whether an Order takes a place in its slot at a moment: unpaid Orders stop counting when their payment window ends.</summary>
+    public static Expression<Func<Order, bool>> HoldsSlotPlace(DateTimeOffset now) =>
+        o => Holding.Contains(o.Status) && (o.Status != OrderStatus.PendingPayment || o.PaymentDueBy > now);
 
     public Guid Id { get; init; } = Guid.CreateVersion7();
 
@@ -69,7 +74,10 @@ public sealed class Order
 
     public required string RequestHash { get; init; }
 
-    public string TrackingTokenHash { get; init; } = "";
+    public string TrackingTokenHash { get; set; } = "";
+
+    /// <summary>The tracking token, encrypted, so a retried submission can hand the same link back (R36).</summary>
+    public string ProtectedTrackingToken { get; set; } = "";
 
     public DateTimeOffset CreatedAt { get; init; }
 
@@ -117,6 +125,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasIndex(o => o.IdempotencyKey).IsUnique();
         builder.Property(o => o.RequestHash).HasMaxLength(64);
         builder.Property(o => o.TrackingTokenHash).HasMaxLength(64);
+        builder.Property(o => o.ProtectedTrackingToken).HasMaxLength(512);
         builder.HasIndex(o => o.TrackingTokenHash).IsUnique();
         builder.OwnsMany(o => o.Lines, line => line.MapSaleLines("order_lines", "OrderId"));
         builder.Navigation(o => o.Lines).HasField("_lines").UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();

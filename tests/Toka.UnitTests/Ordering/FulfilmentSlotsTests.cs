@@ -1,3 +1,4 @@
+using Toka.Api.Features.Bookings;
 using Toka.Api.Features.Ordering;
 
 namespace Toka.UnitTests.Ordering;
@@ -24,12 +25,20 @@ public sealed class FulfilmentSlotsTests
     [InlineData(FulfilmentMethod.Takeaway, 15, 0, 17, 0)]   // before opening: the first slot
     public void As_soon_as_possible_is_the_first_slot_after_the_kitchen_lead_time(FulfilmentMethod method, int hour, int minute, int expectedHour, int expectedMinute)
     {
-        FulfilmentSlots.Earliest(Tuesday, new TimeOnly(hour, minute), method).ShouldBe(new TimeOnly(expectedHour, expectedMinute));
+        FulfilmentSlots.Earliest(FulfilmentSlots.On(Tuesday), new TimeOnly(hour, minute), method).ShouldBe(new TimeOnly(expectedHour, expectedMinute));
     }
 
     [Fact]
     public void Nothing_is_possible_after_the_last_slot()
     {
-        FulfilmentSlots.Earliest(Tuesday, new TimeOnly(21, 10), FulfilmentMethod.Delivery).ShouldBeNull();
+        FulfilmentSlots.Earliest(FulfilmentSlots.On(Tuesday), new TimeOnly(21, 10), FulfilmentMethod.Delivery).ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_closed_day_or_dinner_takes_no_orders_but_a_lunch_closure_does_not_matter()
+    {
+        FulfilmentSlots.On(Tuesday, [new Closure(Tuesday, null)]).ShouldBeEmpty();
+        FulfilmentSlots.On(Tuesday, [new Closure(Tuesday, ServiceSchedule.Dinner)]).ShouldBeEmpty();
+        FulfilmentSlots.On(Tuesday, [new Closure(Tuesday, ServiceSchedule.Lunch)]).Count.ShouldBe(19);
     }
 }

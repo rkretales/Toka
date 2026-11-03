@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Toka.Api.Common;
 using Toka.Api.Features.Guests;
 using Toka.Api.Features.Menu;
@@ -60,7 +59,6 @@ public sealed class BookingMaker(
     /// <summary>How long an unpaid Booking holds its capacity (R18).</summary>
     public static readonly TimeSpan PaymentWindow = TimeSpan.FromMinutes(15);
 
-    private const string ReferenceAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     public async Task<BookingOutcome> MakeAsync(BookingDraft draft, CancellationToken ct)
     {
@@ -163,12 +161,5 @@ public sealed class BookingMaker(
         _ => throw new ArgumentOutOfRangeException(nameof(rule)),
     };
 
-    public static string NewReference() =>
-        "TK-" + string.Create(4, 0, (chars, _) =>
-        {
-            for (var i = 0; i < chars.Length; i++)
-            {
-                chars[i] = ReferenceAlphabet[RandomNumberGenerator.GetInt32(ReferenceAlphabet.Length)];
-            }
-        });
+    public static string NewReference() => References.New("TK");
 }

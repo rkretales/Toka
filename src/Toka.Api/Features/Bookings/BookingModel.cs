@@ -56,7 +56,7 @@ public sealed class Booking
 
     public Guid Id { get; init; } = Guid.CreateVersion7();
 
-    /// <summary>A short code guests can read out on the phone, such as TK-7KQ2.</summary>
+    /// <summary>A short code guests can read out on the phone, such as TK-7KQ2MN.</summary>
     public required string Reference { get; init; }
 
     public Area Area { get; init; }

@@ -68,6 +68,28 @@ public sealed class GuestPrivacyTests(TokaApiFactory api) : IClassFixture<TokaAp
     }
 
     [Fact]
+    public async Task Orders_are_exported_moved_and_erased_with_their_guest()
+    {
+        var manager = await api.CreateStaffClientAsync(StaffRole.Manager);
+        var dish = await new MenuBuilder(manager).DishAsync("Privacy bento", "弁当", [], grossPrice: 20m, channels: ["online"]);
+        var order = await OrderAsync(dish.Id, "order.work@example.com");
+        await api.CreateApiClient().PostAsJsonAsync("/api/bookings", BookingApi.Request("dining-room", "2026-11-26", "20:00", 2, [], "order.home@example.com"), Ct);
+        var work = await FindAsync(manager, "order.work");
+        var home = await FindAsync(manager, "order.home");
+
+        (await manager.PostAsJsonAsync($"/api/staff/guests/{work.Id}/merge", new { intoGuestId = home.Id }, Ct)).EnsureSuccessStatusCode();
+        var export = await manager.GetFromJsonAsync<JsonElement>($"/api/staff/guests/{home.Id}/export", Ct);
+        export.GetProperty("orders").GetArrayLength().ShouldBe(1);
+        export.GetProperty("orders")[0].GetProperty("guestEmail").GetString().ShouldBe("order.work@example.com");
+
+        (await manager.PostAsync($"/api/staff/guests/{home.Id}/anonymise", null, Ct)).EnsureSuccessStatusCode();
+
+        (await api.CreateClient().GetAsync($"/api/orders/track/{order.TrackingToken}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        var listed = await manager.GetFromJsonAsync<List<OrderRow>>("/api/staff/orders?date=2026-11-04", Ct);
+        listed!.Single(o => o.Id == order.Id).GuestName.ShouldBe("Anonymised guest");
+    }
+
+    [Fact]
     public async Task Only_managers_merge_export_or_anonymise()
     {
         await api.CreateApiClient().PostAsJsonAsync("/api/bookings", BookingApi.Request("dining-room", "2026-11-28", "19:00", 2, [], "host.test@example.com"), Ct);
@@ -77,6 +99,27 @@ public sealed class GuestPrivacyTests(TokaApiFactory api) : IClassFixture<TokaAp
         (await host.GetAsync($"/api/staff/guests/{guest.Id}/export", Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await host.PostAsync($"/api/staff/guests/{guest.Id}/anonymise", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await host.PostAsJsonAsync($"/api/staff/guests/{guest.Id}/merge", new { intoGuestId = guest.Id }, Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    private async Task<OrderBody> OrderAsync(Guid dishId, string email)
+    {
+        var response = await api.CreateApiClient().SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/orders")
+        {
+            Content = JsonContent.Create(new
+            {
+                method = "takeaway",
+                date = "2026-11-04",
+                slot = "18:30",
+                items = new[] { new { dishId, quantity = 1 } },
+                expectedTotal = 20m,
+                guest = new { name = "Ola Berg", email, phone = "+00 700" },
+                ageConfirmed = false,
+                notes = "Ring twice",
+            }),
+            Headers = { { "Idempotency-Key", Guid.NewGuid().ToString() } },
+        }, Ct);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<OrderBody>(Ct))!;
     }
 
     private static async Task<GuestRow> FindAsync(HttpClient client, string search) =>
@@ -93,4 +136,8 @@ public sealed class GuestPrivacyTests(TokaApiFactory api) : IClassFixture<TokaAp
     private sealed record FloorBooking(Guid Id, string GuestName);
 
     private sealed record FloorBody(List<FloorBooking> Bookings);
+
+    private sealed record OrderBody(Guid Id, string TrackingToken);
+
+    private sealed record OrderRow(Guid Id, string GuestName);
 }

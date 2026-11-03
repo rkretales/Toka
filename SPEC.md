@@ -18,7 +18,8 @@ Tōka (灯花) is a fictional high-end Japanese restaurant in an unnamed EU city
 | Guest Profiles (without spend) | ✓ | ✓ | |
 | Guest spend, merge, export, Anonymisation | ✓ | | |
 | Kitchen Screen, mark Sold Out | ✓ | | ✓ |
-| Orders (list, refund) | ✓ | | |
+| Orders (list) | ✓ | | |
+| Orders (reject and refund, R37) | ✓ | | ✓ |
 | Catering Enquiries, Quotes, Events | ✓ | | |
 | Dashboards, menu engineering | ✓ | | |
 
@@ -77,12 +78,12 @@ Guests have no accounts. A Manage Link authorises one Booking or Quote (ADR 0006
 - R31. Export returns the profile and its history as JSON. Anonymisation follows ADR 0007 and is irreversible.
 
 ### Online orders
-- R32. Ordering hours: Tue–Sun 17:00–21:30. The guest chooses ASAP or a Fulfilment Slot; each slot takes at most 10 Orders.
+- R32. Fulfilment Slots are quarter hours from 17:00 to 21:30, Tue–Sun, for today and the next 7 days; a Closure of the day or of Dinner removes them. Orders can be placed at any hour for a slot at least 30 min (Takeaway) or 45 min (Delivery) away. The guest chooses ASAP (the first such slot) or a slot; each slot takes at most 10 Orders.
 - R33. Delivery Zones (demo): 0–3 km Minimum Order €35, fee €4.50; 3–6 km €50, €6.50; 6–9 km €70, €8.50. Free delivery from €80. Beyond 9 km: no delivery.
 - R34. An Order containing Alcohol requires an over-18 confirmation.
-- R35. The server prices every Basket. Submission carries the Basket total the guest saw; if any price, availability or fee differs, it returns 409 with the changed lines.
+- R35. The server prices every Basket. Submission carries the Basket total the guest saw; if any price, availability or fee differs, it returns 409 with the re-priced Basket, which the client compares with what it showed.
 - R36. Submission requires an `Idempotency-Key` header. Repeats with the same key and body return the original Order; the same key with a different body returns 422.
-- R37. Order status: PendingPayment → Placed → Accepted → Preparing → Ready → OutForDelivery (Delivery) → Completed, or Ready → Completed (Takeaway). Placed/Accepted → Rejected (refund). Status changes reach the Kitchen Screen and the guest's tracking page live.
+- R37. Order status: PendingPayment → Placed → Accepted → Preparing → Ready → OutForDelivery (Delivery) → Completed, or Ready → Completed (Takeaway). Placed/Accepted → Rejected (refund; the Kitchen may reject). PendingPayment → Lapsed when the payment window (10 min) ends. Status changes reach the Kitchen Screen and the guest's tracking page live.
 
 ### Catering
 - R38. A Catering Enquiry needs an event date at least 5 days ahead and at least 10 guests.

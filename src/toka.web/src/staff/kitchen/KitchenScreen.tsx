@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bike, IdCard, ShoppingBag } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, ApiProblem } from '../../app/api'
+import { todayIn } from '../../app/format'
 import { subscribe } from '../../app/live'
 import { useRestaurant } from '../../guest/booking/bookingApi'
 
@@ -44,8 +45,6 @@ function nextStep(t: Ticket): { status: string; label: string } | null {
       return null
   }
 }
-
-const todayIn = (timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 
 /** The Kitchen Screen: today's paid orders by stage, in slot order, live. */
 export function KitchenScreen() {

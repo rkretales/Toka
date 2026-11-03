@@ -36,7 +36,8 @@ public sealed record PricedBasket(
 /// </summary>
 public sealed class BasketPricer(TokaDbContext db, SalesPricing pricing, IGeocoder geocoder, RestaurantClock clock, RestaurantSettingsReader settings)
 {
-    public async Task<PricedBasket> PriceAsync(FulfilmentMethod method, string? postcode, IReadOnlyList<BasketItem> items, CancellationToken ct)
+    /// <summary>Prices a Basket for a fulfilment date (default today): Sold Out is a per-day mark (R5).</summary>
+    public async Task<PricedBasket> PriceAsync(FulfilmentMethod method, string? postcode, IReadOnlyList<BasketItem> items, DateOnly? on, CancellationToken ct)
     {
         var problems = new List<BasketProblem>();
         var today = await clock.TodayAsync(ct);
@@ -49,9 +50,9 @@ public sealed class BasketPricer(TokaDbContext db, SalesPricing pricing, IGeocod
             {
                 problems.Add(new("order.not_available_online", "This dish is not on the delivery and takeaway menu.", id));
             }
-            else if (dish.SoldOutOn == today)
+            else if (dish.SoldOutOn == (on ?? today))
             {
-                problems.Add(new("order.sold_out", $"{dish.Name.En} is sold out today.", id));
+                problems.Add(new("order.sold_out", on is null || on == today ? $"{dish.Name.En} is sold out today." : $"{dish.Name.En} is sold out that day.", id));
             }
         }
 

@@ -16,7 +16,7 @@ public sealed class OrderTests(TokaApiFactory api) : IClassFixture<TokaApiFactor
         var order = await response.Content.ReadFromJsonAsync<OrderBody>(Ct);
         order!.Status.ShouldBe("pending-payment");
         order.Total.Amount.ShouldBe(52m);
-        order.Reference.ShouldMatch("^TO-[A-Z2-9]{4}$");
+        order.Reference.ShouldMatch("^TO-[A-Z2-9]{6}$");
 
         (await api.CreateApiClient().PostAsJsonAsync($"/api/payments/{order.PaymentId}/approve", new { method = "card" }, Ct)).EnsureSuccessStatusCode();
 
@@ -35,8 +35,36 @@ public sealed class OrderTests(TokaApiFactory api) : IClassFixture<TokaApiFactor
         var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => SubmitAsync(key, body)));
 
         responses.ShouldAllBe(r => r.IsSuccessStatusCode);
-        var ids = await Task.WhenAll(responses.Select(async r => (await r.Content.ReadFromJsonAsync<OrderBody>(Ct))!.Id));
-        ids.Distinct().ShouldHaveSingleItem();
+        var orders = await Task.WhenAll(responses.Select(async r => (await r.Content.ReadFromJsonAsync<OrderBody>(Ct))!));
+        orders.Select(o => o.Id).Distinct().ShouldHaveSingleItem();
+        orders.ShouldAllBe(o => !string.IsNullOrEmpty(o.TrackingToken)); // a retry can still reach the pay and tracking pages
+        orders.Select(o => o.TrackingToken).Distinct().ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task A_dish_sold_out_today_can_still_be_ordered_for_tomorrow()
+    {
+        var bento = await DishAsync("Tomorrow bento", 20m);
+        var kitchen = await api.CreateStaffClientAsync(StaffRole.Kitchen);
+        (await kitchen.PutAsync($"/api/staff/kitchen/sold-out/{bento}", null, Ct)).EnsureSuccessStatusCode();
+
+        var response = await SubmitAsync(Guid.NewGuid().ToString(), Order(bento, 1, expectedTotal: 20m));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task No_orders_are_taken_on_a_closed_day()
+    {
+        var bento = await DishAsync("Closed bento", 20m);
+        var manager = await api.CreateStaffClientAsync(StaffRole.Manager);
+        (await manager.PostAsJsonAsync("/api/staff/closures", new { date = "2026-11-06", service = (string?)null, reason = "Staff day" }, Ct)).EnsureSuccessStatusCode();
+
+        var response = await SubmitAsync(Guid.NewGuid().ToString(), Order(bento, 1, expectedTotal: 20m, date: "2026-11-06"));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Code.ShouldBe("order.no_such_slot");
+        (await api.CreateClient().GetFromJsonAsync<List<SlotBody>>("/api/fulfilment-slots?date=2026-11-06&method=takeaway", Ct))!.ShouldBeEmpty();
     }
 
     [Fact]
@@ -114,10 +142,10 @@ public sealed class OrderTests(TokaApiFactory api) : IClassFixture<TokaApiFactor
         return (await new MenuBuilder(manager).DishAsync(name, "料理", [], grossPrice: price, vatCategory: vat, channels: ["online"])).Id;
     }
 
-    private static object Order(Guid dishId, int quantity, decimal expectedTotal, string slot = "18:30") => new
+    private static object Order(Guid dishId, int quantity, decimal expectedTotal, string slot = "18:30", string date = "2026-11-04") => new
     {
         method = "takeaway",
-        date = "2026-11-04",
+        date,
         slot,
         items = new[] { new { dishId, quantity } },
         expectedTotal,

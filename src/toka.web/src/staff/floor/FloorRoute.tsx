@@ -1,9 +1,7 @@
 import { useNavigate, useSearch } from '@tanstack/react-router'
+import { todayIn } from '../../app/format'
 import { useRestaurant } from '../../guest/booking/bookingApi'
 import { FloorPage } from './FloorPage'
-
-/** Today in the restaurant's time zone, whatever zone the host's device is set to. */
-const todayIn = (timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 
 /** The floor for the date in the URL (?date=), so a host can bookmark or share a day. */
 export function FloorRoute() {

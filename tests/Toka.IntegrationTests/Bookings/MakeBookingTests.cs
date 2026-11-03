@@ -13,7 +13,7 @@ public sealed class MakeBookingTests(TokaApiFactory api) : IClassFixture<TokaApi
 
         booking.Status.ShouldBe("confirmed");
         booking.DepositDue.Amount.ShouldBe(0m);
-        booking.Reference.ShouldMatch("^TK-[A-Z2-9]{4}$");
+        booking.Reference.ShouldMatch("^TK-[A-Z2-9]{6}$");
         booking.StartsAt.ShouldBe(new DateTimeOffset(2026, 11, 10, 18, 0, 0, TimeSpan.Zero)); // 19:00 in Amsterdam (UTC+1)
     }
 

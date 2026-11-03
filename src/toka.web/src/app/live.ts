@@ -7,6 +7,8 @@ function connect(path: string) {
   if (!connection) {
     const hub = new HubConnectionBuilder().withUrl(path).withAutomaticReconnect().configureLogging(LogLevel.Warning).build()
     connection = hub.start().then(() => hub)
+    // A failed start is not cached, so the next subscriber tries again.
+    connection.catch(() => connections.delete(path))
     connections.set(path, connection)
   }
   return connection
@@ -15,14 +17,21 @@ function connect(path: string) {
 /** Follows one Order on the tracking hub: the token proves it is the guest's own order. */
 export function subscribeOrder(token: string, handler: (status: string) => void): () => void {
   const listener = (status: unknown) => handler(String(status))
+  let active = true
+  // A reconnect gets a new connection id outside the group, so the order is tracked again.
+  const rejoin = (hub: HubConnection) => () => {
+    if (active) hub.invoke('Track', token).catch((error: unknown) => console.warn('Live order updates unavailable', error))
+  }
   const ready = connect('/hubs/orders')
   ready
     .then(async (hub) => {
       hub.on('OrderStatus', listener)
+      hub.onreconnected(rejoin(hub))
       await hub.invoke('Track', token)
     })
     .catch((error: unknown) => console.warn('Live order updates unavailable', error))
   return () => {
+    active = false
     void ready.then((hub) => hub.off('OrderStatus', listener)).catch(() => undefined)
   }
 }

@@ -53,12 +53,6 @@ public static class OrderEndpoints
             return Problems.Problem(400, "order.idempotency_key_required", $"Send an {IdempotencyHeader} header (8 to 64 characters) so a retried order is not placed twice.");
         }
 
-        var today = await clock.TodayAsync(ct);
-        if (request.Date < today || request.Date > today.AddDays(7))
-        {
-            return Problems.Validation("date", "Orders can be placed for today and the next seven days.");
-        }
-
         var draft = new OrderDraft(
             request.Method, request.Date, request.Slot, [.. request.Items.Select(i => new BasketItem(i.DishId, i.Quantity))], request.ExpectedTotal,
             request.Guest.Name.Trim(), request.Guest.Email.Trim(), request.Guest.Phone.Trim(), request.Street?.Trim(), request.Postcode?.Trim(),
@@ -81,6 +75,7 @@ public static class OrderEndpoints
             OrderRefusal.AgeCheckRequired => Problems.Problem(400, "order.age_check_required", "Please confirm you are 18 or over: the order includes alcohol. ID is checked on hand-over."),
             OrderRefusal.NoSuchSlot => Problems.Problem(400, "order.no_such_slot", "We cannot have the order ready at that time. Please choose another."),
             OrderRefusal.SlotFull => Problems.Conflict("order.slot_full", "That time is full. Please choose another."),
+            OrderRefusal.OutsideOrderingWindow => Problems.Validation("date", $"Orders can be placed for today and the next {OrderTaker.DaysAhead} days."),
             _ => throw new InvalidOperationException(),
         };
     }
@@ -112,7 +107,7 @@ public static class OrderEndpoints
         var fulfilment = method == "delivery" ? FulfilmentMethod.Delivery : FulfilmentMethod.Takeaway;
         var zone = await clock.TimeZoneAsync(ct);
         var now = time.GetUtcNow();
-        var slots = FulfilmentSlots.On(date).Select(s => (Local: s, StartsAt: Availability.ToInstant(date, s, zone))).ToList();
+        var slots = (await FulfilmentSlots.OpenOnAsync(db, date, ct)).Select(s => (Local: s, StartsAt: Availability.ToInstant(date, s, zone))).ToList();
         if (slots.Count == 0)
         {
             return TypedResults.Ok(Array.Empty<SlotOffer>());
@@ -121,7 +116,8 @@ public static class OrderEndpoints
         var from = slots[0].StartsAt;
         var to = slots[^1].StartsAt;
         var counts = await db.Orders.AsNoTracking()
-            .Where(o => o.SlotStartsAt >= from && o.SlotStartsAt <= to && Order.Holding.Contains(o.Status) && (o.Status != OrderStatus.PendingPayment || o.PaymentDueBy > now))
+            .Where(o => o.SlotStartsAt >= from && o.SlotStartsAt <= to)
+            .Where(Order.HoldsSlotPlace(now))
             .GroupBy(o => o.SlotStartsAt)
             .Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.Key, g => g.Count, ct);

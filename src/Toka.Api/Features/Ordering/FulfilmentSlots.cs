@@ -1,3 +1,7 @@
+using Microsoft.EntityFrameworkCore;
+using Toka.Api.Features.Bookings;
+using Toka.Api.Platform.Data;
+
 namespace Toka.Api.Features.Ordering;
 
 /// <summary>
@@ -31,10 +35,17 @@ public static class FulfilmentSlots
         return slots;
     }
 
-    /// <summary>The first slot the kitchen can make from a local time of ordering; null if none is left today.</summary>
-    public static TimeOnly? Earliest(DateOnly date, TimeOnly now, FulfilmentMethod method)
+    /// <summary>The slots on a date, less any Closure of the whole day or of the Dinner Service the kitchen cooks for.</summary>
+    public static IReadOnlyList<TimeOnly> On(DateOnly date, IEnumerable<Closure> closures) =>
+        closures.Any(c => c.Date == date && c.Service is null or ServiceSchedule.Dinner) ? [] : On(date);
+
+    public static async Task<IReadOnlyList<TimeOnly>> OpenOnAsync(TokaDbContext db, DateOnly date, CancellationToken ct) =>
+        On(date, await db.Closures.AsNoTracking().Where(c => c.Date == date).Select(c => new Closure(c.Date, c.Service)).ToListAsync(ct));
+
+    /// <summary>The first of the open slots the kitchen can make from a local time of ordering; null if none is left.</summary>
+    public static TimeOnly? Earliest(IReadOnlyList<TimeOnly> open, TimeOnly now, FulfilmentMethod method)
     {
         var ready = now.ToTimeSpan() + LeadTime(method);
-        return On(date).Cast<TimeOnly?>().FirstOrDefault(slot => slot!.Value.ToTimeSpan() >= ready);
+        return open.Cast<TimeOnly?>().FirstOrDefault(slot => slot!.Value.ToTimeSpan() >= ready);
     }
 }

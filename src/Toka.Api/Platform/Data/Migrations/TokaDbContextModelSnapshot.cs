@@ -1228,6 +1228,12 @@ namespace Toka.Api.Platform.Data.Migrations
                         .HasColumnType("character varying(12)")
                         .HasColumnName("postcode");
 
+                    b.Property<string>("ProtectedTrackingToken")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("protected_tracking_token");
+
                     b.Property<string>("Reference")
                         .IsRequired()
                         .HasMaxLength(12)

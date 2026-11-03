@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Toka.Api.Common;
@@ -35,6 +36,7 @@ public enum OrderRefusal
     AgeCheckRequired,
     NoSuchSlot,
     SlotFull,
+    OutsideOrderingWindow,
 }
 
 public sealed record OrderOutcome(Order? Order, string? TrackingToken, bool Replayed, OrderRefusal? Refusal, PricedBasket? Basket);
@@ -49,9 +51,15 @@ public sealed class OrderTaker(
     GuestBook guests,
     IPaymentProvider payments,
     RestaurantClock clock,
-    TimeProvider time)
+    TimeProvider time,
+    IDataProtectionProvider protection)
 {
     public static readonly TimeSpan PaymentWindow = TimeSpan.FromMinutes(10);
+
+    /// <summary>How far ahead an Order can be placed: today and the next seven days.</summary>
+    public const int DaysAhead = 7;
+
+    private readonly IDataProtector _trackingTokens = protection.CreateProtector("Toka.TrackingLinks");
 
     public async Task<OrderOutcome> TakeAsync(string idempotencyKey, OrderDraft draft, CancellationToken ct)
     {
@@ -61,7 +69,14 @@ public sealed class OrderTaker(
             return replay;
         }
 
-        var basket = await pricer.PriceAsync(draft.Method, draft.Postcode, draft.Items, ct);
+        // After the replay check, so a retry that crosses midnight still gets its Order back.
+        var today = await clock.TodayAsync(ct);
+        if (draft.Date < today || draft.Date > today.AddDays(DaysAhead))
+        {
+            return new OrderOutcome(null, null, false, OrderRefusal.OutsideOrderingWindow, null);
+        }
+
+        var basket = await pricer.PriceAsync(draft.Method, draft.Postcode, draft.Items, draft.Date, ct);
         if (basket.Problems.Any(p => p.Code is "order.sold_out" or "order.not_available_online") || basket.Total != draft.ExpectedTotal)
         {
             return new OrderOutcome(null, null, false, OrderRefusal.BasketChanged, basket);
@@ -80,10 +95,11 @@ public sealed class OrderTaker(
         var zone = await clock.TimeZoneAsync(ct);
         var now = time.GetUtcNow();
         var localNow = TimeZoneInfo.ConvertTime(now, zone);
+        var open = await FulfilmentSlots.OpenOnAsync(db, draft.Date, ct);
         TimeOnly? slot = draft.Slot == "asap"
-            ? FulfilmentSlots.Earliest(draft.Date, draft.Date == DateOnly.FromDateTime(localNow.DateTime) ? TimeOnly.FromDateTime(localNow.DateTime) : TimeOnly.MinValue, draft.Method)
+            ? FulfilmentSlots.Earliest(open, draft.Date == DateOnly.FromDateTime(localNow.DateTime) ? TimeOnly.FromDateTime(localNow.DateTime) : TimeOnly.MinValue, draft.Method)
             : TimeOnly.TryParseExact(draft.Slot, "HH:mm", out var chosen) ? chosen : null;
-        if (slot is null || !FulfilmentSlots.On(draft.Date).Contains(slot.Value))
+        if (slot is null || !open.Contains(slot.Value))
         {
             return new OrderOutcome(null, null, false, OrderRefusal.NoSuchSlot, basket);
         }
@@ -109,7 +125,7 @@ public sealed class OrderTaker(
 
                 order = new Order
                 {
-                    Reference = "TO-" + BookingMaker.NewReference()[3..],
+                    Reference = References.New("TO"),
                     Method = draft.Method,
                     Status = OrderStatus.PendingPayment,
                     SlotStartsAt = slotStartsAt,
@@ -124,6 +140,7 @@ public sealed class OrderTaker(
                     IdempotencyKey = idempotencyKey,
                     RequestHash = requestHash,
                     TrackingTokenHash = trackingHash,
+                    ProtectedTrackingToken = _trackingTokens.Protect(trackingToken),
                     CreatedAt = now,
                     PaymentDueBy = now + PaymentWindow,
                 };
@@ -153,8 +170,7 @@ public sealed class OrderTaker(
     {
         await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO order_slots (starts_at) VALUES ({slotStartsAt}) ON CONFLICT DO NOTHING", ct);
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM order_slots WHERE starts_at = {slotStartsAt} FOR UPDATE", ct);
-        var taken = await db.Orders.CountAsync(o => o.SlotStartsAt == slotStartsAt && Order.Holding.Contains(o.Status)
-            && (o.Status != OrderStatus.PendingPayment || o.PaymentDueBy > now), ct);
+        var taken = await db.Orders.Where(o => o.SlotStartsAt == slotStartsAt).CountAsync(Order.HoldsSlotPlace(now), ct);
         return taken < FulfilmentSlots.OrdersPerSlot;
     }
 
@@ -166,9 +182,14 @@ public sealed class OrderTaker(
             return null;
         }
 
-        return existing.RequestHash == requestHash
-            ? new OrderOutcome(existing, TrackingToken: null, Replayed: true, null, null)
-            : new OrderOutcome(null, null, false, OrderRefusal.KeyReused, null);
+        if (existing.RequestHash != requestHash)
+        {
+            return new OrderOutcome(null, null, false, OrderRefusal.KeyReused, null);
+        }
+
+        // An anonymised Order has no token left to give back.
+        var token = existing.ProtectedTrackingToken.Length == 0 ? null : _trackingTokens.Unprotect(existing.ProtectedTrackingToken);
+        return new OrderOutcome(existing, token, Replayed: true, null, null);
     }
 
     /// <summary>A stable fingerprint of what was asked for, so a reused key with a different body is spotted.</summary>
