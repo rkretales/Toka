@@ -1,0 +1,89 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api } from '../../app/api'
+import type { Money } from '../../app/types'
+import type { Allergen } from '../menu/allergens'
+
+export type Area = 'dining-room' | 'counter' | 'tatami-room'
+
+export type TimeOffer = { time: string; service: string; available: boolean; seatsLeft: number | null }
+
+export type BookingStatus = 'pending-payment' | 'confirmed' | 'arrived' | 'seated' | 'completed' | 'cancelled' | 'no-show' | 'lapsed'
+
+export type NewBooking = {
+  area: Area
+  date: string
+  time: string
+  partySize: number
+  guest: { name: string; email: string; phone: string }
+  language: 'en' | 'ja'
+  occasion: string
+  allergies: Allergen[]
+  dietaryNotes: string
+  seatingPreference: string
+  notes: string
+}
+
+export type CreatedBooking = { reference: string; status: BookingStatus; depositDue: Money; manageToken: string; paymentId: string | null }
+
+export type ManagedBooking = {
+  reference: string
+  area: Area
+  status: BookingStatus
+  startsAt: string
+  localDate: string
+  localTime: string
+  partySize: number
+  guestName: string
+  occasion: string
+  allergies: Allergen[]
+  depositDue: Money
+  depositPaid: Money
+  depositLockAt: string
+  paymentId: string | null
+}
+
+/** Party sizes a guest may book online, per Area (R13–R15). */
+export const partySizes: Record<Area, number[]> = {
+  'dining-room': [1, 2, 3, 4, 5, 6],
+  counter: [1, 2, 3, 4],
+  'tatami-room': [4, 5, 6, 7, 8, 9, 10],
+}
+
+/** Deposit per guest; the server is authoritative, this only lets the form say what is coming. */
+export const depositPerGuest: Record<Area, number> = { 'dining-room': 0, counter: 50, 'tatami-room': 50 }
+
+export const counterCannotServe: Allergen[] = ['fish', 'crustaceans', 'molluscs']
+
+export const useAvailability = (area: Area, date: string, partySize: number) =>
+  useQuery({
+    queryKey: ['availability', area, date, partySize],
+    queryFn: () => api<TimeOffer[]>(`/api/availability?date=${date}&area=${area}&partySize=${partySize}`),
+    enabled: date !== '',
+    staleTime: 0,
+  })
+
+export const useCreateBooking = () => useMutation({ mutationFn: (booking: NewBooking) => api<CreatedBooking>('/api/bookings', { method: 'POST', body: booking }) })
+
+const managedKey = (token: string) => ['booking', token] as const
+
+export const useManagedBooking = (token: string) => useQuery({ queryKey: managedKey(token), queryFn: () => api<ManagedBooking>(`/api/bookings/manage/${token}`) })
+
+export function useCancelBooking(token: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api<{ status: BookingStatus; refunded: Money }>(`/api/bookings/manage/${token}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: managedKey(token) }),
+  })
+}
+
+export type ChangeResult = { status: BookingStatus; depositChange: { due: Money; refund: Money }; paymentId: string | null }
+
+export function useChangeBooking(token: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (change: { date: string; time: string; partySize: number }) => api<ChangeResult>(`/api/bookings/manage/${token}`, { method: 'PATCH', body: change }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: managedKey(token) }),
+  })
+}
+
+export type PaymentView = { id: string; amount: Money; description: string; status: 'pending' | 'approved' | 'declined' | 'expired' }

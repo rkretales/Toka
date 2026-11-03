@@ -1,0 +1,174 @@
+import { Link } from '@tanstack/react-router'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { formatMoney } from '../../app/format'
+import { partySizes, useAvailability, useCancelBooking, useChangeBooking, useManagedBooking, type ManagedBooking } from './bookingApi'
+import { GuestField, guestControl } from './GuestField'
+
+const changeable = ['confirmed', 'pending-payment']
+
+/** What the Manage Link opens: the booking, and the two things a guest can do with it. */
+export function ManageBookingPage({ token }: { token: string }) {
+  const { t, i18n } = useTranslation()
+  const booking = useManagedBooking(token)
+  const cancel = useCancelBooking(token)
+  const [mode, setMode] = useState<'view' | 'change' | 'cancel'>('view')
+  const [openedAt] = useState(() => Date.now())
+
+  if (booking.isPending) return <p className="border-t border-rule pt-12 text-muted">…</p>
+  if (booking.isError) return <p role="alert" className="border-t border-rule pt-12">{t('manage.notFound')}</p>
+
+  const b = booking.data
+  const money = (amount: number) => formatMoney({ amount, currency: b.depositPaid.currency }, i18n.language)
+  const when = new Intl.DateTimeFormat(i18n.language === 'ja' ? 'ja-JP' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${b.localDate}T12:00:00`))
+  const refundable = openedAt < new Date(b.depositLockAt).getTime()
+
+  return (
+    <section aria-labelledby="manage-title" className="grid grid-cols-12 gap-x-6 border-t border-rule pt-12 md:pt-16">
+      <div className="col-span-12 md:col-span-3">
+        <h1 id="manage-title" className="font-serif text-g-2xl font-light">
+          {t('manage.title')}
+        </h1>
+      </div>
+      <div className="col-span-12 mt-6 md:col-span-6 md:mt-0">
+        <dl className="divide-y divide-rule border-y border-rule">
+          <Row term={t('manage.reference')}>
+            <span className="tabular tracking-wide">{b.reference}</span>
+          </Row>
+          <Row term={t('manage.when')}>
+            {when}, <span className="tabular">{b.localTime}</span>
+          </Row>
+          <Row term={t('manage.where')}>
+            {t(`book.areas.${b.area}.name`)}, {t('manage.party', { count: b.partySize })}
+          </Row>
+          <Row term={t('manage.statusLabel')}>
+            <span className="font-medium">{t(`manage.status.${b.status}`)}</span>
+            {b.depositPaid.amount > 0 && <span className="block text-g-sm text-muted">{t('manage.depositPaid', { amount: money(b.depositPaid.amount) })}</span>}
+          </Row>
+        </dl>
+
+        {b.status === 'pending-payment' && b.paymentId && (
+          <p className="mt-6">
+            <Link to="/pay/$paymentId" params={{ paymentId: b.paymentId }} search={{ booking: token }} className="inline-block rounded-sm bg-shu px-5 py-3 text-shu-fg hover:opacity-90">
+              {t('manage.payDeposit')}
+            </Link>
+          </p>
+        )}
+
+        <p role="status" className="mt-6">
+          {cancel.isSuccess && `${t('manage.cancelled')}${cancel.data.refunded.amount > 0 ? ` ${t('manage.refunding', { amount: money(cancel.data.refunded.amount) })}` : ''}`}
+        </p>
+
+        {changeable.includes(b.status) && mode === 'view' && (
+          <div className="mt-6 flex flex-wrap gap-4">
+            <button type="button" onClick={() => setMode('change')} className="rounded-sm border border-ink px-5 py-3 hover:bg-surface">
+              {t('manage.change')}
+            </button>
+            <button type="button" onClick={() => setMode('cancel')} className="py-3 text-muted underline underline-offset-4 hover:text-ink">
+              {t('manage.cancel')}
+            </button>
+          </div>
+        )}
+
+        {mode === 'cancel' && changeable.includes(b.status) && (
+          <div role="group" aria-labelledby="cancel-question" className="mt-6 border-l-2 border-shu pl-4">
+            <p id="cancel-question" className="font-medium">
+              {t('manage.cancelQuestion')}
+            </p>
+            {b.depositPaid.amount > 0 && (
+              <p className="mt-1 text-muted">{refundable ? t('manage.cancelRefund', { amount: money(b.depositPaid.amount) }) : t('manage.cancelKeep', { amount: money(b.depositPaid.amount) })}</p>
+            )}
+            <div className="mt-4 flex flex-wrap gap-4">
+              <button type="button" onClick={() => cancel.mutate(undefined, { onSuccess: () => setMode('view') })} disabled={cancel.isPending} className="rounded-sm bg-ink px-5 py-3 text-paper hover:opacity-90 disabled:opacity-60">
+                {t('manage.cancelYes')}
+              </button>
+              <button type="button" onClick={() => setMode('view')} className="py-3 underline underline-offset-4">
+                {t('manage.cancelNo')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {mode === 'change' && <ChangeForm token={token} booking={b} onDone={() => setMode('view')} />}
+      </div>
+    </section>
+  )
+}
+
+function Row({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-3 gap-4 py-3">
+      <dt className="text-muted">{term}</dt>
+      <dd className="col-span-2">{children}</dd>
+    </div>
+  )
+}
+
+function ChangeForm({ token, booking, onDone }: { token: string; booking: ManagedBooking; onDone: () => void }) {
+  const { t, i18n } = useTranslation()
+  const change = useChangeBooking(token)
+  const [date, setDate] = useState(booking.localDate)
+  const [time, setTime] = useState(booking.localTime)
+  const [partySize, setPartySize] = useState(booking.partySize)
+  const times = useAvailability(booking.area, date, partySize)
+  const money = (amount: number) => formatMoney({ amount, currency: booking.depositPaid.currency }, i18n.language)
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    change.mutate({ date, time, partySize })
+  }
+
+  const offered = (times.data ?? []).filter((o) => o.available || o.time === booking.localTime)
+
+  return (
+    <form onSubmit={submit} aria-labelledby="change-title" className="mt-8 space-y-5">
+      <h2 id="change-title" className="font-serif text-g-lg">
+        {t('manage.changeTitle')}
+      </h2>
+      <div className="grid max-w-md grid-cols-3 gap-4">
+        <GuestField label={t('book.date')}>{(id) => <input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} className={guestControl} />}</GuestField>
+        <GuestField label={t('book.time')}>
+          {(id) => (
+            <select id={id} value={time} onChange={(e) => setTime(e.target.value)} className={guestControl}>
+              {offered.map((o) => (
+                <option key={o.time} value={o.time}>
+                  {o.time}
+                </option>
+              ))}
+            </select>
+          )}
+        </GuestField>
+        <GuestField label={t('book.guests')}>
+          {(id) => (
+            <select id={id} value={partySize} onChange={(e) => setPartySize(Number(e.target.value))} className={guestControl}>
+              {partySizes[booking.area].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          )}
+        </GuestField>
+      </div>
+      {change.isError && (
+        <p role="alert" className="text-error">
+          {change.error instanceof Error ? change.error.message : ''}
+        </p>
+      )}
+      {change.isSuccess && (
+        <p className="text-muted">
+          {t('manage.changed')} {change.data.depositChange.due.amount > 0 && t('manage.topUp', { amount: money(change.data.depositChange.due.amount) })}
+          {change.data.depositChange.refund.amount > 0 && t('manage.refundOnChange', { amount: money(change.data.depositChange.refund.amount) })}
+        </p>
+      )}
+      <div className="flex gap-4">
+        <button type="submit" disabled={change.isPending} className="rounded-sm bg-ink px-5 py-3 text-paper hover:opacity-90 disabled:opacity-60">
+          {t('manage.save')}
+        </button>
+        <button type="button" onClick={onDone} className="py-3 underline underline-offset-4">
+          {t('manage.back')}
+        </button>
+      </div>
+    </form>
+  )
+}

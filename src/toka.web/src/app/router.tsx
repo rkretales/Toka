@@ -7,6 +7,8 @@ import {
   type RouterHistory,
 } from '@tanstack/react-router'
 import { GuestHome } from '../guest/GuestHome'
+import { BookPage } from '../guest/booking/BookPage'
+import { ManageBookingRoute, PayRoute } from '../guest/booking/BookingRoutes'
 import { GuestLayout } from '../guest/GuestLayout'
 import { MenuPage } from '../guest/menu/MenuPage'
 import { PlaceholderPage } from '../guest/PlaceholderPage'
@@ -17,7 +19,14 @@ const rootRoute = createRootRoute({ component: Outlet })
 const guestRoute = createRoute({ getParentRoute: () => rootRoute, id: 'guest', component: GuestLayout })
 const homeRoute = createRoute({ getParentRoute: () => guestRoute, path: '/', component: GuestHome })
 const menuRoute = createRoute({ getParentRoute: () => guestRoute, path: '/menu', component: MenuPage })
-const bookRoute = createRoute({ getParentRoute: () => guestRoute, path: '/book', component: () => <PlaceholderPage titleKey="nav.book" /> })
+const bookRoute = createRoute({ getParentRoute: () => guestRoute, path: '/book', component: BookPage })
+const payRoute = createRoute({
+  getParentRoute: () => guestRoute,
+  path: '/pay/$paymentId',
+  validateSearch: (search: Record<string, unknown>): { booking?: string } => ({ booking: typeof search.booking === 'string' ? search.booking : undefined }),
+  component: PayRoute,
+})
+const manageRoute = createRoute({ getParentRoute: () => guestRoute, path: '/booking/$token', component: ManageBookingRoute })
 const orderRoute = createRoute({ getParentRoute: () => guestRoute, path: '/order', component: () => <PlaceholderPage titleKey="nav.order" /> })
 const cateringRoute = createRoute({
   getParentRoute: () => guestRoute,
@@ -61,7 +70,7 @@ const costingRoute = createRoute({
 })
 
 const routeTree = rootRoute.addChildren([
-  guestRoute.addChildren([homeRoute, menuRoute, bookRoute, orderRoute, cateringRoute]),
+  guestRoute.addChildren([homeRoute, menuRoute, bookRoute, payRoute, manageRoute, orderRoute, cateringRoute]),
   signInRoute,
   staffRoute.addChildren([staffHomeRoute, menuEditorRoute, costingRoute, soldOutRoute]),
 ])

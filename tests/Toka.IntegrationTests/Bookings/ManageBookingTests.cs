@@ -47,7 +47,9 @@ public sealed class ManageBookingTests(TokaApiFactory api) : IClassFixture<TokaA
 
         var moved = await client.PatchAsJsonAsync($"/api/bookings/manage/{booking.ManageToken}", new { date = "2026-11-26", time = "19:00" }, Ct);
         moved.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await ManagedAsync(client, booking.ManageToken!)).StartsAt.ShouldBe(new DateTimeOffset(2026, 11, 26, 18, 0, 0, TimeSpan.Zero));
+        var after = await ManagedAsync(client, booking.ManageToken!);
+        after.StartsAt.ShouldBe(new DateTimeOffset(2026, 11, 26, 18, 0, 0, TimeSpan.Zero));
+        (after.LocalDate, after.LocalTime).ShouldBe((new DateOnly(2026, 11, 26), "19:00"));
     }
 
     [Fact]
@@ -117,7 +119,7 @@ public sealed class ManageBookingTests(TokaApiFactory api) : IClassFixture<TokaA
 
     private sealed record TimeBody(string Time, int? SeatsLeft);
 
-    private sealed record ManagedBody(string Status, DateTimeOffset StartsAt, int PartySize);
+    private sealed record ManagedBody(string Status, DateTimeOffset StartsAt, DateOnly LocalDate, string LocalTime, int PartySize);
 
     private sealed record CancelBody(string Status, MoneyBody Refunded);
 

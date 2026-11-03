@@ -93,6 +93,8 @@ public static class BookingEndpoints
         Area Area,
         BookingStatus Status,
         DateTimeOffset StartsAt,
+        DateOnly LocalDate,
+        string LocalTime,
         int PartySize,
         string GuestName,
         string Occasion,
@@ -157,7 +159,7 @@ public static class BookingEndpoints
         return TypedResults.Ok(new CancelResponse(outcome.Booking.Status, new Money(outcome.Refunded, await settings.CurrencyAsync(ct))));
     }
 
-    private static async Task<IResult> GetManagedAsync(string token, ManagedBookings managed, RestaurantSettingsReader settings, CancellationToken ct)
+    private static async Task<IResult> GetManagedAsync(string token, ManagedBookings managed, RestaurantSettingsReader settings, RestaurantClock clock, CancellationToken ct)
     {
         var booking = await managed.FindAsync(token, ct);
         if (booking is null)
@@ -166,8 +168,11 @@ public static class BookingEndpoints
         }
 
         var currency = await settings.CurrencyAsync(ct);
+        var local = await clock.LocalAsync(booking.StartsAt, ct);
         return TypedResults.Ok(new ManagedBooking(
-            booking.Reference, booking.Area, booking.Status, booking.StartsAt, booking.PartySize, booking.GuestName, booking.Occasion,
+            booking.Reference, booking.Area, booking.Status, booking.StartsAt,
+            DateOnly.FromDateTime(local), local.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            booking.PartySize, booking.GuestName, booking.Occasion,
             booking.Allergies.ToCodes(), booking.DietaryNotes, booking.SeatingPreference,
             new Money(booking.DepositDue, currency), new Money(booking.DepositPaid, currency), booking.DepositLockAt,
             booking.Status == BookingStatus.PendingPayment ? booking.DepositPaymentId : null));

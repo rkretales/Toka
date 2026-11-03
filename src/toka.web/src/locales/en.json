@@ -72,5 +72,95 @@
     "sulphites": "Sulphites",
     "lupin": "Lupin",
     "molluscs": "Molluscs"
+  },
+  "book": {
+    "title": "Book a table",
+    "intro": "Choose where you would like to sit. We hold dining room tables without a deposit; the counter and tatami rooms take a deposit when you book.",
+    "area": "Where",
+    "areas": {
+      "dining-room": {
+        "name": "The dining room",
+        "note": "Kaiseki or à la carte, tables for 1–6."
+      },
+      "counter": {
+        "name": "The counter",
+        "note": "Omakase at 18:00 or 20:45, up to 4 seats. €50 deposit per guest."
+      },
+      "tatami-room": {
+        "name": "A tatami room",
+        "note": "A private room for 4–10 guests. Minimum spend €600; €50 deposit per guest."
+      }
+    },
+    "date": "Date",
+    "guests": "Guests",
+    "time": "Time",
+    "chooseDate": "Choose a date to see the times we can offer.",
+    "noTimes": "We are closed on this day, or fully booked. Please try another date.",
+    "seatsLeft_one": "{{count}} seat left",
+    "seatsLeft_other": "{{count}} seats left",
+    "details": "Your details",
+    "name": "Name",
+    "email": "Email",
+    "phone": "Phone",
+    "phoneHint": "Only used if we need to reach you about this booking.",
+    "occasion": "Occasion",
+    "occasionHint": "For example a birthday or anniversary. Optional.",
+    "allergies": "Allergies in your party",
+    "dietaryNotes": "Other dietary needs",
+    "seating": "Seating preference",
+    "counterAllergy": "We cannot cater for fish, crustacean or mollusc allergies at the counter: the omakase is one seafood menu. The dining room can.",
+    "deposit": "A deposit of {{amount}} is taken now. Cancel more than 48 hours before and it is refunded in full; after that it is kept.",
+    "submit": "Book",
+    "submitWithDeposit": "Book and pay deposit",
+    "booking": "Booking…"
+  },
+  "pay": {
+    "title": "Pay {{amount}}",
+    "simulated": "This is a simulated payment page for a demo restaurant. No money moves.",
+    "method": "Payment method",
+    "card": "Card",
+    "bank": "Pay by bank",
+    "pay": "Pay {{amount}}",
+    "decline": "Simulate a declined payment",
+    "declined": "The payment was declined. Try again, or choose another method.",
+    "expired": "This payment request has expired, so the booking was released. Please book again.",
+    "paid": "Paid"
+  },
+  "manage": {
+    "title": "Your booking",
+    "reference": "Reference",
+    "when": "When",
+    "where": "Where",
+    "party_one": "{{count}} guest",
+    "party_other": "{{count}} guests",
+    "status": {
+      "confirmed": "Confirmed",
+      "pending-payment": "Awaiting deposit",
+      "arrived": "Arrived",
+      "seated": "Seated",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "no-show": "Missed",
+      "lapsed": "Released: the deposit was not paid in time"
+    },
+    "depositPaid": "{{amount}} deposit paid",
+    "payDeposit": "Pay the deposit",
+    "change": "Change booking",
+    "changeTitle": "Change your booking",
+    "save": "Save changes",
+    "changed": "Your booking is changed.",
+    "topUp": "Your party is larger, so a further {{amount}} deposit is due.",
+    "refundOnChange": "We are refunding {{amount}} of your deposit.",
+    "cancel": "Cancel booking",
+    "cancelQuestion": "Cancel this booking?",
+    "cancelRefund": "Your deposit of {{amount}} will be refunded in full.",
+    "cancelKeep": "This booking is less than 48 hours away, so the deposit of {{amount}} is not refunded.",
+    "cancelYes": "Yes, cancel",
+    "cancelNo": "Keep my booking",
+    "cancelled": "Your booking is cancelled.",
+    "refunding": "We are refunding {{amount}}.",
+    "notFound": "This booking link is not valid. Check the link in your confirmation email.",
+    "back": "Back",
+    "statusLabel": "Status"
   }
 }

@@ -1,0 +1,220 @@
+import { useNavigate } from '@tanstack/react-router'
+import { useId, useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { ApiProblem } from '../../app/api'
+import { formatMoney } from '../../app/format'
+import { allergens, type Allergen } from '../menu/allergens'
+import { counterCannotServe, depositPerGuest, partySizes, useAvailability, useCreateBooking, type Area } from './bookingApi'
+import { GuestField, guestControl } from './GuestField'
+
+const areas: Area[] = ['dining-room', 'counter', 'tatami-room']
+
+/** One page, top to bottom: where, when, who. No wizard; everything a guest decides is visible at once. */
+export function BookPage() {
+  const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
+  const create = useCreateBooking()
+  const [area, setArea] = useState<Area>('dining-room')
+  const [date, setDate] = useState('')
+  const [partySize, setPartySize] = useState(2)
+  const [time, setTime] = useState('')
+  const [guest, setGuest] = useState({ name: '', email: '', phone: '' })
+  const [occasion, setOccasion] = useState('')
+  const [chosenAllergies, setChosenAllergies] = useState<Allergen[]>([])
+  const [dietaryNotes, setDietaryNotes] = useState('')
+  const [seatingPreference, setSeatingPreference] = useState('')
+  const times = useAvailability(area, date, partySize)
+  const timeLegendId = useId()
+
+  const deposit = depositPerGuest[area] * partySize
+  const counterConflict = area === 'counter' && chosenAllergies.some((a) => counterCannotServe.includes(a))
+  const language = i18n.language === 'ja' ? 'ja' : 'en'
+  const money = (amount: number) => formatMoney({ amount, currency: 'EUR' }, language)
+
+  const chooseArea = (next: Area) => {
+    setArea(next)
+    setTime('')
+    const sizes = partySizes[next]
+    if (!sizes.includes(partySize)) setPartySize(sizes[0] === 1 ? 2 : sizes[0])
+  }
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    create.mutate(
+      { area, date, time, partySize, guest, language, occasion, allergies: chosenAllergies, dietaryNotes, seatingPreference, notes: '' },
+      {
+        onSuccess: (booking) =>
+          void (booking.paymentId
+            ? navigate({ to: '/pay/$paymentId', params: { paymentId: booking.paymentId }, search: { booking: booking.manageToken } })
+            : navigate({ to: '/booking/$token', params: { token: booking.manageToken } })),
+      },
+    )
+  }
+
+  const errors = create.error instanceof ApiProblem ? create.error.errors : {}
+  const refusal = create.error instanceof ApiProblem ? create.error.title : create.error ? t('menu.error') : null
+
+  return (
+    <div className="border-t border-rule pt-12 md:pt-16">
+      <header className="grid grid-cols-12 gap-x-6">
+        <h1 className="col-span-12 font-serif text-g-3xl font-light md:col-span-4">{t('book.title')}</h1>
+        <p className="col-span-12 mt-4 max-w-prose leading-relaxed text-muted md:col-span-6 md:mt-3">{t('book.intro')}</p>
+      </header>
+
+      <form onSubmit={submit} noValidate className="mt-12 grid grid-cols-12 gap-x-6 gap-y-12">
+        <fieldset className="col-span-12 grid grid-cols-12 gap-x-6">
+          <legend className="sr-only">{t('book.area')}</legend>
+          <p aria-hidden="true" className="col-span-12 font-serif text-g-xl md:col-span-3">
+            {t('book.area')}
+          </p>
+          <div className="col-span-12 mt-4 divide-y divide-rule border-y border-rule md:col-span-9 md:mt-0">
+            {areas.map((option) => (
+              <label key={option} className="flex cursor-pointer items-start gap-4 py-4">
+                <input type="radio" name="area" value={option} checked={area === option} onChange={() => chooseArea(option)} className="mt-1.5 size-4 accent-[var(--shu)]" />
+                <span>
+                  <span className="block font-serif text-g-lg">{t(`book.areas.${option}.name`)}</span>
+                  <span className="block text-g-sm text-muted">{t(`book.areas.${option}.note`)}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="col-span-12 grid grid-cols-12 gap-x-6">
+          <legend className="sr-only">{t('book.time')}</legend>
+          <p aria-hidden="true" className="col-span-12 font-serif text-g-xl md:col-span-3">
+            {t('book.time')}
+          </p>
+          <div className="col-span-12 mt-4 space-y-6 md:col-span-9 md:mt-0">
+            <div className="grid max-w-md grid-cols-2 gap-4">
+              <GuestField label={t('book.date')}>
+                {(id) => (
+                  <input
+                    id={id}
+                    type="date"
+                    value={date}
+                    onChange={(e) => {
+                      setDate(e.target.value)
+                      setTime('')
+                    }}
+                    className={guestControl}
+                  />
+                )}
+              </GuestField>
+              <GuestField label={t('book.guests')}>
+                {(id) => (
+                  <select id={id} value={partySize} onChange={(e) => setPartySize(Number(e.target.value))} className={guestControl}>
+                    {partySizes[area].map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </GuestField>
+            </div>
+
+            {date === '' ? (
+              <p className="text-muted">{t('book.chooseDate')}</p>
+            ) : times.isPending ? (
+              <p className="text-muted" aria-busy="true">
+                …
+              </p>
+            ) : times.data?.length ? (
+              <div role="radiogroup" aria-labelledby={timeLegendId}>
+                <p id={timeLegendId} className="sr-only">
+                  {t('book.time')}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {times.data.map((offer) => (
+                    <label
+                      key={offer.time}
+                      className="tabular relative inline-flex min-h-11 min-w-20 cursor-pointer flex-col items-center justify-center rounded-sm border border-rule px-3 py-1.5 has-checked:border-ink has-checked:bg-ink has-checked:text-paper has-disabled:cursor-not-allowed has-disabled:text-muted has-disabled:line-through has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[var(--shu)]"
+                    >
+                      <input type="radio" name="time" value={offer.time} checked={time === offer.time} disabled={!offer.available} onChange={() => setTime(offer.time)} className="sr-only" />
+                      {offer.time}
+                      {offer.seatsLeft !== null && offer.available && <span className="text-g-sm opacity-80">{t('book.seatsLeft', { count: offer.seatsLeft })}</span>}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="text-muted">{t('book.noTimes')}</p>
+            )}
+          </div>
+        </fieldset>
+
+        <fieldset className="col-span-12 grid grid-cols-12 gap-x-6">
+          <legend className="sr-only">{t('book.details')}</legend>
+          <p aria-hidden="true" className="col-span-12 font-serif text-g-xl md:col-span-3">
+            {t('book.details')}
+          </p>
+          <div className="col-span-12 mt-4 grid max-w-xl gap-5 md:col-span-9 md:mt-0">
+            <GuestField label={t('book.name')} errors={errors['guest.name']}>
+              {(id, describedBy) => <input id={id} autoComplete="name" value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} aria-describedby={describedBy} className={guestControl} />}
+            </GuestField>
+            <GuestField label={t('book.email')} errors={errors['guest.email']}>
+              {(id, describedBy) => (
+                <input id={id} type="email" autoComplete="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} aria-describedby={describedBy} className={guestControl} />
+              )}
+            </GuestField>
+            <GuestField label={t('book.phone')} hint={t('book.phoneHint')}>
+              {(id, describedBy) => (
+                <input id={id} type="tel" autoComplete="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} aria-describedby={describedBy} className={guestControl} />
+              )}
+            </GuestField>
+            <GuestField label={t('book.occasion')} hint={t('book.occasionHint')}>
+              {(id, describedBy) => <input id={id} value={occasion} onChange={(e) => setOccasion(e.target.value)} aria-describedby={describedBy} className={guestControl} />}
+            </GuestField>
+
+            <fieldset>
+              <legend className="font-medium">{t('book.allergies')}</legend>
+              <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-g-sm sm:grid-cols-3">
+                {allergens.map((allergen) => (
+                  <label key={allergen} className="inline-flex min-h-6 items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={chosenAllergies.includes(allergen)}
+                      onChange={() => setChosenAllergies(chosenAllergies.includes(allergen) ? chosenAllergies.filter((a) => a !== allergen) : [...chosenAllergies, allergen])}
+                      className="size-4 accent-[var(--shu)]"
+                    />
+                    {t(`allergen.${allergen}`)}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <GuestField label={t('book.dietaryNotes')}>
+              {(id) => <textarea id={id} rows={2} value={dietaryNotes} onChange={(e) => setDietaryNotes(e.target.value)} className={`${guestControl} h-auto py-2`} />}
+            </GuestField>
+            <GuestField label={t('book.seating')}>
+              {(id) => <input id={id} value={seatingPreference} onChange={(e) => setSeatingPreference(e.target.value)} className={guestControl} />}
+            </GuestField>
+          </div>
+        </fieldset>
+
+        <div className="col-span-12 grid grid-cols-12 gap-x-6 border-t border-rule pt-8">
+          <div className="col-span-12 space-y-4 md:col-span-9 md:col-start-4">
+            {counterConflict && (
+              <p role="alert" className="max-w-prose text-error">
+                {t('book.counterAllergy')}
+              </p>
+            )}
+            {!counterConflict && refusal && (
+              <p role="alert" className="max-w-prose text-error">
+                {refusal}
+              </p>
+            )}
+            {deposit > 0 && <p className="max-w-prose text-muted">{t('book.deposit', { amount: money(deposit) })}</p>}
+            <button
+              type="submit"
+              disabled={counterConflict || create.isPending || time === ''}
+              className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {create.isPending ? t('book.booking') : deposit > 0 ? t('book.submitWithDeposit') : t('book.submit')}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  )
+}

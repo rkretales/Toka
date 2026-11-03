@@ -72,5 +72,95 @@
     "sulphites": "亜硫酸塩",
     "lupin": "ルピナス",
     "molluscs": "軟体動物"
+  },
+  "book": {
+    "title": "ご予約",
+    "intro": "お席をお選びください。客席は予約金なしでお取りします。カウンターと座敷はご予約時に予約金を頂戴します。",
+    "area": "お席",
+    "areas": {
+      "dining-room": {
+        "name": "客席",
+        "note": "懐石またはアラカルト。一名様から六名様まで。"
+      },
+      "counter": {
+        "name": "カウンター",
+        "note": "おまかせ、18:00または20:45。四名様まで。予約金はお一人様€50。"
+      },
+      "tatami-room": {
+        "name": "座敷",
+        "note": "四名様から十名様までの個室。最低ご利用金額€600、予約金はお一人様€50。"
+      }
+    },
+    "date": "日付",
+    "guests": "人数",
+    "time": "時間",
+    "chooseDate": "日付をお選びいただくと、ご案内できる時間が表示されます。",
+    "noTimes": "この日は休業日、または満席です。別の日をお選びください。",
+    "seatsLeft_one": "残り{{count}}席",
+    "seatsLeft_other": "残り{{count}}席",
+    "details": "お客様情報",
+    "name": "お名前",
+    "email": "メールアドレス",
+    "phone": "電話番号",
+    "phoneHint": "ご予約について連絡が必要な場合にのみ使用します。",
+    "occasion": "ご利用の目的",
+    "occasionHint": "お誕生日、記念日など。任意です。",
+    "allergies": "アレルギー",
+    "dietaryNotes": "その他の食事制限",
+    "seating": "お席のご希望",
+    "counterAllergy": "カウンターのおまかせは魚介のコースのため、魚・甲殻類・軟体動物のアレルギーには対応できません。客席でしたら対応いたします。",
+    "deposit": "ご予約金 {{amount}} を頂戴します。ご来店の48時間前までのキャンセルは全額返金、それ以降は返金いたしかねます。",
+    "submit": "予約する",
+    "submitWithDeposit": "予約して予約金を支払う",
+    "booking": "予約しています…"
+  },
+  "pay": {
+    "title": "{{amount}} のお支払い",
+    "simulated": "これはデモ用の模擬決済ページです。実際の支払いは発生しません。",
+    "method": "お支払い方法",
+    "card": "カード",
+    "bank": "銀行振込",
+    "pay": "{{amount}} を支払う",
+    "decline": "決済失敗を試す",
+    "declined": "お支払いが承認されませんでした。もう一度、または別の方法でお試しください。",
+    "expired": "お支払いの期限が過ぎたため、ご予約は取り消されました。もう一度ご予約ください。",
+    "paid": "お支払い済み"
+  },
+  "manage": {
+    "title": "ご予約内容",
+    "reference": "予約番号",
+    "when": "日時",
+    "where": "お席",
+    "party_one": "{{count}}名様",
+    "party_other": "{{count}}名様",
+    "status": {
+      "confirmed": "確定",
+      "pending-payment": "予約金のお支払い待ち",
+      "arrived": "ご来店",
+      "seated": "ご着席",
+      "completed": "ご利用済み",
+      "cancelled": "キャンセル済み",
+      "no-show": "ご来店なし",
+      "lapsed": "予約金未払いのため取り消し"
+    },
+    "depositPaid": "予約金 {{amount}} お支払い済み",
+    "payDeposit": "予約金を支払う",
+    "change": "予約を変更する",
+    "changeTitle": "ご予約の変更",
+    "save": "変更を保存",
+    "changed": "ご予約を変更しました。",
+    "topUp": "人数が増えたため、追加の予約金 {{amount}} をお支払いください。",
+    "refundOnChange": "予約金のうち {{amount}} を返金いたします。",
+    "cancel": "予約をキャンセルする",
+    "cancelQuestion": "このご予約をキャンセルしますか？",
+    "cancelRefund": "予約金 {{amount}} は全額返金されます。",
+    "cancelKeep": "ご来店まで48時間を切っているため、予約金 {{amount}} は返金されません。",
+    "cancelYes": "キャンセルする",
+    "cancelNo": "予約を残す",
+    "cancelled": "ご予約をキャンセルしました。",
+    "refunding": "{{amount}} を返金いたします。",
+    "notFound": "このリンクは無効です。確認メールのリンクをご確認ください。",
+    "back": "戻る",
+    "statusLabel": "状況"
   }
 }
