@@ -67,6 +67,25 @@ describe('staff catering', () => {
     )
   })
 
+  it('moves a paid event to delivered', async () => {
+    signInAs('Manager')
+    const moves: unknown[] = []
+    server.use(
+      http.get('/api/staff/catering/e1', () => HttpResponse.json({ ...detail, status: 'balance-paid' })),
+      http.post('/api/staff/catering/e1/status', async ({ request }) => {
+        moves.push(await request.json())
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const user = userEvent.setup()
+    await renderApp('/staff/catering/e1')
+
+    await user.click(await screen.findByRole('button', { name: 'Mark delivered' }))
+
+    await vi.waitFor(() => expect(moves).toEqual([{ status: 'delivered' }]))
+    expect(screen.queryByRole('form', { name: 'New quote version' })).not.toBeInTheDocument()
+  })
+
   it('has no detectable accessibility violations', async () => {
     signInAs('Manager')
     server.use(http.get('/api/staff/catering', () => HttpResponse.json([row])))

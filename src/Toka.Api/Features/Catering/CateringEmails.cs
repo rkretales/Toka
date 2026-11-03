@@ -46,6 +46,17 @@ public sealed partial class CateringEmails(IEmailSender sender, EmailOptions opt
         await SendSafelyAsync(new EmailMessage(e.GuestEmail, subject, body), ct);
     }
 
+    public async Task SendChangedAsync(CateringEvent e, decimal refunded, CancellationToken ct)
+    {
+        var refund = await MoneyAsync(refunded, ct);
+        var (subject, body) = e.Language == "ja"
+            ? ($"ご人数を変更しました（{e.Reference}）",
+               $"{e.GuestName} 様\n\n{Date(e)}のケータリングを{e.Guests}名様に変更し、お見積もりを更新いたしました。" + (refunded > 0 ? $"\n{refund} を返金いたします。" : "") + $"\n\n{Link(e)}\n\n灯花")
+            : ($"Your catering guest count has changed ({e.Reference})",
+               $"Dear {e.GuestName},\n\nYour catering on {Date(e)} is now for {e.Guests} guests, and the quote is updated." + (refunded > 0 ? $" We are refunding {refund}." : "") + $"\n\n{Link(e)}\n\nTōka");
+        await SendSafelyAsync(new EmailMessage(e.GuestEmail, subject, body), ct);
+    }
+
     public async Task SendCancelledAsync(CateringEvent e, decimal refunded, CancellationToken ct)
     {
         var refund = await MoneyAsync(refunded, ct);

@@ -1,9 +1,11 @@
 import { useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiProblem } from '../../app/api'
 import { formatMoney } from '../../app/format'
 import { rememberPaymentFor } from '../booking/bookingApi'
-import { useAcceptQuote, useQuote, type PaymentDue } from './cateringApi'
+import { GuestField, guestControl } from '../booking/GuestField'
+import { useAcceptQuote, useCancelCatering, useChangeGuests, useQuote, useRequestBalance, type PaymentDue } from './cateringApi'
 
 /** The client's view of their Quote, reached by its Manage Link: the latest Version and what to do next. */
 export function QuotePage({ token }: { token: string }) {
@@ -11,6 +13,11 @@ export function QuotePage({ token }: { token: string }) {
   const navigate = useNavigate()
   const quote = useQuote(token)
   const accept = useAcceptQuote(token)
+  const balance = useRequestBalance(token)
+  const change = useChangeGuests(token)
+  const cancel = useCancelCatering(token)
+  const [guests, setGuests] = useState<string | null>(null)
+  const [confirmingCancel, setConfirmingCancel] = useState(false)
   const language = i18n.language === 'ja' ? 'ja' : 'en'
   const money = (m: { amount: number; currency: string }) => formatMoney(m, language)
 
@@ -128,8 +135,82 @@ export function QuotePage({ token }: { token: string }) {
               </button>
             </>
           )}
+          {q.canPayBalance && (
+            <>
+              <p className="text-muted">{t('quote.balanceDue', { amount: money(q.balance), date: dueOn })}</p>
+              {balance.isError && (
+                <p role="alert" className="text-error">
+                  {balance.error instanceof ApiProblem ? balance.error.title : t('menu.error')}
+                </p>
+              )}
+              <button type="button" disabled={balance.isPending} onClick={() => balance.mutate(undefined, { onSuccess: pay })} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:opacity-50">
+                {t('quote.payBalance', { amount: money(q.balance) })}
+              </button>
+            </>
+          )}
         </div>
       </section>
+
+      {(q.canChangeGuests || q.canCancel) && (
+        <section aria-labelledby="changes-title" className="mt-12 grid grid-cols-12 gap-x-6 border-t border-rule pt-8">
+          <h2 id="changes-title" className="col-span-12 font-serif text-g-xl md:col-span-3">
+            {t('quote.changes')}
+          </h2>
+          <div className="col-span-12 mt-4 max-w-prose space-y-8 md:col-span-9 md:mt-0">
+            {q.canChangeGuests && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  change.mutate(Number(guests ?? q.guests), { onSuccess: () => setGuests(null) })
+                }}
+                className="space-y-3"
+              >
+                <p className="text-muted">{t('quote.changeRule')}</p>
+                <div className="max-w-40">
+                  <GuestField label={t('quote.guests')} errors={change.error instanceof ApiProblem ? change.error.errors.guests : undefined}>
+                    {(id, describedBy) => <input id={id} type="number" inputMode="numeric" min={10} value={guests ?? String(q.guests)} onChange={(e) => setGuests(e.target.value)} aria-describedby={describedBy} className={guestControl} />}
+                  </GuestField>
+                </div>
+                {change.isError && !(change.error instanceof ApiProblem && change.error.errors.guests) && (
+                  <p role="alert" className="text-error">
+                    {change.error instanceof ApiProblem ? change.error.title : t('menu.error')}
+                  </p>
+                )}
+                {change.isSuccess && <p role="status">{t('quote.changed', { number: change.data.version.number })}</p>}
+                <button type="submit" disabled={change.isPending} className="rounded-sm border border-ink px-5 py-3 hover:bg-surface disabled:opacity-60">
+                  {t('quote.updateGuests')}
+                </button>
+              </form>
+            )}
+            {q.canCancel && !confirmingCancel && (
+              <button type="button" onClick={() => setConfirmingCancel(true)} className="py-3 underline underline-offset-4">
+                {t('quote.cancel')}
+              </button>
+            )}
+            {q.canCancel && confirmingCancel && (
+              <div role="group" aria-labelledby="cancel-question" className="border-l-2 border-shu pl-4">
+                <p id="cancel-question" className="font-medium">
+                  {t('quote.cancelQuestion')}
+                </p>
+                {q.depositPaid.amount > 0 && <p className="mt-1 text-muted">{q.refundIfCancelled.amount > 0 ? t('quote.cancelRefund', { amount: money(q.refundIfCancelled) }) : t('quote.cancelForfeit', { amount: money(q.depositPaid) })}</p>}
+                {cancel.isError && (
+                  <p role="alert" className="mt-2 text-error">
+                    {cancel.error instanceof ApiProblem ? cancel.error.title : t('menu.error')}
+                  </p>
+                )}
+                <div className="mt-4 flex flex-wrap gap-4">
+                  <button type="button" onClick={() => cancel.mutate(undefined, { onSuccess: () => setConfirmingCancel(false) })} disabled={cancel.isPending} className="rounded-sm bg-ink px-5 py-3 text-paper hover:opacity-90 disabled:opacity-60">
+                    {t('quote.cancelYes')}
+                  </button>
+                  <button type="button" onClick={() => setConfirmingCancel(false)} className="py-3 underline underline-offset-4">
+                    {t('quote.cancelNo')}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
     </article>
   )
 }

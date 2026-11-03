@@ -90,6 +90,29 @@ public sealed class GuestPrivacyTests(TokaApiFactory api) : IClassFixture<TokaAp
     }
 
     [Fact]
+    public async Task Catering_events_are_exported_moved_and_erased_with_their_guest()
+    {
+        var manager = await api.CreateStaffClientAsync(StaffRole.Manager);
+        var package = await CateringApi.PackageAsync(manager, "Privacy platters", 30m);
+        var eventId = await CateringApi.EnquireAsync(api.CreateApiClient(), manager, "2027-03-01", 20, "cater.work@example.com", package);
+        (await manager.PostAsJsonAsync($"/api/staff/catering/{eventId}/quotes", new { lines = new[] { new { packageId = package, quantity = 20 } }, note = "" }, Ct)).EnsureSuccessStatusCode();
+        var link = Catering.QuoteTests.LinkToken(api.Emails.SentTo("cater.work@example.com")[^1].Body);
+        await api.CreateApiClient().PostAsJsonAsync("/api/bookings", BookingApi.Request("dining-room", "2026-11-26", "20:30", 2, [], "cater.home@example.com"), Ct);
+        var work = await FindAsync(manager, "cater.work");
+        var home = await FindAsync(manager, "cater.home");
+
+        (await manager.PostAsJsonAsync($"/api/staff/guests/{work.Id}/merge", new { intoGuestId = home.Id }, Ct)).EnsureSuccessStatusCode();
+        var export = await manager.GetFromJsonAsync<JsonElement>($"/api/staff/guests/{home.Id}/export", Ct);
+        export.GetProperty("cateringEvents").GetArrayLength().ShouldBe(1);
+
+        (await manager.PostAsync($"/api/staff/guests/{home.Id}/anonymise", null, Ct)).EnsureSuccessStatusCode();
+
+        (await api.CreateClient().GetAsync($"/api/catering/quotes/{link}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        var events = await manager.GetFromJsonAsync<List<OrderRow>>("/api/staff/catering", Ct);
+        events!.Single(e => e.Id == eventId).GuestName.ShouldBe("Anonymised guest");
+    }
+
+    [Fact]
     public async Task Only_managers_merge_export_or_anonymise()
     {
         await api.CreateApiClient().PostAsJsonAsync("/api/bookings", BookingApi.Request("dining-room", "2026-11-28", "19:00", 2, [], "host.test@example.com"), Ct);

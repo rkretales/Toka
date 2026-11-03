@@ -264,6 +264,18 @@
       "completed": "Completed",
       "cancelled": "Cancelled",
       "expired": "This quote has expired. Ask us for a new one."
-    }
+    },
+    "balanceDue": "The balance of {{amount}} is due by {{date}}.",
+    "payBalance": "Pay the {{amount}} balance",
+    "changes": "Changes",
+    "changeRule": "The guest count can change until 72 hours before the event. The quote is re-priced; your deposit is kept.",
+    "updateGuests": "Update the guest count",
+    "changed": "Updated. This is now version {{number}} of your quote.",
+    "cancel": "Cancel the event",
+    "cancelQuestion": "Cancel this event?",
+    "cancelRefund": "{{amount}} will be refunded.",
+    "cancelForfeit": "It is 14 days or less before the event, so the deposit of {{amount}} is not refunded.",
+    "cancelYes": "Yes, cancel",
+    "cancelNo": "Keep the event"
   }
 }

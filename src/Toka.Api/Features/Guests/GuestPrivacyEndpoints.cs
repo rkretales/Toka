@@ -45,6 +45,7 @@ public static class GuestPrivacyEndpoints
 
             await db.Bookings.Where(b => b.GuestId == source.Id).ExecuteUpdateAsync(s => s.SetProperty(b => b.GuestId, target.Id), cancellation);
             await db.Orders.Where(o => o.GuestId == source.Id).ExecuteUpdateAsync(s => s.SetProperty(o => o.GuestId, target.Id), cancellation);
+            await db.CateringEvents.Where(e => e.GuestId == source.Id).ExecuteUpdateAsync(s => s.SetProperty(e => e.GuestId, target.Id), cancellation);
             db.Guests.Remove(source);
             await db.SaveChangesAsync(cancellation);
             return true;
@@ -65,6 +66,7 @@ public static class GuestPrivacyEndpoints
         var ids = bookings.Select(b => b.Id).ToList();
         var bills = await db.Bills.AsNoTracking().Where(b => ids.Contains(b.BookingId)).ToListAsync(ct);
         var orders = await db.Orders.AsNoTracking().Where(o => o.GuestId == id).OrderBy(o => o.SlotStartsAt).ToListAsync(ct);
+        var catering = await db.CateringEvents.AsNoTracking().Where(e => e.GuestId == id).OrderBy(e => e.EventDate).ToListAsync(ct);
         var waitlist = guest.Email is null ? [] : await db.Waitlist.AsNoTracking().Where(w => w.Email == guest.Email).ToListAsync(ct);
 
         return TypedResults.Ok(new
@@ -116,6 +118,22 @@ public static class GuestPrivacyEndpoints
                 o.Notes,
                 o.Gross,
                 lines = o.Lines.Select(l => new { l.Name, l.Quantity, l.Gross }),
+            }),
+            cateringEvents = catering.Select(e => new
+            {
+                e.Reference,
+                e.Status,
+                e.EventDate,
+                e.StartTime,
+                e.Guests,
+                e.Address,
+                e.GuestName,
+                e.GuestEmail,
+                e.GuestPhone,
+                e.Message,
+                e.DepositPaid,
+                e.BalancePaid,
+                e.Refunded,
             }),
             waitlist = waitlist.Select(w => new { w.Date, w.Service, w.Area, w.PartySize, w.Name, w.Email, w.Phone, w.Status }),
         });
@@ -178,6 +196,16 @@ public static class GuestPrivacyEndpoints
                 .SetProperty(o => o.Street, "")
                 .SetProperty(o => o.Postcode, "")
                 .SetProperty(o => o.Notes, ""), cancellation);
+
+            // Quote links die too; amounts and Quote lines stay as the financial record.
+            await db.CateringEvents.Where(e => e.GuestId == id).ExecuteUpdateAsync(s => s
+                .SetProperty(e => e.ManageTokenHash, "")
+                .SetProperty(e => e.ProtectedManageToken, "")
+                .SetProperty(e => e.GuestName, GuestProfile.AnonymisedName)
+                .SetProperty(e => e.GuestEmail, "")
+                .SetProperty(e => e.GuestPhone, "")
+                .SetProperty(e => e.Address, "")
+                .SetProperty(e => e.Message, ""), cancellation);
 
             if (email is not null)
             {

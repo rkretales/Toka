@@ -47,6 +47,12 @@ public static class QuoteEndpoints
 
     public sealed record PaymentDue(Guid PaymentId, Money Amount);
 
+    public sealed record GuestsRequest([property: Range(1, 10_000)] int Guests);
+
+    public sealed record Cancelled(Money Refunded);
+
+    public sealed record StatusRequest([property: Required] string Status);
+
     public sealed record StaffLine(string Name, SaleLineKind Kind, int Quantity, Money UnitGross, Money Gross, Money Net, decimal VatRatePercent, Money? Cost);
 
     public sealed record StaffVersion(int Number, int Guests, DateTimeOffset SentAt, DateTimeOffset ExpiresAt, Money Gross, Money Net, Money Vat, Money? Cost, decimal? FoodCostPercent, string Note, IReadOnlyList<StaffLine> Lines);
@@ -76,10 +82,14 @@ public static class QuoteEndpoints
         var guest = routes.MapGroup("/api/catering/quotes/{token}").WithTags("Catering").AllowAnonymous();
         guest.MapGet("/", ViewAsync);
         guest.MapPost("/accept", AcceptAsync);
+        guest.MapPost("/balance", BalanceAsync);
+        guest.MapPatch("/", ChangeGuestsAsync);
+        guest.MapDelete("/", CancelAsync);
 
         var staff = routes.MapGroup("/api/staff/catering/{id:guid}").WithTags("Catering").RequireAuthorization(StaffPolicies.Manage);
         staff.MapGet("/", DetailAsync);
         staff.MapPost("/quotes", SendAsync);
+        staff.MapPost("/status", MoveAsync);
         return routes;
     }
 
@@ -153,6 +163,69 @@ public static class QuoteEndpoints
         }, ct);
         return result!;
     }
+
+    private static async Task<IResult> BalanceAsync(string token, TokaDbContext db, CateringChanges changes, RestaurantSettingsReader settings, CancellationToken ct)
+    {
+        if (await FindAsync(db, token, ct) is not { } found)
+        {
+            return NotFound();
+        }
+
+        var outcome = await changes.RequestBalanceAsync(found.Id, ct);
+        return outcome.Payment is { } payment
+            ? TypedResults.Ok(new PaymentDue(payment.Id, new Money(payment.Amount, await settings.CurrencyAsync(ct))))
+            : Refused(outcome.Refusal!.Value);
+    }
+
+    private static async Task<IResult> ChangeGuestsAsync(string token, GuestsRequest request, TokaDbContext db, CateringChanges changes, CateringQuotes quotes, RestaurantSettingsReader settings, TimeProvider time, CancellationToken ct)
+    {
+        if (await FindAsync(db, token, ct) is not { } found)
+        {
+            return NotFound();
+        }
+
+        var outcome = await changes.ChangeGuestsAsync(found.Id, request.Guests, ct);
+        if (outcome.Refusal is { } refusal)
+        {
+            return Refused(refusal);
+        }
+
+        var latest = (await quotes.LatestAsync(found.Id, ct))!;
+        return TypedResults.Ok(ToView(outcome.Event!, latest, await settings.CurrencyAsync(ct), time.GetUtcNow()));
+    }
+
+    private static async Task<IResult> CancelAsync(string token, TokaDbContext db, CateringChanges changes, RestaurantSettingsReader settings, CancellationToken ct)
+    {
+        if (await FindAsync(db, token, ct) is not { } found)
+        {
+            return NotFound();
+        }
+
+        var outcome = await changes.CancelAsync(found.Id, ct);
+        return outcome.Refusal is { } refusal ? Refused(refusal) : TypedResults.Ok(new Cancelled(new Money(outcome.Refunded, await settings.CurrencyAsync(ct))));
+    }
+
+    private static async Task<IResult> MoveAsync(Guid id, StatusRequest request, CateringChanges changes, CancellationToken ct)
+    {
+        var outcome = request.Status switch
+        {
+            "delivered" => await changes.MoveAsync(id, CateringStatus.Delivered, ct),
+            "completed" => await changes.MoveAsync(id, CateringStatus.Completed, ct),
+            "cancelled" => await changes.CancelAsync(id, ct),
+            _ => null,
+        };
+        return outcome is null ? Problems.Validation("status", "Use delivered, completed or cancelled.")
+            : outcome.Refusal is { } refusal ? Refused(refusal)
+            : TypedResults.NoContent();
+    }
+
+    private static IResult Refused(ChangeRefusal refusal) => refusal switch
+    {
+        ChangeRefusal.NotFound => NotFound(),
+        ChangeRefusal.TooLate => Problems.Conflict("catering.too_late_to_change", $"The guest count can change until {CateringRules.GuestChangesCloseBefore.TotalHours:0} hours before the event. Please call us."),
+        ChangeRefusal.TooFewGuests => Problems.Validation("guests", $"Catering is for {CateringRules.MinGuests} to {CateringRules.MaxGuests} guests."),
+        _ => Problems.Conflict("catering.wrong_status", "That is not possible at this stage of the event."),
+    };
 
     private static async Task<IResult> DetailAsync(Guid id, TokaDbContext db, RestaurantSettingsReader settings, TimeProvider time, CancellationToken ct)
     {

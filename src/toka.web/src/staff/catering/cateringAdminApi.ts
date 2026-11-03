@@ -54,6 +54,14 @@ export const useCateringEvent = (id: string) => useQuery({ queryKey: ['staff', '
 
 export const useStaffPackages = () => useQuery({ queryKey: ['staff', 'catering', 'packages'], queryFn: () => api<StaffPackage[]>('/api/staff/catering/packages') })
 
+export function useMoveEvent(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (status: 'delivered' | 'completed' | 'cancelled') => api<void>(`/api/staff/catering/${id}/status`, { method: 'POST', body: { status } }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['staff', 'catering'] }),
+  })
+}
+
 export function useSendQuote(id: string) {
   const queryClient = useQueryClient()
   return useMutation({

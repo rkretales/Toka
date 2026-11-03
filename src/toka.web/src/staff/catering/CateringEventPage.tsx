@@ -1,9 +1,47 @@
 import { Link } from '@tanstack/react-router'
+import { useState } from 'react'
+import { ApiProblem } from '../../app/api'
 import { formatMoney } from '../../app/format'
-import { statusLabels, useCateringEvent } from './cateringAdminApi'
+import type { CateringStatus } from '../../guest/catering/cateringApi'
+import { statusLabels, useCateringEvent, useMoveEvent } from './cateringAdminApi'
 import { QuoteBuilder } from './QuoteBuilder'
 
 const quotable = new Set(['enquiry', 'quoted', 'expired'])
+const cancellable = new Set(['enquiry', 'quoted', 'expired', 'confirmed', 'balance-paid'])
+
+/** The next step after payment (R43): delivered once the balance is in, then completed; cancel at any point before delivery. */
+function EventActions({ eventId, status }: { eventId: string; status: CateringStatus }) {
+  const move = useMoveEvent(eventId)
+  const [confirmingCancel, setConfirmingCancel] = useState(false)
+  const next = status === 'balance-paid' ? { to: 'delivered' as const, label: 'Mark delivered' } : status === 'delivered' ? { to: 'completed' as const, label: 'Mark completed' } : null
+  if (!next && !cancellable.has(status)) return null
+
+  return (
+    <section aria-label="Event actions" className="flex flex-wrap items-center gap-2">
+      {next && (
+        <button type="button" onClick={() => move.mutate(next.to)} disabled={move.isPending} className="h-8 rounded-sm bg-ink px-3 text-s-xs font-medium text-paper disabled:opacity-60">
+          {next.label}
+        </button>
+      )}
+      {status === 'confirmed' && <p className="text-s-xs text-muted">Waiting for the balance before delivery.</p>}
+      {cancellable.has(status) &&
+        (confirmingCancel ? (
+          <button type="button" onClick={() => move.mutate('cancelled', { onSettled: () => setConfirmingCancel(false) })} className="h-8 rounded-sm border border-error px-2 text-s-xs text-error">
+            Cancel event (refund per the 14-day rule)
+          </button>
+        ) : (
+          <button type="button" onClick={() => setConfirmingCancel(true)} className="h-8 rounded-sm px-2 text-s-xs text-muted underline">
+            Cancel event
+          </button>
+        ))}
+      {move.isError && (
+        <p role="alert" className="text-s-xs text-error">
+          {move.error instanceof ApiProblem ? move.error.title : 'That change did not go through.'}
+        </p>
+      )}
+    </section>
+  )
+}
 
 /** One Catering Event: the enquiry, every Quote Version with its margin, and the next Version. */
 export function CateringEventPage({ eventId }: { eventId: string }) {
@@ -94,6 +132,7 @@ export function CateringEventPage({ eventId }: { eventId: string }) {
         </section>
       </div>
 
+      <EventActions eventId={e.id} status={e.status} />
       {quotable.has(e.status) && <QuoteBuilder event={e} />}
     </div>
   )

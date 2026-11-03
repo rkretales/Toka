@@ -61,6 +61,7 @@ builder.Services.AddScoped<IExpiringHolds, BookingHolds>();
 builder.Services.AddScoped<IExpiringHolds, OrderLapses>();
 builder.Services.AddScoped<CateringEmails>();
 builder.Services.AddScoped<CateringQuotes>();
+builder.Services.AddScoped<CateringChanges>();
 builder.Services.AddScoped<IPaymentHandler, CateringDepositHandler>();
 builder.Services.AddScoped<IPaymentHandler, CateringBalanceHandler>();
 builder.Services.AddScoped<IExpiringHolds, QuoteExpiry>();

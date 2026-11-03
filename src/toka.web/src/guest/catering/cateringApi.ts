@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../app/api'
 import type { Localized, Money } from '../../app/types'
 
@@ -52,3 +52,21 @@ const quoteKey = (token: string) => ['catering', 'quote', token]
 export const useQuote = (token: string) => useQuery({ queryKey: quoteKey(token), queryFn: () => api<Quote>(`/api/catering/quotes/${token}`) })
 
 export const useAcceptQuote = (token: string) => useMutation({ mutationFn: () => api<PaymentDue>(`/api/catering/quotes/${token}/accept`, { method: 'POST' }) })
+
+export const useRequestBalance = (token: string) => useMutation({ mutationFn: () => api<PaymentDue>(`/api/catering/quotes/${token}/balance`, { method: 'POST' }) })
+
+export function useChangeGuests(token: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (guests: number) => api<Quote>(`/api/catering/quotes/${token}`, { method: 'PATCH', body: { guests } }),
+    onSuccess: (quote) => queryClient.setQueryData(quoteKey(token), quote),
+  })
+}
+
+export function useCancelCatering(token: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api<{ refunded: Money }>(`/api/catering/quotes/${token}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: quoteKey(token) }),
+  })
+}

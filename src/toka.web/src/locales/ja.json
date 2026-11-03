@@ -264,6 +264,18 @@
       "completed": "完了",
       "cancelled": "キャンセル済み",
       "expired": "このお見積もりは期限切れです。改めてご依頼ください。"
-    }
+    },
+    "balanceDue": "残金 {{amount}} のお支払い期日は{{date}}です。",
+    "payBalance": "残金 {{amount}} を支払う",
+    "changes": "変更・キャンセル",
+    "changeRule": "ご人数は開始の72時間前まで変更いただけます。お見積もりを再計算し、ご予約金はそのままお預かりします。",
+    "updateGuests": "人数を変更する",
+    "changed": "変更しました。お見積もりは第{{number}}版になりました。",
+    "cancel": "キャンセルする",
+    "cancelQuestion": "このケータリングをキャンセルしますか？",
+    "cancelRefund": "{{amount}} を返金いたします。",
+    "cancelForfeit": "開始の14日前を過ぎているため、ご予約金 {{amount}} は返金されません。",
+    "cancelYes": "キャンセルする",
+    "cancelNo": "キャンセルしない"
   }
 }

@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../../test/axe'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
@@ -67,6 +67,34 @@ describe('catering quote', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('This quote has expired')
     expect(screen.queryByRole('button', { name: /Accept/ })).not.toBeInTheDocument()
+  })
+
+  it('lets a confirmed client pay the balance, change the guest count and see what cancelling refunds', async () => {
+    let patched: unknown = null
+    const confirmed = quote({ status: 'confirmed', canAccept: false, canPayBalance: true, canChangeGuests: true, depositPaid: eur(246), balance: eur(574), refundIfCancelled: eur(246) })
+    server.use(
+      http.get('/api/catering/quotes/tok', () => HttpResponse.json(confirmed)),
+      http.patch('/api/catering/quotes/tok', async ({ request }) => {
+        patched = await request.json()
+        return HttpResponse.json({ ...confirmed, guests: 25 })
+      }),
+      http.post('/api/catering/quotes/tok/balance', () => HttpResponse.json({ paymentId: 'p10', amount: eur(574) })),
+      http.get('/api/payments/p10', () => HttpResponse.json({ id: 'p10', purpose: 'catering-balance', amount: eur(574), refunded: eur(0), description: 'Catering balance TC-7KQ2MN', status: 'pending' })),
+    )
+    const user = userEvent.setup()
+    await renderApp('/catering/quote/tok')
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel the event' }))
+    expect(screen.getByRole('group', { name: 'Cancel this event?' })).toHaveTextContent('€246.00 will be refunded')
+    await user.click(screen.getByRole('button', { name: 'Keep the event' }))
+
+    await user.clear(screen.getByLabelText('Guests'))
+    await user.type(screen.getByLabelText('Guests'), '25')
+    await user.click(screen.getByRole('button', { name: 'Update the guest count' }))
+    await vi.waitFor(() => expect(patched).toEqual({ guests: 25 }))
+
+    await user.click(screen.getByRole('button', { name: 'Pay the €574.00 balance' }))
+    expect(await screen.findByRole('heading', { name: 'Pay €574.00' })).toBeInTheDocument()
   })
 
   it('has no detectable accessibility violations', async () => {
