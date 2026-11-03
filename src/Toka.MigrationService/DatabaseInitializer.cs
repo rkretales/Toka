@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Toka.Api.Features.Catering;
 using Toka.Api.Features.Costing;
 using Toka.Api.Features.Menu;
+using Toka.Api.Features.Reporting;
 using Toka.Api.Features.Settings;
 using Toka.Api.Features.Staff;
 using Toka.Api.Platform.Data;
@@ -40,6 +41,7 @@ internal sealed partial class DatabaseInitializer(
                 var today = await scope.ServiceProvider.GetRequiredService<RestaurantClock>().TodayAsync(stoppingToken);
                 await DemoCostingSeeder.SeedAsync(db, today, stoppingToken);
                 await DemoCateringSeeder.SeedAsync(db, stoppingToken);
+                await DemoHistorySeeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow(), stoppingToken);
                 LogSeeded(logger);
             }
         }
