@@ -89,6 +89,9 @@ public sealed class CateringEvent
 
     public DateTimeOffset? CancelledAt { get; set; }
 
+    /// <summary>When the client was reminded that the Balance is due; once is enough.</summary>
+    public DateTimeOffset? BalanceReminderSentAt { get; set; }
+
     public decimal Paid => DepositPaid + BalancePaid;
 }
 

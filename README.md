@@ -82,5 +82,4 @@ The domain language is in `GLOSSARY.md`, the rules (R1–R46) and the API contra
 ## Not done
 
 - Payments are simulated only. A real provider would be a second `IPaymentProvider` adapter.
-- Nothing reminds a client when a catering balance is overdue. The due date is shown to staff and to the client.
 - Catering quote lines are recorded in English only, like every other sold line.

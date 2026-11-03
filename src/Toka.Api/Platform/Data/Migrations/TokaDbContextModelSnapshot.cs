@@ -649,6 +649,10 @@ namespace Toka.Api.Platform.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("balance_payment_id");
 
+                    b.Property<DateTimeOffset?>("BalanceReminderSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("balance_reminder_sent_at");
+
                     b.Property<DateTimeOffset?>("CancelledAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cancelled_at");

@@ -43,7 +43,16 @@ public static class CateringRules
 
     public static decimal Deposit(decimal quoteTotal) => Math.Round(quoteTotal * DepositPercent / 100m, 2, MidpointRounding.AwayFromZero);
 
+    public const int ReminderDaysBeforeDue = 3;
+
     public static DateOnly BalanceDueOn(DateOnly eventDate) => eventDate.AddDays(-BalanceDueDaysBefore);
+
+    /// <summary>The client is reminded three days before the Balance is due.</summary>
+    public static DateOnly BalanceReminderOn(DateOnly eventDate) => BalanceDueOn(eventDate).AddDays(-ReminderDaysBeforeDue);
+
+    /// <summary>Confirmed but unpaid after the due date: staff should chase it.</summary>
+    public static bool IsBalanceOverdue(CateringStatus status, DateOnly eventDate, DateOnly today) =>
+        status == CateringStatus.Confirmed && today > BalanceDueOn(eventDate);
 
     /// <summary>14 days after sending, but never past the 72-hour point: a Quote cannot be accepted after changes close.</summary>
     public static DateTimeOffset QuoteExpiresAt(DateTimeOffset sentAt, DateTimeOffset eventStart) =>

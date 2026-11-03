@@ -57,9 +57,9 @@ public sealed class CateringBalanceHandler(TokaDbContext db, CateringQuotes quot
 }
 
 /// <summary>Records Quotes whose latest Version has expired (R39, R43) and drops their pending Deposit requests.</summary>
-public sealed class QuoteExpiry(TokaDbContext db) : IExpiringHolds
+public sealed class QuoteExpiry(TokaDbContext db) : ISweep
 {
-    public async Task<int> ReleaseOverdueAsync(DateTimeOffset now, CancellationToken ct)
+    public async Task<int> SweepAsync(DateTimeOffset now, CancellationToken ct)
     {
         var expired = 0;
         await db.InTransactionAsync(async (_, cancellation) =>

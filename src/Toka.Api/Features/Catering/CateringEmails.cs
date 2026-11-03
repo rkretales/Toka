@@ -47,6 +47,18 @@ public sealed partial class CateringEmails(IEmailSender sender, EmailOptions opt
         await SendSafelyAsync(new EmailMessage(e.GuestEmail, subject, body), ct);
     }
 
+    public async Task SendBalanceReminderAsync(CateringEvent e, decimal balance, CancellationToken ct)
+    {
+        var amount = await MoneyAsync(balance, ct);
+        var due = CateringRules.BalanceDueOn(e.EventDate);
+        var (subject, body) = e.Language == "ja"
+            ? ($"残金のお支払いのお願い（{e.Reference}）",
+               $"{e.GuestName} 様\n\n{Date(e)}のケータリングの残金 {amount} のお支払い期日は{due.ToString("M月d日", CultureInfo.InvariantCulture)}です。\n\n{Link(e)}\n\n灯花")
+            : ($"Your catering balance is due soon ({e.Reference})",
+               $"Dear {e.GuestName},\n\nThe balance of {amount} for your catering on {Date(e)} is due by {due.ToString("d MMMM", CultureInfo.InvariantCulture)}.\n\n{Link(e)}\n\nTōka");
+        await SendSafelyAsync(new EmailMessage(e.GuestEmail, subject, body), ct);
+    }
+
     public async Task SendChangedAsync(CateringEvent e, decimal refunded, CancellationToken ct)
     {
         var refund = await MoneyAsync(refunded, ct);

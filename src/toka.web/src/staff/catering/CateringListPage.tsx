@@ -41,7 +41,7 @@ export function CateringListPage() {
               <td className="py-1 pl-4">{statusLabels[e.status]}</td>
               <td className="py-1 text-right">{e.quoteTotal ? formatMoney(e.quoteTotal, 'en') : '—'}</td>
               <td className="py-1 text-right">{formatMoney(e.paid, 'en')}</td>
-              <td className="py-1 pl-4 text-muted">{e.status === 'confirmed' ? e.balanceDueOn : '—'}</td>
+              <td className={`py-1 pl-4 ${e.balanceOverdue ? 'font-medium text-error' : 'text-muted'}`}>{e.status === 'confirmed' ? (e.balanceOverdue ? `Overdue since ${e.balanceDueOn}` : e.balanceDueOn) : '—'}</td>
             </tr>
           ))}
         </tbody>

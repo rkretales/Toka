@@ -185,6 +185,45 @@ public sealed class CateringEventTests(TokaApiFactory api) : IClassFixture<TokaA
         (await ViewAsync(token)).Status.ShouldBe("completed");
     }
 
+    [Fact]
+    public async Task The_client_is_reminded_of_the_balance_once_and_staff_see_it_overdue()
+    {
+        var date = api.DaysAhead(25);
+        var (token, id) = await QuotedAsync(date, 20, 40m, "remind@example.com");
+        await PayAsync((await AcceptAsync(token)).PaymentId);
+        var eventDay = DateOnly.Parse(date, System.Globalization.CultureInfo.InvariantCulture);
+
+        api.MoveTo(eventDay.AddDays(-10).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), 10); // three days before the balance is due
+        var reminder = await EventuallyAsync(() => api.Emails.SentTo("remind@example.com").LastOrDefault(m => m.Subject.Contains("balance", StringComparison.OrdinalIgnoreCase)));
+        reminder.Body.ShouldContain("€560.00");
+        api.Clock.Advance(TimeSpan.FromMinutes(5));
+        await Task.Delay(200, Ct);
+        api.Emails.SentTo("remind@example.com").Count(m => m.Subject.Contains("balance", StringComparison.OrdinalIgnoreCase)).ShouldBe(1);
+
+        api.MoveTo(eventDay.AddDays(-6).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), 10); // the due date has passed
+        var manager = await api.CreateStaffClientAsync(StaffRole.Manager);
+        var rows = await manager.GetFromJsonAsync<List<StaffRow>>("/api/staff/catering", Ct);
+        rows!.Single(r => r.Id == id).BalanceOverdue.ShouldBeTrue();
+    }
+
+    private static async Task<T> EventuallyAsync<T>(Func<T?> probe)
+        where T : class
+    {
+        for (var attempt = 0; attempt < 50; attempt++)
+        {
+            if (probe() is { } found)
+            {
+                return found;
+            }
+
+            await Task.Delay(100, Ct);
+        }
+
+        throw new ShouldAssertException("Nothing arrived within five seconds.");
+    }
+
+    private sealed record StaffRow(Guid Id, bool BalanceOverdue);
+
     private async Task<(string Token, Guid Id)> QuotedAsync(string date, int guests, decimal price, string email)
     {
         var manager = await api.CreateStaffClientAsync(StaffRole.Manager);

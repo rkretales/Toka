@@ -14,6 +14,7 @@ export type EventRow = {
   quoteTotal: Money | null
   paid: Money
   balanceDueOn: string
+  balanceOverdue: boolean
 }
 
 export type StaffLine = { name: string; kind: string; quantity: number; unitGross: Money; gross: Money; net: Money; vatRatePercent: number; cost: Money | null }

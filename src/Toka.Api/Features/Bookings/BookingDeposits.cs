@@ -47,9 +47,9 @@ public sealed class BookingDepositHandler(TokaDbContext db, BookingEmails emails
 }
 
 /// <summary>Releases Bookings whose Deposit was not paid in time (R18), and tells host screens.</summary>
-public sealed class BookingHolds(TokaDbContext db, IFloorNotifier floor) : IExpiringHolds
+public sealed class BookingHolds(TokaDbContext db, IFloorNotifier floor) : ISweep
 {
-    public async Task<int> ReleaseOverdueAsync(DateTimeOffset now, CancellationToken ct)
+    public async Task<int> SweepAsync(DateTimeOffset now, CancellationToken ct)
     {
         var lapsed = await BookingLapses.LapseOverdueAsync(db, now, ct);
         if (lapsed > 0)

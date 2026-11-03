@@ -30,9 +30,9 @@ public sealed class OrderPaymentHandler(TokaDbContext db, IKitchenNotifier kitch
 }
 
 /// <summary>Releases Orders whose payment did not arrive in time, freeing their slot place.</summary>
-public sealed class OrderLapses(TokaDbContext db) : IExpiringHolds
+public sealed class OrderLapses(TokaDbContext db) : ISweep
 {
-    public async Task<int> ReleaseOverdueAsync(DateTimeOffset now, CancellationToken ct)
+    public async Task<int> SweepAsync(DateTimeOffset now, CancellationToken ct)
     {
         var lapsed = 0;
         await db.InTransactionAsync(async (_, cancellation) =>

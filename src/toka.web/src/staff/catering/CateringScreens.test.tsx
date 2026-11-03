@@ -8,7 +8,7 @@ import { server } from '../../test/server'
 import { signInAs } from '../../test/staffSession'
 
 const eur = (amount: number) => ({ amount, currency: 'EUR' })
-const row = { id: 'e1', reference: 'TC-7KQ2MN', status: 'enquiry', eventDate: '2026-11-20', startTime: '12:00', guests: 20, guestName: 'Hana Ito', quoteTotal: null, paid: eur(0), balanceDueOn: '2026-11-13' }
+const row = { id: 'e1', reference: 'TC-7KQ2MN', status: 'enquiry', eventDate: '2026-11-20', startTime: '12:00', guests: 20, guestName: 'Hana Ito', quoteTotal: null, paid: eur(0), balanceDueOn: '2026-11-13', balanceOverdue: false }
 const detail = {
   ...row,
   address: 'Harbour Hall, Quay 4',

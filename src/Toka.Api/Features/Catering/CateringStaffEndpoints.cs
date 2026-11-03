@@ -24,7 +24,7 @@ public static class CateringStaffEndpoints
 
     public sealed record Created(Guid Id);
 
-    public sealed record EventRow(Guid Id, string Reference, CateringStatus Status, DateOnly EventDate, string StartTime, int Guests, string GuestName, Money? QuoteTotal, Money Paid, DateOnly BalanceDueOn);
+    public sealed record EventRow(Guid Id, string Reference, CateringStatus Status, DateOnly EventDate, string StartTime, int Guests, string GuestName, Money? QuoteTotal, Money Paid, DateOnly BalanceDueOn, bool BalanceOverdue);
 
     public static IEndpointRouteBuilder MapCateringStaffEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -37,7 +37,7 @@ public static class CateringStaffEndpoints
         return routes;
     }
 
-    private static async Task<IResult> ListAsync(string? status, TokaDbContext db, RestaurantSettingsReader settings, TimeProvider time, CancellationToken ct)
+    private static async Task<IResult> ListAsync(string? status, TokaDbContext db, RestaurantSettingsReader settings, RestaurantClock clock, TimeProvider time, CancellationToken ct)
     {
         var currency = await settings.CurrencyAsync(ct);
         var query = db.CateringEvents.AsNoTracking();
@@ -60,13 +60,14 @@ public static class CateringStaffEndpoints
             .Select(g => g.OrderByDescending(v => v.Number).Select(v => new { v.EventId, v.Gross, v.ExpiresAt }).First())
             .ToDictionaryAsync(v => v.EventId, ct);
         var now = time.GetUtcNow();
+        var today = await clock.TodayAsync(ct);
 
         // A lapsed Quote reads as Expired here too, before the sweeper records it.
         CateringStatus Shown(CateringEvent e) => e.Status == CateringStatus.Quoted && latest.TryGetValue(e.Id, out var v) && v.ExpiresAt <= now ? CateringStatus.Expired : e.Status;
         return TypedResults.Ok(events.Select(e => new EventRow(
             e.Id, e.Reference, Shown(e), e.EventDate, e.StartTime.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), e.Guests, e.GuestName,
             latest.TryGetValue(e.Id, out var quoted) ? new Money(quoted.Gross, currency) : null,
-            new Money(e.Paid, currency), CateringRules.BalanceDueOn(e.EventDate))).ToList());
+            new Money(e.Paid, currency), CateringRules.BalanceDueOn(e.EventDate), CateringRules.IsBalanceOverdue(Shown(e), e.EventDate, today))).ToList());
     }
 
     private static async Task<IResult> PackagesAsync(TokaDbContext db, RestaurantSettingsReader settings, CancellationToken ct)
