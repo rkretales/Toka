@@ -16,7 +16,14 @@ internal sealed class RestaurantSettingsConfiguration : IEntityTypeConfiguration
         builder.Property(s => s.DrinkTargetPercent).HasPrecision(5, 2).HasDefaultValue(25m);
 
         // Reference data every environment needs, not demo data: shipped with the schema.
-        builder.HasData(new RestaurantSettings { Name = "Tōka", Currency = "EUR", TimeZone = "Europe/Amsterdam" });
+        builder.HasData(new RestaurantSettings
+        {
+            Name = "Tōka",
+            Currency = "EUR",
+            TimeZone = "Europe/Amsterdam",
+            Latitude = Ordering.PostcodeConfiguration.Restaurant.Latitude,
+            Longitude = Ordering.PostcodeConfiguration.Restaurant.Longitude,
+        });
     }
 }
 

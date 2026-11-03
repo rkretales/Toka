@@ -52,6 +52,8 @@ public sealed class TokaDbContext(DbContextOptions<TokaDbContext> options)
 
     public DbSet<Features.Guests.GuestProfile> Guests => Set<Features.Guests.GuestProfile>();
 
+    public DbSet<Features.Ordering.Postcode> Postcodes => Set<Features.Ordering.Postcode>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

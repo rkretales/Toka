@@ -17,6 +17,11 @@ public sealed class RestaurantSettings
     /// <summary>IANA time zone in which Services, Bookings and reports are expressed.</summary>
     public required string TimeZone { get; set; }
 
+    /// <summary>Where the restaurant stands; Delivery Zones are distances from here (R33).</summary>
+    public double Latitude { get; set; }
+
+    public double Longitude { get; set; }
+
     /// <summary>Default Target Food Cost % for food Dishes and Set Menus (R11).</summary>
     public decimal FoodTargetPercent { get; set; } = 30m;
 

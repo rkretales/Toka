@@ -1141,6 +1141,89 @@ namespace Toka.Api.Platform.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Toka.Api.Features.Ordering.Postcode", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("code");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
+                    b.HasKey("Code")
+                        .HasName("pk_postcodes");
+
+                    b.ToTable("postcodes", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "1001",
+                            Latitude = 52.004497000000001,
+                            Longitude = 5.0
+                        },
+                        new
+                        {
+                            Code = "1002",
+                            Latitude = 52.013489999999997,
+                            Longitude = 5.0
+                        },
+                        new
+                        {
+                            Code = "1003",
+                            Latitude = 52.022483000000001,
+                            Longitude = 5.0
+                        },
+                        new
+                        {
+                            Code = "1004",
+                            Latitude = 52.031475999999998,
+                            Longitude = 5.0
+                        },
+                        new
+                        {
+                            Code = "1005",
+                            Latitude = 52.040469000000002,
+                            Longitude = 5.0
+                        },
+                        new
+                        {
+                            Code = "1006",
+                            Latitude = 52.049463000000003,
+                            Longitude = 5.0
+                        },
+                        new
+                        {
+                            Code = "1007",
+                            Latitude = 52.058456,
+                            Longitude = 5.0
+                        },
+                        new
+                        {
+                            Code = "1008",
+                            Latitude = 52.067449000000003,
+                            Longitude = 5.0
+                        },
+                        new
+                        {
+                            Code = "1009",
+                            Latitude = 52.076442,
+                            Longitude = 5.0
+                        },
+                        new
+                        {
+                            Code = "1010",
+                            Latitude = 52.094428999999998,
+                            Longitude = 5.0
+                        });
+                });
+
             modelBuilder.Entity("Toka.Api.Features.Payments.Payment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1239,6 +1322,14 @@ namespace Toka.Api.Platform.Data.Migrations
                         .HasDefaultValue(30m)
                         .HasColumnName("food_target_percent");
 
+                    b.Property<double>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1266,6 +1357,8 @@ namespace Toka.Api.Platform.Data.Migrations
                             Currency = "EUR",
                             DrinkTargetPercent = 25m,
                             FoodTargetPercent = 30m,
+                            Latitude = 52.0,
+                            Longitude = 5.0,
                             Name = "Tōka",
                             TimeZone = "Europe/Amsterdam"
                         });

@@ -7,6 +7,7 @@ using Toka.Api.Features.Costing;
 using Toka.Api.Features.Floor;
 using Toka.Api.Features.Guests;
 using Toka.Api.Features.Menu;
+using Toka.Api.Features.Ordering;
 using Toka.Api.Features.Payments;
 using Toka.Api.Features.Sales;
 using Toka.Api.Features.Settings;
@@ -44,6 +45,8 @@ builder.Services.AddScoped<IFloorNotifier, FloorNotifier>();
 builder.Services.AddScoped<SalesPricing>();
 builder.Services.AddScoped<GuestBook>();
 builder.Services.AddScoped<GuestStats>();
+builder.Services.AddScoped<IGeocoder, DemoGeocoder>();
+builder.Services.AddScoped<BasketPricer>();
 builder.Services.AddTokaEmail(builder.Configuration);
 builder.Services.AddScoped<IPaymentProvider, SimulatedPaymentProvider>();
 builder.Services.AddScoped<IPaymentHandler, BookingDepositHandler>();
@@ -72,6 +75,7 @@ app.MapWaitlistEndpoints();
 app.MapBillEndpoints();
 app.MapGuestEndpoints();
 app.MapGuestPrivacyEndpoints();
+app.MapBasketEndpoints();
 
 app.Run();
 
