@@ -109,10 +109,16 @@ const cateringEventRoute = createRoute({
   component: lazyRouteComponent(() => import('../staff/catering/CateringEventRoute'), 'CateringEventRoute'),
 })
 
+const reportsRoute = createRoute({
+  getParentRoute: () => staffRoute,
+  path: '/reports',
+  component: lazyRouteComponent(() => import('../staff/reports/OverviewPage'), 'OverviewPage'),
+})
+
 const routeTree = rootRoute.addChildren([
   guestRoute.addChildren([homeRoute, menuRoute, bookRoute, payRoute, manageRoute, orderRoute, trackOrderRoute, cateringRoute, quoteRoute]),
   signInRoute,
-  staffRoute.addChildren([staffHomeRoute, floorRoute, guestsRoute, guestProfileRoute, kitchenRoute, cateringStaffRoute, cateringEventRoute, menuEditorRoute, costingRoute, soldOutRoute]),
+  staffRoute.addChildren([staffHomeRoute, floorRoute, guestsRoute, guestProfileRoute, kitchenRoute, cateringStaffRoute, cateringEventRoute, reportsRoute, menuEditorRoute, costingRoute, soldOutRoute]),
 ])
 
 export function createAppRouter(options: { history?: RouterHistory } = {}) {

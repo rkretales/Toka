@@ -25,6 +25,23 @@
   --rule: oklch(0.87 0.006 250);
 }
 
+/*
+ * Chart colours (dataviz reference palette, validated against both staff surfaces): four
+ * categorical slots for the Channels, in fixed order, and a one-hue sequential ramp. Light slots
+ * 2–4 sit under 3:1 on paper, so every chart ships a table view.
+ */
+:root {
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --heat-1: #cde2fb;
+  --heat-2: #9ec5f4;
+  --heat-3: #5598e7;
+  --heat-4: #256abf;
+  --heat-5: #104281;
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --paper: oklch(0.19 0.006 60);
@@ -38,7 +55,24 @@
     --warning: oklch(0.8 0.11 80);
     --error: oklch(0.7 0.15 22);
     --overlay-shadow: 0 8px 24px oklch(0 0 0 / 0.4);
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-4: #c98500;
+    --heat-1: #184f95;
+    --heat-2: #256abf;
+    --heat-3: #3987e5;
+    --heat-4: #6da7ec;
+    --heat-5: #b7d3f6;
     color-scheme: dark;
+  }
+
+  :root:not([data-theme='light']) [data-region='staff'] {
+    --paper: oklch(0.19 0.006 250);
+    --surface: oklch(0.23 0.007 250);
+    --ink: oklch(0.92 0.006 250);
+    --muted: oklch(0.72 0.008 250);
+    --rule: oklch(0.33 0.008 250);
   }
 }
 
@@ -54,7 +88,25 @@
   --warning: oklch(0.8 0.11 80);
   --error: oklch(0.7 0.15 22);
   --overlay-shadow: 0 8px 24px oklch(0 0 0 / 0.4);
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --heat-1: #184f95;
+  --heat-2: #256abf;
+  --heat-3: #3987e5;
+  --heat-4: #6da7ec;
+  --heat-5: #b7d3f6;
   color-scheme: dark;
+}
+
+/* Dark staff neutrals: declared on the region too, or the light staff values above would win. */
+:root[data-theme='dark'] [data-region='staff'] {
+  --paper: oklch(0.19 0.006 250);
+  --surface: oklch(0.23 0.007 250);
+  --ink: oklch(0.92 0.006 250);
+  --muted: oklch(0.72 0.008 250);
+  --rule: oklch(0.33 0.008 250);
 }
 
 @theme inline {
