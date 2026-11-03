@@ -234,5 +234,36 @@
     "send": "Send enquiry",
     "thanks": "Thank you",
     "thanksBody": "Your enquiry {{reference}} has reached us. We will email a quote within two working days."
+  },
+  "quote": {
+    "loading": "Loading your quote…",
+    "notFound": "This quote link is not valid. Please use the link in your latest email.",
+    "title": "Quote {{reference}}",
+    "when": "When",
+    "where": "Where",
+    "guests": "Guests",
+    "version": "Version {{number}}",
+    "lines": "Quote lines",
+    "item": "Item",
+    "quantity": "Qty",
+    "unit": "Each",
+    "amount": "Amount",
+    "total": "Total",
+    "vatIncluded": "of which VAT",
+    "payment": "Payment",
+    "terms": "Accepting asks for a 30% deposit of {{deposit}}, which confirms the date. The balance is due by {{date}}. Cancellations more than 14 days before the event are refunded in full.",
+    "accept": "Accept and pay the {{amount}} deposit",
+    "depositPaid": "Deposit of {{amount}} received.",
+    "balancePaid": "Balance of {{amount}} received.",
+    "status": {
+      "enquiry": "Being prepared",
+      "quoted": "Valid until {{date}}",
+      "confirmed": "Confirmed",
+      "balance-paid": "Confirmed and paid",
+      "delivered": "Delivered",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "expired": "This quote has expired. Ask us for a new one."
+    }
   }
 }

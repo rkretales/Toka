@@ -60,6 +60,10 @@ builder.Services.AddHostedService<HoldSweeper>();
 builder.Services.AddScoped<IExpiringHolds, BookingHolds>();
 builder.Services.AddScoped<IExpiringHolds, OrderLapses>();
 builder.Services.AddScoped<CateringEmails>();
+builder.Services.AddScoped<CateringQuotes>();
+builder.Services.AddScoped<IPaymentHandler, CateringDepositHandler>();
+builder.Services.AddScoped<IPaymentHandler, CateringBalanceHandler>();
+builder.Services.AddScoped<IExpiringHolds, QuoteExpiry>();
 
 var app = builder.Build();
 
@@ -89,6 +93,7 @@ app.MapOrderEndpoints();
 app.MapKitchenEndpoints();
 app.MapCateringEndpoints();
 app.MapCateringStaffEndpoints();
+app.MapQuoteEndpoints();
 app.MapHub<OrderTrackingHub>(OrderTrackingHub.Path).AllowAnonymous();
 app.MapHub<KitchenHub>(KitchenHub.Path).RequireAuthorization(StaffPolicies.Kitchen);
 

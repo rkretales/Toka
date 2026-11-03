@@ -93,10 +93,26 @@ const kitchenRoute = createRoute({
   component: lazyRouteComponent(() => import('../staff/kitchen/KitchenScreen'), 'KitchenScreen'),
 })
 
+const quoteRoute = createRoute({
+  getParentRoute: () => guestRoute,
+  path: '/catering/quote/$token',
+  component: lazyRouteComponent(() => import('../guest/catering/QuoteRoute'), 'QuoteRoute'),
+})
+const cateringStaffRoute = createRoute({
+  getParentRoute: () => staffRoute,
+  path: '/catering',
+  component: lazyRouteComponent(() => import('../staff/catering/CateringListPage'), 'CateringListPage'),
+})
+const cateringEventRoute = createRoute({
+  getParentRoute: () => staffRoute,
+  path: '/catering/$eventId',
+  component: lazyRouteComponent(() => import('../staff/catering/CateringEventRoute'), 'CateringEventRoute'),
+})
+
 const routeTree = rootRoute.addChildren([
-  guestRoute.addChildren([homeRoute, menuRoute, bookRoute, payRoute, manageRoute, orderRoute, trackOrderRoute, cateringRoute]),
+  guestRoute.addChildren([homeRoute, menuRoute, bookRoute, payRoute, manageRoute, orderRoute, trackOrderRoute, cateringRoute, quoteRoute]),
   signInRoute,
-  staffRoute.addChildren([staffHomeRoute, floorRoute, guestsRoute, guestProfileRoute, kitchenRoute, menuEditorRoute, costingRoute, soldOutRoute]),
+  staffRoute.addChildren([staffHomeRoute, floorRoute, guestsRoute, guestProfileRoute, kitchenRoute, cateringStaffRoute, cateringEventRoute, menuEditorRoute, costingRoute, soldOutRoute]),
 ])
 
 export function createAppRouter(options: { history?: RouterHistory } = {}) {

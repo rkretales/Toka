@@ -1,0 +1,98 @@
+import { Plus, X } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { ApiProblem } from '../../app/api'
+import { formatMoney } from '../../app/format'
+import { SelectField, TextField } from '../ui/fields'
+import { useSendQuote, useStaffPackages, type EventDetail, type QuoteLineInput } from './cateringAdminApi'
+
+type Extra = { key: number; name: string; quantity: string; unitGross: string; vatCategory: string }
+
+const vatCategories = [
+  { code: 'food', label: 'Food 9%' },
+  { code: 'delivery-fee', label: 'Delivery 9%' },
+  { code: 'soft-drink', label: 'Soft drink 9%' },
+  { code: 'alcohol', label: 'Alcohol 21%' },
+]
+
+/** Builds the next Quote Version: one Package for the guest count, plus free lines for delivery, staff or hire. */
+export function QuoteBuilder({ event }: { event: EventDetail }) {
+  const packages = useStaffPackages()
+  const send = useSendQuote(event.id)
+  const latestPackage = event.versions[0]?.lines.find((l) => l.kind === 'catering-package')
+  const [packageId, setPackageId] = useState(event.packageId ?? '')
+  const [guests, setGuests] = useState(String(latestPackage?.quantity ?? event.guests))
+  const [extras, setExtras] = useState<Extra[]>([])
+  const [note, setNote] = useState('')
+  const chosen = packages.data?.find((p) => p.package.id === packageId)
+
+  const update = (key: number, change: Partial<Extra>) => setExtras(extras.map((x) => (x.key === key ? { ...x, ...change } : x)))
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const lines: QuoteLineInput[] = [
+      ...(packageId ? [{ packageId, quantity: Number(guests) }] : []),
+      ...extras.map((x) => ({ name: x.name, quantity: Number(x.quantity), unitGross: Number(x.unitGross), vatCategory: x.vatCategory })),
+    ]
+    send.mutate({ lines, note }, { onSuccess: () => setExtras([]) })
+  }
+
+  return (
+    <form onSubmit={submit} aria-label="New quote version" className="space-y-3 border-t border-rule pt-4">
+      <h2 className="text-s-base font-semibold">New quote version</h2>
+      <div className="grid max-w-2xl grid-cols-[1fr_7rem] gap-3">
+        <SelectField label="Package" value={packageId} onChange={(e) => setPackageId(e.target.value)}>
+          <option value="">No package</option>
+          {(packages.data ?? []).map((p) => (
+            <option key={p.package.id} value={p.package.id}>
+              {p.package.name.en} · {formatMoney(p.package.pricePerGuest, 'en')} per guest
+            </option>
+          ))}
+        </SelectField>
+        <TextField label="Guests" type="number" min={1} value={guests} onChange={(e) => setGuests(e.target.value)} disabled={!packageId} />
+      </div>
+      {chosen && <p className="tabular text-s-xs text-muted">Package line: {formatMoney({ amount: chosen.package.pricePerGuest.amount * Number(guests), currency: chosen.package.pricePerGuest.currency }, 'en')}</p>}
+
+      {extras.map((x, i) => {
+        const n = i + (packageId ? 2 : 1)
+        return (
+          <fieldset key={x.key} className="grid max-w-2xl grid-cols-[1fr_5rem_7rem_9rem_auto] items-end gap-2">
+            <legend className="sr-only">Line {n}</legend>
+            <TextField label={`Line ${n} name`} value={x.name} onChange={(e) => update(x.key, { name: e.target.value })} />
+            <TextField label={`Line ${n} quantity`} type="number" min={1} value={x.quantity} onChange={(e) => update(x.key, { quantity: e.target.value })} />
+            <TextField label={`Line ${n} price`} type="number" min={0} step="0.01" inputMode="decimal" value={x.unitGross} onChange={(e) => update(x.key, { unitGross: e.target.value })} />
+            <SelectField label={`Line ${n} VAT`} value={x.vatCategory} onChange={(e) => update(x.key, { vatCategory: e.target.value })}>
+              {vatCategories.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.label}
+                </option>
+              ))}
+            </SelectField>
+            <button type="button" aria-label={`Remove line ${n}`} onClick={() => setExtras(extras.filter((e) => e.key !== x.key))} className="grid size-8 place-items-center rounded-sm border border-rule">
+              <X size={14} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          </fieldset>
+        )
+      })}
+      <button
+        type="button"
+        onClick={() => setExtras([...extras, { key: Date.now() + extras.length, name: '', quantity: '1', unitGross: '', vatCategory: 'food' }])}
+        className="inline-flex h-8 items-center gap-1 rounded-sm border border-rule px-2 text-s-xs"
+      >
+        <Plus size={14} strokeWidth={1.5} aria-hidden="true" />
+        Add a line
+      </button>
+      <div className="max-w-2xl">
+        <TextField label="Note for the client" value={note} onChange={(e) => setNote(e.target.value)} />
+      </div>
+      {send.isError && (
+        <p role="alert" className="text-error">
+          {send.error instanceof ApiProblem ? (Object.values(send.error.errors)[0]?.[0] ?? send.error.title) : 'The quote could not be sent.'}
+        </p>
+      )}
+      {send.isSuccess && <p role="status">Version {send.data.number} sent to {event.guestEmail}.</p>}
+      <button type="submit" disabled={send.isPending} className="h-8 rounded-sm bg-ink px-3 text-s-xs font-medium text-paper disabled:opacity-60">
+        Send quote
+      </button>
+    </form>
+  )
+}
