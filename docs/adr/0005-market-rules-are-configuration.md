@@ -1,0 +1,3 @@
+# Country-specific rules are configuration, not code
+
+The restaurant is set in an unnamed EU country. Rules that are the same across the EU are built in: VAT-inclusive pricing, the 14 regulated Allergens and GDPR handling. Rules that differ between member states are restaurant settings: VAT Categories and their rates, currency, time zone and Delivery Zones. Delivery Zones are distance bands from the restaurant rather than postcode ranges, because postcode formats and geography differ per country. Addresses are located by an `IGeocoder`; the demo adapter looks up a seeded table of the fictional city's postcodes, so nothing calls an external service. The demo seeds 9% for food and non-alcoholic drinks and 21% for alcohol.
