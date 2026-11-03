@@ -172,8 +172,8 @@ function Tile({ label, measure, pick, data, days }: { label: string; measure: Me
   let change = `No figure for the previous ${days} days`
   let Arrow = ArrowRight
   if (now !== null && before !== null) {
-    const delta = measure === 'percent' ? now - before : before === 0 ? null : ((now - before) / before) * 100
-    if (delta === null) change = `New on the previous ${days} days`
+    const delta = measure === 'percent' ? now - before : before === 0 ? (now === 0 ? 0 : null) : ((now - before) / before) * 100
+    if (delta === null) change = `New: nothing in the previous ${days} days`
     else if (Math.abs(delta) < 0.05) change = `Same as the previous ${days} days`
     else {
       Arrow = delta > 0 ? ArrowUpRight : ArrowDownRight

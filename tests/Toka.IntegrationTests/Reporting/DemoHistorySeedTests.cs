@@ -25,10 +25,17 @@ public sealed class DemoHistorySeedTests(TokaApiFactory api) : IClassFixture<Tok
         await DemoHistorySeeder.SeedAsync(db, api.Clock.GetUtcNow(), Ct); // the exclusion constraint would reject a double-booked table
         await DemoHistorySeeder.SeedAsync(db, api.Clock.GetUtcNow(), Ct);
 
-        (await db.Bills.SumAsync(b => b.Covers, Ct)).ShouldBeInRange(8_000, 10_000);
+        var covers = await db.Bills.SumAsync(b => b.Covers, Ct);
+        covers.ShouldBeInRange(8_000, 10_000);
         (await db.Orders.CountAsync(Ct)).ShouldBeInRange(2_200, 2_800);
         (await db.CateringEvents.CountAsync(Ct)).ShouldBe(DemoHistory.CateringEvents);
         var costed = await db.Bills.SelectMany(b => b.Lines).Where(l => l.Kind == Toka.Api.Features.Sales.SaleLineKind.SetMenu).CountAsync(l => l.CostSnapshot != null, Ct);
         costed.ShouldBeGreaterThan(0);
+
+        // A week later the demo would have gone quiet; seeding again rolls the history forward to the new today.
+        await DemoHistorySeeder.SeedAsync(db, api.Clock.GetUtcNow().AddDays(7), Ct);
+        var newest = await db.Bills.MaxAsync(b => b.ClosedAt, Ct);
+        newest.ShouldBeGreaterThan(api.Clock.GetUtcNow().AddDays(5));
+        (await db.CateringEvents.CountAsync(Ct)).ShouldBe(DemoHistory.CateringEvents);
     }
 }

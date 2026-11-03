@@ -23,8 +23,10 @@ public static class Hosting
     {
         app.UseDefaultFiles();
         app.UseStaticFiles();
-        // Unknown /api and /hubs paths stay 404 problems; anything else is a page the web app routes.
-        app.MapFallbackToFile("{*path:regex(^(?!api/|hubs/|openapi/).*$)}", "index.html");
+        // Unknown /api and /hubs paths stay 404 problems, for any method; anything else is a page the web app routes.
+        app.MapFallback("api/{**path}", () => Results.NotFound());
+        app.MapFallback("hubs/{**path}", () => Results.NotFound());
+        app.MapFallbackToFile("index.html");
         return app;
     }
 }

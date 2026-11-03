@@ -19,7 +19,7 @@ Aspire starts PostgreSQL (`toka-postgres`), Mailpit (`toka-mailpit`), the migrat
 
 - The guest site and staff app are at <http://localhost:5174>. Staff sign in at `/staff/sign-in`, where the demo logins sign in as Manager, Host or Kitchen with one click.
 - Every email the app sends, from booking confirmations to catering quotes, lands in Mailpit; its address is on the Aspire dashboard.
-- Demo mode seeds six months of trading on first run: about 9,000 covers, 2,500 orders, 1,200 guests and 40 catering events, plus the next three weeks of bookings. The seed is deterministic.
+- Demo mode seeds six months of trading on first run: about 9,000 covers, 2,500 orders, 1,200 guests and 40 catering events, plus the next three weeks of bookings. The seed is deterministic, and it rolls forward when it goes stale: if the newest bill is more than two days old at start-up, the trading history is generated again up to today.
 - Payments are simulated (ADR 0009): the pay page approves or declines, and no real money moves.
 
 ## Test it

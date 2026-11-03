@@ -87,8 +87,9 @@ public static class DemoHistory
 
         private IReadOnlyList<DemoItem> Drinks(bool online = false) => [.. catalogue.Items.Where(i => i.IsDrink && (online ? i.Online : i.DineIn))];
 
-        private DemoItem SetMenu(SetMenuKind kind, bool premium) =>
-            catalogue.Items.Where(i => i.SetMenuKind == kind).OrderBy(i => i.Gross).ToList() is { Count: > 0 } menus ? (premium ? menus[^1] : menus[0]) : Food()[0];
+        private DemoItem? SetMenu(SetMenuKind kind, bool premium) =>
+            catalogue.Items.Where(i => i.SetMenuKind == kind).OrderBy(i => i.Gross).ThenBy(i => i.Name, StringComparer.Ordinal).ToList() is { Count: > 0 } menus ? (premium ? menus[^1] : menus[0])
+            : Food() is { Count: > 0 } food ? food[0] : null;
 
         public DemoHistoryData Run()
         {
@@ -253,9 +254,15 @@ public static class DemoHistory
         private void Bill(Booking booking)
         {
             var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(booking.StartsAt, zone).DateTime);
-            var lunch = TimeZoneInfo.ConvertTime(booking.StartsAt, zone).Hour < 15;
+            var lunch = ServiceSchedule.ServiceAt(TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(booking.StartsAt, zone).DateTime)) == ServiceSchedule.Lunch;
             var basket = new Dictionary<Guid, (DemoItem Item, int Quantity)>();
-            void Add(DemoItem item, int quantity) => basket[item.Id] = (item, basket.GetValueOrDefault(item.Id).Quantity + quantity);
+            void Add(DemoItem? item, int quantity)
+            {
+                if (item is not null)
+                {
+                    basket[item.Id] = (item, basket.GetValueOrDefault(item.Id).Quantity + quantity);
+                }
+            }
 
             switch (booking.Area)
             {
@@ -270,9 +277,8 @@ public static class DemoHistory
                     {
                         Add(SetMenu(SetMenuKind.Kaiseki, premium: !lunch && _rng.NextDouble() < 0.5), booking.PartySize);
                     }
-                    else
+                    else if (Food() is { Count: > 0 } food)
                     {
-                        var food = Food();
                         for (var i = 0; i < booking.PartySize * (lunch ? 2 : 3); i++)
                         {
                             Add(food[_rng.Next(food.Count)], 1);
@@ -282,17 +288,16 @@ public static class DemoHistory
                     break;
             }
 
-            var drinks = Drinks();
-            for (var i = 0; i < booking.PartySize; i++)
+            var byTheGlass = Drinks().Where(d => d.Gross < 40m).ToList();
+            for (var i = 0; i < booking.PartySize && byTheGlass.Count > 0; i++)
             {
                 for (var n = _rng.Next(lunch ? 2 : 3); n > 0; n--)
                 {
-                    var drink = drinks.Where(d => d.Gross < 40m).ToList() is { Count: > 0 } byTheGlass ? byTheGlass[_rng.Next(byTheGlass.Count)] : drinks[0];
-                    Add(drink, 1);
+                    Add(byTheGlass[_rng.Next(byTheGlass.Count)], 1);
                 }
             }
 
-            if (booking.PartySize >= 2 && _rng.NextDouble() < 0.12 && drinks.Where(d => d.Gross >= 40m).ToList() is { Count: > 0 } bottles)
+            if (booking.PartySize >= 2 && _rng.NextDouble() < 0.12 && Drinks().Where(d => d.Gross >= 40m).ToList() is { Count: > 0 } bottles)
             {
                 Add(bottles[_rng.Next(bottles.Count)], 1);
             }
@@ -312,7 +317,7 @@ public static class DemoHistory
         private void Orders(DateOnly day, double demand)
         {
             var slots = FulfilmentSlots.On(day);
-            if (slots.Count == 0)
+            if (slots.Count == 0 || Food(online: true).Count == 0)
             {
                 return;
             }
@@ -399,6 +404,11 @@ public static class DemoHistory
         /// <summary>Forty events spread from six months ago to seven weeks ahead, at every stage of R43.</summary>
         private void Catering()
         {
+            if (catalogue.Packages.Count == 0)
+            {
+                return;
+            }
+
             var first = _today.AddDays(-170);
             var span = 220;
             for (var n = 0; n < CateringEvents; n++)
@@ -449,11 +459,11 @@ public static class DemoHistory
 
         private void Quote(CateringEvent e, DemoPackage package, DateTimeOffset createdAt)
         {
-            var sentAt = createdAt.AddDays(2);
+            var sentAt = Earlier(createdAt.AddDays(2), now.AddHours(-2));
             if (e.Status == CateringStatus.Quoted)
             {
-                // Still open: sent recently enough that it has not expired.
-                sentAt = now.AddDays(-_rng.Next(1, 6));
+                // Still open: sent recently enough that it has not expired, and after the enquiry.
+                sentAt = Later(createdAt, now.AddDays(-_rng.Next(1, 6)));
                 if (CateringRules.QuoteExpiresAt(sentAt, e.StartsAt) <= now)
                 {
                     e.Status = CateringStatus.Expired;
@@ -468,7 +478,7 @@ public static class DemoHistory
                 var lines = new List<SaleLine>
                 {
                     SalesPricing.Line(0, SaleLineKind.CateringPackage, package.Id, package.Name, Math.Max(package.MinGuests, guests), package.PricePerGuest, package.VatRatePercent,
-                        unitCost(package.Id, DateOnly.FromDateTime(sentAt.UtcDateTime)), currency),
+                        unitCost(package.Id, DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(sentAt, zone).DateTime)), currency),
                     SalesPricing.Line(1, SaleLineKind.Extra, null, "Delivery and set-up", 1, 60m + (20 * _rng.Next(4)), catalogue.DeliveryRatePercent, null, currency),
                 };
                 var at = sentAt.AddDays(number - versions);
@@ -483,16 +493,16 @@ public static class DemoHistory
             {
                 case CateringStatus.Confirmed:
                     e.DepositPaid = deposit;
-                    e.ConfirmedAt = sentAt.AddDays(1);
+                    e.ConfirmedAt = Earlier(sentAt.AddDays(1), now.AddHours(-1));
                     break;
                 case CateringStatus.BalancePaid or CateringStatus.Completed:
                     e.DepositPaid = deposit;
                     e.BalancePaid = latest.Gross - deposit;
-                    e.ConfirmedAt = sentAt.AddDays(1);
+                    e.ConfirmedAt = Earlier(sentAt.AddDays(1), now.AddHours(-1));
                     break;
                 case CateringStatus.Cancelled:
                     e.DepositPaid = deposit;
-                    e.ConfirmedAt = sentAt.AddDays(1);
+                    e.ConfirmedAt = Earlier(sentAt.AddDays(1), now.AddHours(-1));
                     e.CancelledAt = e.StartsAt.AddDays(-_rng.Next(5, 30));
                     e.Refunded = CateringRules.CancellationRefund(deposit, 0m, e.StartsAt, e.CancelledAt.Value);
                     break;
@@ -539,6 +549,10 @@ public static class DemoHistory
             _data.Guests.Add(guest);
             return guest;
         }
+
+        private static DateTimeOffset Earlier(DateTimeOffset a, DateTimeOffset b) => a < b ? a : b;
+
+        private static DateTimeOffset Later(DateTimeOffset a, DateTimeOffset b) => a > b ? a : b;
 
         private bool IsFree(Guid resource, DateOnly day, DateTimeOffset from, DateTimeOffset to) =>
             !_occupied.TryGetValue((resource, day), out var spans) || spans.All(s => s.To <= from || s.From >= to);

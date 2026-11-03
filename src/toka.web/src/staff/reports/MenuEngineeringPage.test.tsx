@@ -44,6 +44,17 @@ describe('menu engineering', () => {
     expect(screen.getByRole('table', { name: 'Sweets dishes' })).toHaveTextContent('Warabi mochi')
   })
 
+  it('plots a dish that loses money below the zero line rather than on it', async () => {
+    signInAs('Manager')
+    const losing = { ...report, sections: [{ ...report.sections[0], averageMargin: -2, dishes: report.sections[0].dishes.map((d) => ({ ...d, averageMargin: -4 })) }] }
+    server.use(http.get('/api/staff/reports/menu-engineering', () => HttpResponse.json(losing)))
+    const { container } = await renderApp('/staff/reports/menu')
+    await screen.findByRole('table', { name: 'Grilled and fried dishes' })
+
+    const dots = [...container.querySelectorAll('circle')].map((c) => Number(c.getAttribute('cy')))
+    expect(dots.every((cy) => cy > 0 && cy < 64)).toBe(true)
+  })
+
   it('has no detectable accessibility violations', async () => {
     signInAs('Manager')
     server.use(http.get('/api/staff/reports/menu-engineering', () => HttpResponse.json(report)))

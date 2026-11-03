@@ -112,6 +112,7 @@ This file is the single source of truth for how Tōka looks. If CSS or component
   - Targets are at least 24px, and staff row actions 32px.
   - The page language switches with the EN/JA choice (`<html lang>`).
   - Every chart has a table alternative.
+  - Charts are the one place colour carries identity rather than state. Channels take four categorical slots in fixed order (Dine-in, Delivery, Takeaway, Catering) and magnitude takes a one-hue blue ramp, both from the dataviz reference palette and validated for colour-vision deficiency against the light and dark staff surfaces (`--series-*`, `--heat-*` in `index.css`, in hex as validated). Light slots 2–4 fall under 3:1 on paper, so every chart pairs a legend with its table view.
   - axe runs in component tests.
 
 ## Slop audit

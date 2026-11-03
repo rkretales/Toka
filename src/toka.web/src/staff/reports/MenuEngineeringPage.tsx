@@ -38,10 +38,12 @@ export function MenuEngineeringPage() {
   const money = (amount: number) => formatMoney({ amount, currency: report.data?.currency ?? 'EUR' }, 'en')
   const plotted = section?.dishes.filter((d) => d.averageMargin !== null) ?? []
   const maxX = Math.max(section?.averagePopularityPercent ?? 0, ...plotted.map((d) => d.popularityPercent)) * 1.1 || 1
-  const margins = plotted.map((d) => d.averageMargin as number)
-  const maxY = Math.max(section?.averageMargin ?? 0, ...margins) * 1.1 || 1
+  // The margin axis runs below zero when a dish loses money on every portion.
+  const margins = [...plotted.map((d) => d.averageMargin as number), section?.averageMargin ?? 0, 0]
+  const maxY = Math.max(...margins) * 1.1 || 1
+  const minY = Math.min(...margins) * 1.1
   const x = (v: number) => (v / maxX) * size.width
-  const y = (v: number) => size.height - (Math.max(v, 0) / maxY) * size.height
+  const y = (v: number) => size.height - ((v - minY) / (maxY - minY)) * size.height
 
   return (
     <div className="space-y-6">
@@ -82,7 +84,7 @@ export function MenuEngineeringPage() {
               >
                 <line x1={x(section.averagePopularityPercent)} x2={x(section.averagePopularityPercent)} y1={0} y2={size.height} stroke="var(--muted)" strokeWidth={0.3} strokeDasharray="1.2 1" />
                 {section.averageMargin !== null && <line x1={0} x2={size.width} y1={y(section.averageMargin)} y2={y(section.averageMargin)} stroke="var(--muted)" strokeWidth={0.3} strokeDasharray="1.2 1" />}
-                <line x1={0} x2={size.width} y1={size.height} y2={size.height} stroke="var(--muted)" strokeWidth={0.3} />
+                <line x1={0} x2={size.width} y1={y(0)} y2={y(0)} stroke="var(--muted)" strokeWidth={0.3} />
                 <line x1={0} x2={0} y1={0} y2={size.height} stroke="var(--muted)" strokeWidth={0.3} />
                 <g className="fill-muted" fontSize={2.6}>
                   <text x={size.width - 1} y={3} textAnchor="end">Stars</text>
@@ -138,7 +140,7 @@ export function MenuEngineeringPage() {
                     <td className="py-1 text-right">{d.units}</td>
                     <td className="py-1 text-right">{d.popularityPercent.toFixed(1)}%</td>
                     <td className="py-1 text-right">{d.averageMargin === null ? '—' : money(d.averageMargin)}</td>
-                    <td className="py-1 pl-4">{d.class ? classes[d.class].label : 'No recipe cost'}</td>
+                    <td className="py-1 pl-4">{d.class ? classes[d.class].label : section.dishes.length < 2 ? 'Only dish in section' : 'No recipe cost'}</td>
                   </tr>
                 ))}
               </tbody>

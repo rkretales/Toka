@@ -9,7 +9,10 @@ using Toka.Api.Platform.Errors;
 
 namespace Toka.Api.Features.Reporting;
 
-/// <summary>The Manager's reports. Figures are computed from the Cost Snapshots and sale lines as sold (ADR 0004).</summary>
+/// <summary>
+/// The Manager's reports, computed from sale lines as sold. Food Cost % and menu engineering read
+/// the Cost Snapshots of the period's sales (ADR 0004), not today's prices.
+/// </summary>
 public static class ReportingEndpoints
 {
     public const int MaxPeriodDays = 366;
@@ -21,10 +24,12 @@ public static class ReportingEndpoints
 
     public sealed record MenuEngineeringResponse(string Currency, DateOnly From, DateOnly To, IReadOnlyList<EngineeringSection> Sections);
 
-    private static readonly OrderStatus[] Fulfilled =
+    /// <summary>Paid Orders count once placed; a Rejected one was refunded and a Lapsed one never paid.</summary>
+    private static readonly OrderStatus[] Paid =
         [OrderStatus.Placed, OrderStatus.Accepted, OrderStatus.Preparing, OrderStatus.Ready, OrderStatus.OutForDelivery, OrderStatus.Completed];
 
-    private static readonly BookingStatus[] Due = [BookingStatus.Arrived, BookingStatus.Seated, BookingStatus.Completed, BookingStatus.NoShow];
+    /// <summary>A Booking whose time has passed was due unless it was cancelled or never confirmed; a Walk-in was never due.</summary>
+    private static readonly BookingStatus[] NeverDue = [BookingStatus.Cancelled, BookingStatus.Lapsed, BookingStatus.PendingPayment];
 
     public static IEndpointRouteBuilder MapReportingEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -49,7 +54,7 @@ public static class ReportingEndpoints
             OverviewReport.Compute(facts, previousFrom, previousTo)));
     }
 
-    /// <summary>R46 for each Menu Section, from the Dish lines of Bills and Orders in the period.</summary>
+    /// <summary>R46 for each Menu Section: the Dish lines of Bills and Orders in the period, and every Dish on the menu.</summary>
     private static async Task<IResult> MenuEngineeringAsync(DateOnly? from, DateOnly? to, TokaDbContext db, RestaurantClock clock, RestaurantSettingsReader settings, TimeProvider time, CancellationToken ct)
     {
         if (await PeriodAsync(from, to, clock, ct) is not var (start, end))
@@ -58,13 +63,15 @@ public static class ReportingEndpoints
         }
 
         var facts = await LoadAsync(db, await clock.TimeZoneAsync(ct), start, end, time.GetUtcNow(), ct);
-        var dishes = await db.Dishes.AsNoTracking().Select(d => new { d.Id, d.SectionId }).ToDictionaryAsync(d => d.Id, d => d.SectionId, ct);
+        var dishes = await db.Dishes.AsNoTracking().Select(d => new { d.Id, Name = d.Name.En, d.SectionId, d.IsArchived }).ToListAsync(ct);
+        var sectionOf = dishes.ToDictionary(d => d.Id, d => d.SectionId);
         var sections = await db.MenuSections.AsNoTracking().OrderBy(s => s.SortOrder).ToListAsync(ct);
         var sold = facts.Visits.SelectMany(v => v.Lines).Concat(facts.Orders.SelectMany(o => o.Lines))
-            .Where(l => l.Kind == SaleLineKind.Dish && l.ItemId is { } id && dishes.ContainsKey(id))
-            .Select(l => new SoldDish(l.ItemId!.Value, l.Name, dishes[l.ItemId.Value], l.Quantity, l.Net, l.Cost))
+            .Where(l => l.Kind == SaleLineKind.Dish && l.ItemId is { } id && sectionOf.ContainsKey(id))
+            .Select(l => new SoldDish(l.ItemId!.Value, l.Name, sectionOf[l.ItemId.Value], l.Quantity, l.Net, l.Cost))
             .ToList();
-        var engineered = MenuEngineering.Classify(sold).ToDictionary(s => s.SectionId);
+        var offered = dishes.Where(d => !d.IsArchived).Select(d => new OfferedDish(d.Id, d.Name, d.SectionId)).ToList();
+        var engineered = MenuEngineering.Classify(sold, offered).ToDictionary(s => s.SectionId);
 
         return TypedResults.Ok(new MenuEngineeringResponse(await settings.CurrencyAsync(ct), start, end, [.. sections
             .Where(s => engineered.ContainsKey(s.Id))
@@ -78,9 +85,12 @@ public static class ReportingEndpoints
         return start > end || end.DayNumber - start.DayNumber + 1 > MaxPeriodDays ? null : (start, end);
     }
 
-    private static IResult BadPeriod() => Problems.Validation("from", $"Choose a period of 1 to {MaxPeriodDays} days, with from before to.");
+    private static IResult BadPeriod() => Problems.Validation("to", $"Choose a period of 1 to {MaxPeriodDays} days, ending on or after its start.");
 
-    /// <summary>Everything sold or due between two restaurant-local dates, placed on the local day it happened.</summary>
+    /// <summary>
+    /// Everything sold or due between two restaurant-local dates, placed on the local day it
+    /// happened, plus every Catering Event from the start onward for the pipeline.
+    /// </summary>
     internal static async Task<ReportFacts> LoadAsync(TokaDbContext db, TimeZoneInfo zone, DateOnly from, DateOnly to, DateTimeOffset now, CancellationToken ct)
     {
         var fromInstant = Availability.ToInstant(from, TimeOnly.MinValue, zone);
@@ -94,27 +104,25 @@ public static class ReportingEndpoints
             .ToListAsync(ct);
 
         var orders = await db.Orders.AsNoTracking()
-            .Where(o => o.SlotStartsAt >= fromInstant && o.SlotStartsAt < toInstant && Fulfilled.Contains(o.Status))
+            .Where(o => o.SlotStartsAt >= fromInstant && o.SlotStartsAt < toInstant && Paid.Contains(o.Status))
             .ToListAsync(ct);
 
         var due = await db.Bookings.AsNoTracking()
-            .Where(b => b.StartsAt >= fromInstant && b.StartsAt < toInstant && b.StartsAt < now && Due.Contains(b.Status))
+            .Where(b => b.StartsAt >= fromInstant && b.StartsAt < toInstant && b.StartsAt < now && !b.IsWalkIn && !NeverDue.Contains(b.Status))
             .Select(b => new { b.StartsAt, b.Status })
             .ToListAsync(ct);
 
-        var events = await db.CateringEvents.AsNoTracking().Where(e => e.EventDate >= from && e.EventDate <= to).ToListAsync(ct);
+        var events = await db.CateringEvents.AsNoTracking().Where(e => e.EventDate >= from).ToListAsync(ct);
         var eventIds = events.Select(e => e.Id).ToList();
-        var latestNet = await db.QuoteVersions.AsNoTracking().IgnoreAutoIncludes()
-            .Where(v => eventIds.Contains(v.EventId))
+        var latest = (await db.QuoteVersions.AsNoTracking().Where(v => eventIds.Contains(v.EventId)).ToListAsync(ct))
             .GroupBy(v => v.EventId)
-            .Select(g => new { EventId = g.Key, Net = g.OrderByDescending(v => v.Number).Select(v => v.Net).First() })
-            .ToDictionaryAsync(v => v.EventId, v => v.Net, ct);
+            .ToDictionary(g => g.Key, g => g.MaxBy(v => v.Number)!);
 
         return new ReportFacts(
             [.. visits.Select(v =>
             {
                 var local = Local(v.StartsAt);
-                return new VisitFact(DateOnly.FromDateTime(local), local.Hour, local.Hour < 15 ? ServiceSchedule.Lunch : ServiceSchedule.Dinner, v.bill.Covers, v.bill.Net, v.GuestId, [.. v.bill.Lines.Select(Fact)]);
+                return new VisitFact(DateOnly.FromDateTime(local), local.Hour, ServiceSchedule.ServiceAt(TimeOnly.FromDateTime(local)), v.bill.Covers, v.bill.Net, v.GuestId, [.. v.bill.Lines.Select(Fact)]);
             })],
             [.. orders.Select(o =>
             {
@@ -122,6 +130,8 @@ public static class ReportingEndpoints
                 return new OrderFact(DateOnly.FromDateTime(local), local.Hour, o.Method, o.Net, o.GuestId, [.. o.Lines.Select(Fact)]);
             })],
             [.. due.Select(b => new BookingDue(DateOnly.FromDateTime(Local(b.StartsAt)), b.Status == BookingStatus.NoShow))],
-            [.. events.Select(e => new CateringFact(e.EventDate, e.Status, latestNet.GetValueOrDefault(e.Id), latestNet.ContainsKey(e.Id), e.ConfirmedAt is not null, e.GuestId))]);
+            [.. events.Select(e => latest.TryGetValue(e.Id, out var v)
+                ? new CateringFact(e.EventDate, e.Status, v.Net, Quoted: true, e.ConfirmedAt is not null, e.GuestId, [.. v.Lines.Select(Fact)])
+                : new CateringFact(e.EventDate, e.Status, 0m, Quoted: false, Confirmed: false, e.GuestId))]);
     }
 }

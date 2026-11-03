@@ -44,6 +44,35 @@ public sealed class MenuEngineeringTests
     }
 
     [Fact]
+    public void A_dish_on_the_menu_that_sold_nothing_is_a_dog_and_shares_the_even_split()
+    {
+        var unsold = new OfferedDish(Guid.NewGuid(), "Grilled aubergine", Grill);
+
+        var grill = MenuEngineering.Classify(Sales(), [unsold]).Single(s => s.SectionId == Grill);
+
+        grill.Dishes.Single(d => d.Name == "Grilled aubergine").Class.ShouldBe(MenuClass.Dog);
+        grill.AveragePopularityPercent.ShouldBe(20.0m); // five dishes on the menu now
+    }
+
+    [Fact]
+    public void A_dish_costed_part_way_through_the_period_takes_its_margin_from_the_costed_lines()
+    {
+        var sales = Sales().Append(new SoldDish(Wagyu, "Wagyu", Grill, Units: 10, Net: 532.10m, Cost: null)).ToList();
+
+        var wagyu = MenuEngineering.Classify(sales).Single(s => s.SectionId == Grill).Dishes.Single(d => d.DishId == Wagyu);
+
+        wagyu.AverageMargin.ShouldBe(23.21m);
+        wagyu.Units.ShouldBe(50);
+        wagyu.Class.ShouldBe(MenuClass.Star);
+    }
+
+    [Fact]
+    public void A_section_with_one_dish_has_nothing_to_compare_it_with()
+    {
+        MenuEngineering.Classify(Sales()).Single(s => s.SectionId == Sweets).Dishes.Single().Class.ShouldBeNull();
+    }
+
+    [Fact]
     public void A_dish_sold_without_a_cost_counts_for_popularity_but_has_no_margin()
     {
         var sales = Sales().Append(new SoldDish(Guid.NewGuid(), "Wagyu special", Grill, Units: 5, Net: 300m, Cost: null)).ToList();

@@ -59,12 +59,38 @@ public sealed class OverviewReportTests
     }
 
     [Fact]
-    public void A_repeat_guest_has_two_or_more_visits_in_the_period()
+    public void A_repeat_guest_came_to_eat_twice_or_more_in_the_period()
     {
-        var report = OverviewReport.Compute(Facts(), Tuesday, Tuesday.AddDays(6));
+        var facts = Facts() with
+        {
+            Visits = [.. Facts().Visits, new VisitFact(Tuesday.AddDays(5), 20, "Dinner", 2, 120m, Ana, [])],
+        };
 
-        report.RepeatGuestRate.ShouldBe(100m); // Ana: dinner, order, catering; Ben: lunch, order
-        OverviewReport.Compute(Facts(), Tuesday, Tuesday.AddDays(1)).RepeatGuestRate.ShouldBe(50m); // Tuesday and Wednesday: Ana twice, Ben once
+        OverviewReport.Compute(facts, Tuesday, Tuesday.AddDays(6)).RepeatGuestRate.ShouldBe(50m); // Ana dined twice, Ben once
+        OverviewReport.Compute(Facts(), Tuesday, Tuesday.AddDays(6)).RepeatGuestRate.ShouldBe(0m); // orders and catering are not visits
+    }
+
+    [Fact]
+    public void The_pipeline_includes_events_still_ahead_of_the_period()
+    {
+        var facts = Facts() with { Catering = [.. Facts().Catering, new CateringFact(Tuesday.AddDays(40), CateringStatus.Confirmed, 2400m, true, true, Ben)] };
+
+        var report = OverviewReport.Compute(facts, Tuesday, Tuesday.AddDays(6));
+
+        report.Pipeline.Single(p => p.Status == CateringStatus.Confirmed).Value.ShouldBe(2400m);
+        report.ByChannel.Catering.ShouldBe(1000m); // revenue only once delivered, in the period
+        report.QuoteConversionRate.ShouldBe(66.7m); // two of three quoted events confirmed
+    }
+
+    [Fact]
+    public void Delivered_catering_lines_count_towards_food_cost()
+    {
+        var facts = Facts() with
+        {
+            Catering = [new CateringFact(Tuesday.AddDays(4), CateringStatus.Completed, 1000m, true, true, Ana, [Line(Guid.NewGuid(), "Sushi platters", 25, 1000m, 300m)])],
+        };
+
+        OverviewReport.Compute(facts, Tuesday, Tuesday.AddDays(6)).FoodCostPercent.ShouldBe(29.8m); // (98 + 300) ÷ (337.62 + 1000)
     }
 
     [Fact]

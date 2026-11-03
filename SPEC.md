@@ -95,8 +95,8 @@ Guests have no accounts. A Manage Link authorises one Booking or Quote (ADR 0006
 
 ### Reporting
 - R44. All revenue figures are net unless labelled. Periods are compared with the previous period of equal length.
-- R45. Overview: net revenue by day, Channel and Service; Covers; spend per Cover (dine-in net ÷ Covers); average Order value; Food Cost %; No-show rate (No-shows ÷ Bookings due); repeat-guest rate (Guests with ≥2 visits in period ÷ Guests with ≥1); top Dishes by quantity and revenue; busiest hours heatmap (weekday × hour); catering pipeline value by status and Quote conversion rate.
-- R46. Menu engineering: for each Dish over a period, popularity (share of units sold in its category) and average Contribution Margin, split into Stars, Ploughhorses, Puzzles and Dogs using the category averages.
+- R45. Overview: net revenue by day, Channel and Service; Covers; spend per Cover (dine-in net ÷ Covers); average Order value; Food Cost % (Cost Snapshots ÷ net of the costed lines, delivered catering included); No-show rate (No-shows ÷ Bookings due, where a Booking is due once its time has passed unless it was cancelled, lapsed or a Walk-in); repeat-guest rate (Guests with ≥2 dine-in visits in period ÷ Guests with ≥1); top Dishes by quantity and revenue; busiest hours heatmap (weekday × hour); catering pipeline value by status and Quote conversion rate, over events from the period's start onward, upcoming ones included. A paid Order counts once Placed; catering earns revenue on its date once Delivered.
+- R46. Menu engineering: for each Dish over a period, popularity (share of units sold in its Menu Section) and average Contribution Margin from its Cost Snapshots, split into Stars, Ploughhorses, Puzzles and Dogs against the section's even share and average margin. A Dish on the menu that sold nothing is a Dog; a section with one Dish is not classed.
 
 ## API contract
 
@@ -121,7 +121,7 @@ JSON over HTTP under `/api`. Errors are RFC 9457 ProblemDetails (`application/pr
 - React 19, TypeScript strict, Vite, TanStack Query and Router, Tailwind v4, react-i18next.
 - WCAG 2.2 AA: keyboard reachable, visible focus, contrast checked, charts with table alternatives, status never by colour alone; axe checks in component tests.
 - Tests: xUnit v3 unit tests for rules; integration tests with WebApplicationFactory + Testcontainers PostgreSQL; Vitest + Testing Library for the web app.
-- Deterministic demo seed: fixed random seed, 6 months ending today, about 9,000 Covers, 2,500 Orders, 1,200 Guests and 40 Catering Events; tuna and sea bream price rise in month 4.
+- Deterministic demo seed: fixed random seed, 6 months ending today, about 9,000 Covers, 2,500 Orders, 1,200 Guests and 40 Catering Events; tuna and sea bream price rise in month 4. When the newest Bill is more than two days old, the demo's trading history is cleared and generated again up to the new today.
 - CI (GitHub Actions): build, test (backend with Docker), web lint/typecheck/test/build. Dockerfile: one image serving API and built SPA.
 
 ## Slices (build order)

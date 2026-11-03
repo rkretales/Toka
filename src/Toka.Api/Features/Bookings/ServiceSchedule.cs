@@ -26,6 +26,9 @@ public sealed class ServiceSchedule(IReadOnlyList<ServicePeriod> services, IRead
     public const string Lunch = "Lunch";
     public const string Dinner = "Dinner";
 
+    /// <summary>The Service a local start time belongs to, for reporting: Lunch ends well before the dinner kitchen opens.</summary>
+    public static string ServiceAt(TimeOnly localStart) => localStart < new TimeOnly(16, 0) ? Lunch : Dinner;
+
     private static readonly TimeSpan Quarter = TimeSpan.FromMinutes(15);
     private static readonly TimeOnly[] CounterSeatings = [new(18, 0), new(20, 45)];
 

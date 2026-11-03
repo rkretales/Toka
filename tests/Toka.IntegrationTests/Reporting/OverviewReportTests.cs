@@ -25,6 +25,7 @@ public sealed class OverviewReportTests(TokaApiFactory api) : IClassFixture<Toka
             AddOrder(db, new DateTimeOffset(2026, 10, 20, 17, 0, 0, TimeSpan.Zero), OrderStatus.Completed, 32.70m);
             AddOrder(db, new DateTimeOffset(2026, 10, 20, 17, 15, 0, TimeSpan.Zero), OrderStatus.Lapsed, 99m);
             AddOrder(db, new DateTimeOffset(2026, 9, 25, 17, 0, 0, TimeSpan.Zero), OrderStatus.Completed, 21.80m); // the previous period
+            AddOrder(db, new DateTimeOffset(2026, 10, 25, 22, 30, 0, TimeSpan.Zero), OrderStatus.Completed, 10.90m); // 23:30 on the 25th: after the clocks went back that morning
             await db.SaveChangesAsync(Ct);
             late.ShouldNotBeNull();
         }
@@ -33,11 +34,12 @@ public sealed class OverviewReportTests(TokaApiFactory api) : IClassFixture<Toka
         var report = await manager.GetFromJsonAsync<JsonElement>("/api/staff/reports/overview?from=2026-10-01&to=2026-10-31", Ct);
 
         var current = report.GetProperty("current");
-        current.GetProperty("netRevenue").GetDecimal().ShouldBe(106.42m + 30m); // wagyu 116 gross → 106.42 net; order 32.70 → 30.00 net
+        current.GetProperty("netRevenue").GetDecimal().ShouldBe(106.42m + 30m + 10m); // wagyu 116 gross → 106.42 net; orders 32.70 → 30.00 and 10.90 → 10.00
+        current.GetProperty("byDay").EnumerateArray().Single(d => d.GetProperty("date").GetString() == "2026-10-25").GetProperty("delivery").GetDecimal().ShouldBe(10m);
         current.GetProperty("covers").GetInt32().ShouldBe(2);
         current.GetProperty("noShowRate").GetDecimal().ShouldBe(50.0m); // one no-show of two due; the cancellation was never due
         current.GetProperty("byDay").EnumerateArray().Single(d => d.GetProperty("date").GetString() == "2026-10-20").GetProperty("dineIn").GetDecimal().ShouldBe(106.42m);
-        current.GetProperty("byChannel").GetProperty("delivery").GetDecimal().ShouldBe(30m);
+        current.GetProperty("byChannel").GetProperty("delivery").GetDecimal().ShouldBe(40m);
         current.GetProperty("foodCostPercent").GetDecimal().ShouldBe(37.6m); // 40 ÷ 106.42
         report.GetProperty("previous").GetProperty("netRevenue").GetDecimal().ShouldBe(20m);
         report.GetProperty("previous").GetProperty("from").GetString().ShouldBe("2026-08-31");
