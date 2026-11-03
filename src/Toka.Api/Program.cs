@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Toka.Api.Features.Bookings;
 using Toka.Api.Features.Costing;
 using Toka.Api.Features.Floor;
+using Toka.Api.Features.Guests;
 using Toka.Api.Features.Menu;
 using Toka.Api.Features.Payments;
 using Toka.Api.Features.Sales;
@@ -41,6 +42,8 @@ builder.Services.AddScoped<DuplicateBookings>();
 builder.Services.AddScoped<WalkIns>();
 builder.Services.AddScoped<IFloorNotifier, FloorNotifier>();
 builder.Services.AddScoped<SalesPricing>();
+builder.Services.AddScoped<GuestBook>();
+builder.Services.AddScoped<GuestStats>();
 builder.Services.AddTokaEmail(builder.Configuration);
 builder.Services.AddScoped<IPaymentProvider, SimulatedPaymentProvider>();
 builder.Services.AddScoped<IPaymentHandler, BookingDepositHandler>();
@@ -67,6 +70,7 @@ app.MapPaymentEndpoints();
 app.MapFloorEndpoints();
 app.MapWaitlistEndpoints();
 app.MapBillEndpoints();
+app.MapGuestEndpoints();
 
 app.Run();
 

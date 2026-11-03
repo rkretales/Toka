@@ -48,6 +48,8 @@ internal sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
         builder.Property(b => b.DepositDue).HasPrecision(10, 2);
         builder.Property(b => b.DepositPaid).HasPrecision(10, 2);
         builder.HasIndex(b => new { b.Area, b.StartsAt });
+        builder.HasIndex(b => b.GuestId);
+        builder.HasOne<Guests.GuestProfile>().WithMany().HasForeignKey(b => b.GuestId).OnDelete(DeleteBehavior.SetNull);
         builder.Property(b => b.ManageTokenHash).HasMaxLength(64);
         builder.HasIndex(b => b.ManageTokenHash).IsUnique();
     }

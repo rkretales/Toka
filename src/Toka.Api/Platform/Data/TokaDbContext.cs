@@ -50,6 +50,8 @@ public sealed class TokaDbContext(DbContextOptions<TokaDbContext> options)
 
     public DbSet<Features.Floor.Bill> Bills => Set<Features.Floor.Bill>();
 
+    public DbSet<Features.Guests.GuestProfile> Guests => Set<Features.Guests.GuestProfile>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

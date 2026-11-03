@@ -90,6 +90,12 @@ public sealed class Booking
 
     public bool MadeByStaff { get; init; }
 
+    /// <summary>The Guest Profile this Booking belongs to (R27); null for an anonymous Walk-in.</summary>
+    public Guid? GuestId { get; set; }
+
+    /// <summary>The guest ticked "send me news" when booking.</summary>
+    public bool MarketingConsent { get; init; }
+
     /// <summary>A Walk-in: seated by a host without a prior Booking (R26).</summary>
     public bool IsWalkIn { get; init; }
 

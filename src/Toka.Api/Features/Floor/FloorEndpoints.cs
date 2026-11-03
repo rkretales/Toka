@@ -83,9 +83,12 @@ public static class FloorEndpoints
         var dayStart = Availability.ToInstant(date, TimeOnly.MinValue, zone);
         var dayEnd = Availability.ToInstant(date.AddDays(1), TimeOnly.MinValue, zone);
         var bookings = await db.Bookings.AsNoTracking()
-            .Where(b => b.StartsAt >= dayStart && b.StartsAt < dayEnd && b.Status != BookingStatus.Lapsed)
+            .Where(b => b.StartsAt >= dayStart && b.StartsAt < dayEnd && b.Status != BookingStatus.Lapsed && b.Status != BookingStatus.Cancelled)
             .OrderBy(b => b.StartsAt)
             .ToListAsync(ct);
+        // R29: what the guest told us on earlier visits is shown with tonight's booking.
+        var guestIds = bookings.Where(b => b.GuestId != null).Select(b => b.GuestId!.Value).Distinct().ToList();
+        var known = await db.Guests.AsNoTracking().Where(g => guestIds.Contains(g.Id)).ToDictionaryAsync(g => g.Id, g => g.Allergies, ct);
         var ids = bookings.Select(b => b.Id).ToList();
         var tables = (await (
             from a in db.BookingAssignments
@@ -102,7 +105,8 @@ public static class FloorEndpoints
 
         return TypedResults.Ok(new FloorDay(date, [.. bookings.Select(b => new FloorBooking(
             b.Id, b.Reference, b.Area, Local(b.StartsAt), Local(b.EndsAt), b.PartySize, b.GuestName, b.Status,
-            [.. tables[b.Id].Order(StringComparer.Ordinal)], b.Allergies.ToCodes(), b.DietaryNotes, b.Occasion, b.SeatingPreference, b.Notes,
+            [.. tables[b.Id].Order(StringComparer.Ordinal)], (b.Allergies | (b.GuestId is { } g ? known.GetValueOrDefault(g) : Allergens.None)).ToCodes(),
+            b.DietaryNotes, b.Occasion, b.SeatingPreference, b.Notes,
             seesMoney ? new Money(b.DepositPaid, currency) : null, b.DepositPaid >= b.DepositDue, b.IsWalkIn))], resources));
     }
 

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Toka.Api.Common;
+using Toka.Api.Features.Guests;
 using Toka.Api.Features.Menu;
 using Toka.Api.Features.Payments;
 using Toka.Api.Features.Settings;
@@ -22,7 +23,8 @@ public sealed record BookingDraft(
     string DietaryNotes,
     string SeatingPreference,
     string Notes,
-    bool ByStaff);
+    bool ByStaff,
+    bool MarketingConsent = false);
 
 /// <summary>Why a Booking was not made or changed.</summary>
 public enum BookingRefusal
@@ -52,6 +54,7 @@ public sealed class BookingMaker(
     IPaymentProvider payments,
     BookingEmails emails,
     IFloorNotifier floor,
+    GuestBook guests,
     TimeProvider time)
 {
     /// <summary>How long an unpaid Booking holds its capacity (R18).</summary>
@@ -94,11 +97,14 @@ public sealed class BookingMaker(
             CreatedAt = now,
             ManageTokenHash = manageTokenHash,
             ProtectedManageToken = emails.Protect(manageToken),
+            MarketingConsent = draft.MarketingConsent,
         };
 
         var claimed = await db.InTransactionAsync(async (transaction, cancellation) =>
         {
             db.ChangeTracker.Clear();
+            booking.GuestId = await guests.AttachAsync(
+                new GuestContact(draft.GuestEmail, draft.GuestName, draft.GuestPhone, draft.Language, draft.Allergies, draft.MarketingConsent), cancellation);
             db.Bookings.Add(booking);
             await db.SaveChangesAsync(cancellation);
             if (!await claims.ClaimAsync(booking, transaction, cancellation))

@@ -1,0 +1,169 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.EntityFrameworkCore;
+using Toka.Api.Common;
+using Toka.Api.Features.Bookings;
+using Toka.Api.Features.Menu;
+using Toka.Api.Features.Settings;
+using Toka.Api.Features.Staff;
+using Toka.Api.Platform.Data;
+using Toka.Api.Platform.Errors;
+
+namespace Toka.Api.Features.Guests;
+
+public static class GuestEndpoints
+{
+    public sealed record GuestRow(Guid Id, string Name, string? Email, int Visits, DateOnly? LastVisit, IReadOnlyList<string> Tags, Money? Spend);
+
+    public sealed record Visit(string Reference, DateOnly Date, string LocalTime, Area Area, BookingStatus Status, int PartySize, Money? Spend);
+
+    public sealed record GuestProfileResponse(
+        Guid Id,
+        string Name,
+        string? Email,
+        string Phone,
+        string Language,
+        IReadOnlyList<string> Tags,
+        IReadOnlyList<string> Allergies,
+        string Notes,
+        string Preferences,
+        DateTimeOffset? MarketingConsentAt,
+        int NoShows,
+        Money? Spend,
+        IReadOnlyList<Visit> History);
+
+    public sealed record UpdateGuestRequest(string[]? Tags, string[]? Allergies, [property: StringLength(2000)] string? Notes, [property: StringLength(500)] string? Preferences);
+
+    public static IEndpointRouteBuilder MapGuestEndpoints(this IEndpointRouteBuilder routes)
+    {
+        var guests = routes.MapGroup("/api/staff/guests").WithTags("Guests").RequireAuthorization(StaffPolicies.FrontOfHouse);
+        guests.MapGet("/", SearchAsync);
+        guests.MapGet("/{id:guid}", GetAsync);
+        guests.MapPut("/{id:guid}", UpdateAsync);
+        return routes;
+    }
+
+    private static async Task<IResult> SearchAsync(HttpContext http, TokaDbContext db, GuestStats stats, CancellationToken ct, string? search = null)
+    {
+        var query = db.Guests.AsNoTracking().Where(g => g.AnonymisedAt == null);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = $"%{search.Trim().Replace("%", "", StringComparison.Ordinal).Replace("_", "", StringComparison.Ordinal)}%";
+            query = query.Where(g => EF.Functions.ILike(g.Name, pattern) || EF.Functions.ILike(g.Email!, pattern) || EF.Functions.ILike(g.Phone, pattern));
+        }
+
+        var guests = await query.OrderBy(g => g.Name).Take(50).ToListAsync(ct);
+        var figures = await stats.ForAsync([.. guests.Select(g => g.Id)], ct);
+        var seesMoney = http.User.IsInRole(StaffRoles.Manager);
+        return TypedResults.Ok(guests.Select(g =>
+        {
+            var f = figures[g.Id];
+            return new GuestRow(g.Id, g.Name, g.Email, f.Visits, f.LastVisit, TagCodes(g.Tags, f.IsRegular), seesMoney ? f.Spend : null);
+        }).ToList());
+    }
+
+    private static async Task<IResult> GetAsync(Guid id, HttpContext http, TokaDbContext db, GuestStats stats, RestaurantClock clock, RestaurantSettingsReader settings, CancellationToken ct)
+    {
+        var guest = await db.Guests.AsNoTracking().SingleOrDefaultAsync(g => g.Id == id, ct);
+        if (guest is null)
+        {
+            return NotFound();
+        }
+
+        var seesMoney = http.User.IsInRole(StaffRoles.Manager);
+        var figures = (await stats.ForAsync([id], ct))[id];
+        var zone = await clock.TimeZoneAsync(ct);
+        var currency = await settings.CurrencyAsync(ct);
+        var bookings = await db.Bookings.AsNoTracking().Where(b => b.GuestId == id && b.Status != BookingStatus.Lapsed).OrderByDescending(b => b.StartsAt).ToListAsync(ct);
+        var ids = bookings.Select(b => b.Id).ToList();
+        var billNet = await db.Bills.AsNoTracking().Where(b => ids.Contains(b.BookingId)).ToDictionaryAsync(b => b.BookingId, b => b.Net, ct);
+
+        var history = bookings.Select(b =>
+        {
+            var local = TimeZoneInfo.ConvertTime(b.StartsAt, zone);
+            Money? spend = seesMoney && billNet.TryGetValue(b.Id, out var net) ? new Money(net, currency) : null;
+            return new Visit(b.Reference, DateOnly.FromDateTime(local.DateTime), local.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), b.Area, b.Status, b.PartySize, spend);
+        }).ToList();
+
+        return TypedResults.Ok(new GuestProfileResponse(
+            guest.Id, guest.Name, guest.Email, guest.Phone, guest.Language, TagCodes(guest.Tags, figures.IsRegular), guest.Allergies.ToCodes(),
+            guest.Notes, guest.Preferences, guest.MarketingConsentAt, figures.NoShows, seesMoney ? figures.Spend : null, history));
+    }
+
+    private static async Task<IResult> UpdateAsync(Guid id, UpdateGuestRequest request, TokaDbContext db, CancellationToken ct)
+    {
+        var guest = await db.Guests.SingleOrDefaultAsync(g => g.Id == id && g.AnonymisedAt == null, ct);
+        if (guest is null)
+        {
+            return NotFound();
+        }
+
+        if (request.Tags is not null)
+        {
+            if (!TryParseTags(request.Tags, out var tags))
+            {
+                return Problems.Validation("tags", "Tags staff set are vip and press; regular is earned by visits.");
+            }
+
+            guest.Tags = tags;
+        }
+
+        if (request.Allergies is not null)
+        {
+            if (!MenuCodes.TryParseAllergens(request.Allergies, out var allergies, out _))
+            {
+                return Problems.Validation("allergies", "Use the names of the 14 allergens.");
+            }
+
+            guest.Allergies = allergies;
+        }
+
+        guest.Notes = request.Notes?.Trim() ?? guest.Notes;
+        guest.Preferences = request.Preferences?.Trim() ?? guest.Preferences;
+        await db.SaveChangesAsync(ct);
+        return TypedResults.NoContent();
+    }
+
+    public static IReadOnlyList<string> TagCodes(GuestTags tags, bool isRegular)
+    {
+        var codes = new List<string>();
+        if (tags.HasFlag(GuestTags.Vip))
+        {
+            codes.Add("vip");
+        }
+
+        if (tags.HasFlag(GuestTags.Press))
+        {
+            codes.Add("press");
+        }
+
+        if (isRegular)
+        {
+            codes.Add("regular");
+        }
+
+        return codes;
+    }
+
+    private static bool TryParseTags(IEnumerable<string> codes, out GuestTags tags)
+    {
+        tags = GuestTags.None;
+        foreach (var code in codes)
+        {
+            switch (code)
+            {
+                case "vip":
+                    tags |= GuestTags.Vip;
+                    break;
+                case "press":
+                    tags |= GuestTags.Press;
+                    break;
+                default:
+                    return false;
+            }
+        }
+
+        return true;
+    }
+
+    public static IResult NotFound() => Problems.NotFound("guest.not_found", "There is no guest with that id.");
+}

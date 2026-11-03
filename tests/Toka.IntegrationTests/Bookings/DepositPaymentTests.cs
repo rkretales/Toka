@@ -46,8 +46,8 @@ public sealed class DepositPaymentTests(TokaApiFactory api) : IClassFixture<Toka
 
         api.Clock.Advance(TimeSpan.FromMinutes(16));
 
-        await WaitUntilAsync(async () => (await SeatsLeftAsync("2026-11-21", "20:45")) == 8);
-        (await client.GetFromJsonAsync<ManagedBody>($"/api/bookings/manage/{booking.ManageToken}", Ct))!.Status.ShouldBe("lapsed");
+        (await SeatsLeftAsync("2026-11-21", "20:45")).ShouldBe(8); // an overdue hold stops counting at once
+        await WaitUntilAsync(async () => (await client.GetFromJsonAsync<ManagedBody>($"/api/bookings/manage/{booking.ManageToken}", Ct))!.Status == "lapsed");
         var late = await client.PostAsJsonAsync($"/api/payments/{booking.PaymentId}/approve", new { method = "card" }, Ct);
         late.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await late.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Code.ShouldBe("payment.expired");

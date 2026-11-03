@@ -27,7 +27,8 @@ public static class BookingEndpoints
         string[]? Allergies,
         [property: StringLength(500)] string? DietaryNotes,
         [property: StringLength(200)] string? SeatingPreference,
-        [property: StringLength(1000)] string? Notes);
+        [property: StringLength(1000)] string? Notes,
+        bool MarketingConsent = false);
 
     public sealed record BookingResponse(
         Guid Id,
@@ -82,7 +83,8 @@ public static class BookingEndpoints
             request.DietaryNotes?.Trim() ?? "",
             request.SeatingPreference?.Trim() ?? "",
             request.Notes?.Trim() ?? "",
-            byStaff);
+            byStaff,
+            request.MarketingConsent);
 
         var outcome = await maker.MakeAsync(draft, ct);
         if (outcome.Booking is not { } booking)

@@ -265,6 +265,10 @@ namespace Toka.Api.Platform.Data.Migrations
                         .HasColumnType("character varying(254)")
                         .HasColumnName("guest_email");
 
+                    b.Property<Guid?>("GuestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("guest_id");
+
                     b.Property<string>("GuestName")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -296,6 +300,10 @@ namespace Toka.Api.Platform.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("manage_token_hash");
+
+                    b.Property<bool>("MarketingConsent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("marketing_consent");
 
                     b.Property<string>("Notes")
                         .IsRequired()
@@ -346,6 +354,9 @@ namespace Toka.Api.Platform.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_bookings");
+
+                    b.HasIndex("GuestId")
+                        .HasDatabaseName("ix_bookings_guest_id");
 
                     b.HasIndex("ManageTokenHash")
                         .IsUnique()
@@ -846,6 +857,78 @@ namespace Toka.Api.Platform.Data.Migrations
                         .HasDatabaseName("ix_waitlist_entries_date");
 
                     b.ToTable("waitlist_entries", (string)null);
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Guests.GuestProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Allergies")
+                        .HasColumnType("integer")
+                        .HasColumnName("allergies");
+
+                    b.Property<DateTimeOffset?>("AnonymisedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("anonymised_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("language");
+
+                    b.Property<DateTimeOffset?>("MarketingConsentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("marketing_consent_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("phone");
+
+                    b.Property<string>("Preferences")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("preferences");
+
+                    b.Property<int>("Tags")
+                        .HasColumnType("integer")
+                        .HasColumnName("tags");
+
+                    b.HasKey("Id")
+                        .HasName("pk_guests");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("ix_guests_email");
+
+                    b.ToTable("guests", (string)null);
                 });
 
             modelBuilder.Entity("Toka.Api.Features.Menu.Dish", b =>
@@ -1383,6 +1466,15 @@ namespace Toka.Api.Platform.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_staff_user_tokens_staff_users_user_id");
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Bookings.Booking", b =>
+                {
+                    b.HasOne("Toka.Api.Features.Guests.GuestProfile", null)
+                        .WithMany()
+                        .HasForeignKey("GuestId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_bookings_guests_guest_id");
                 });
 
             modelBuilder.Entity("Toka.Api.Features.Bookings.BookingAssignment", b =>
