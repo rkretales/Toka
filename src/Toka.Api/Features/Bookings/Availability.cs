@@ -48,10 +48,20 @@ public sealed class Availability(TokaDbContext db, RestaurantClock clock, TimePr
         return ServiceSchedule.Standard(closures);
     }
 
+    /// <summary>
+    /// A local wall-clock time as an instant. A time skipped when the clocks go forward moves on by
+    /// the gap; a time that happens twice when they go back takes the first (summer-time) occurrence.
+    /// </summary>
     public static DateTimeOffset ToInstant(DateOnly date, TimeOnly localTime, TimeZoneInfo zone)
     {
         var local = date.ToDateTime(localTime, DateTimeKind.Unspecified);
-        return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(local, zone), TimeSpan.Zero);
+        if (zone.IsInvalidTime(local))
+        {
+            local = local.AddHours(1);
+        }
+
+        var offset = zone.IsAmbiguousTime(local) ? zone.GetAmbiguousTimeOffsets(local).Max() : zone.GetUtcOffset(local);
+        return new DateTimeOffset(local, offset).ToUniversalTime();
     }
 
     /// <summary>Loads the day's occupancy once and answers per slot: is there room, and (Counter) how many seats left.</summary>
@@ -60,8 +70,10 @@ public sealed class Availability(TokaDbContext db, RestaurantClock clock, TimePr
     {
         if (area == Area.Counter)
         {
+            var now = time.GetUtcNow();
             var taken = await db.Bookings.AsNoTracking()
                 .Where(b => b.Area == Area.Counter && b.StartsAt >= dayStart && b.StartsAt < dayEnd && Booking.Holding.Contains(b.Status))
+                .Where(b => b.Status != BookingStatus.PendingPayment || b.PaymentDueBy > now) // an overdue hold no longer counts
                 .GroupBy(b => b.StartsAt)
                 .Select(g => new { StartsAt = g.Key, Seats = g.Sum(b => b.PartySize) })
                 .ToDictionaryAsync(g => g.StartsAt, g => g.Seats, ct);

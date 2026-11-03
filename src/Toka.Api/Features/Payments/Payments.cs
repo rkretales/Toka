@@ -19,7 +19,8 @@ public enum PaymentStatus
 /// <summary>A request for money from a guest, and what became of it. No real money moves (ADR 0009).</summary>
 public sealed class Payment
 {
-    public Guid Id { get; init; } = Guid.CreateVersion7();
+    /// <summary>Random (v4), not time-ordered: the pay page is reached by this id alone.</summary>
+    public Guid Id { get; init; } = Guid.NewGuid();
 
     public PaymentPurpose Purpose { get; init; }
 
@@ -67,5 +68,9 @@ public interface IPaymentHandler
 {
     PaymentPurpose Purpose { get; }
 
+    /// <summary>Inside the approval transaction: record the payment against what it is for.</summary>
     Task<PaymentAcceptance> OnApprovedAsync(Payment payment, CancellationToken ct);
+
+    /// <summary>After the approval has committed: side effects such as emails, which must not be repeated by a retry.</summary>
+    Task AfterApprovedAsync(Payment payment, CancellationToken ct) => Task.CompletedTask;
 }

@@ -28,8 +28,8 @@ Guests have no accounts. A Manage Link authorises one Booking or Quote (ADR 0006
 
 - Currency EUR; time zone `Europe/Amsterdam` (any IANA zone works); prices VAT-inclusive.
 - VAT Categories: Food 9%, Non-alcoholic drink 9%, Alcohol 21%, Delivery Fee 9%.
-- Services: Lunch Thu–Sun 12:00–14:30, last booking 13:30. Dinner Tue–Sun 18:00–22:00, last booking 21:30. Closed Monday.
-- Closures: dated overrides (closed, or custom hours).
+- Services (a fixed weekly pattern in `ServiceSchedule.Standard`): Lunch Thu–Sun 12:00–14:30, last booking 13:30. Dinner Tue–Sun 18:00–22:00, last booking 21:30. Closed Monday.
+- Closures (Managers, `/api/staff/closures`): a whole day, or one Service on a date.
 
 ## Rules
 

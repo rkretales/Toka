@@ -3,6 +3,8 @@ using Toka.Api.Common;
 using Toka.Api.Features.Menu;
 using Toka.Api.Features.Settings;
 using Toka.Api.Features.Staff;
+using Microsoft.EntityFrameworkCore;
+using Toka.Api.Platform.Data;
 using Toka.Api.Platform.Errors;
 
 namespace Toka.Api.Features.Bookings;
@@ -61,10 +63,15 @@ public static class BookingEndpoints
         }
 
         var byStaff = http.User.IsInRole(StaffRoles.Manager) || http.User.IsInRole(StaffRoles.Host);
+        if (!TimeOnly.TryParseExact(request.Time, "HH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var startTime))
+        {
+            return Problems.Validation("time", "Use a time such as 19:30.");
+        }
+
         var draft = new BookingDraft(
             area,
             request.Date,
-            TimeOnly.ParseExact(request.Time, "HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            startTime,
             request.PartySize,
             request.Guest.Name.Trim(),
             request.Guest.Email.Trim(),
@@ -86,7 +93,7 @@ public static class BookingEndpoints
         var currency = await settings.CurrencyAsync(ct);
         // R24: hosts are warned, not blocked; guests are not told about other people's bookings.
         IReadOnlyList<string> warnings = byStaff && await duplicates.SameGuestSameDayAsync(booking, ct) ? ["same-guest-same-day"] : [];
-        return TypedResults.Created($"/api/bookings/{booking.Reference}", new BookingResponse(
+        return TypedResults.Created((string?)null, new BookingResponse(
             booking.Id, booking.Reference, booking.Area, booking.Status, booking.StartsAt, booking.PartySize,
             new Money(booking.DepositDue, currency), outcome.ManageToken, booking.DepositPaymentId, warnings));
     }
@@ -130,8 +137,18 @@ public static class BookingEndpoints
             return ManagedBookings.NotFound();
         }
 
-        var time = request.Time is null ? (TimeOnly?)null : TimeOnly.ParseExact(request.Time, "HH:mm", System.Globalization.CultureInfo.InvariantCulture);
-        var outcome = await changes.ChangeAsync(booking, new BookingChange(request.Date, time, request.PartySize, request.Occasion, request.DietaryNotes, request.SeatingPreference), ct);
+        TimeOnly? time = null;
+        if (request.Time is not null)
+        {
+            if (!TimeOnly.TryParseExact(request.Time, "HH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsed))
+            {
+                return Problems.Validation("time", "Use a time such as 19:30.");
+            }
+
+            time = parsed;
+        }
+
+        var outcome = await changes.ChangeAsync(booking.Id, new BookingChange(request.Date, time, request.PartySize, request.Occasion, request.DietaryNotes, request.SeatingPreference), ct);
         if (outcome.NotChangeable)
         {
             return Problems.Conflict("booking.not_changeable", "This booking can no longer be changed online. Please call us.");
@@ -154,7 +171,7 @@ public static class BookingEndpoints
             return ManagedBookings.NotFound();
         }
 
-        if (await changes.CancelAsync(booking, ct) is not { } outcome)
+        if (await changes.CancelAsync(booking.Id, ct) is not { } outcome)
         {
             return Problems.Conflict("booking.not_changeable", "This booking can no longer be cancelled online.");
         }
@@ -162,7 +179,12 @@ public static class BookingEndpoints
         return TypedResults.Ok(new CancelResponse(outcome.Booking.Status, new Money(outcome.Refunded, await settings.CurrencyAsync(ct))));
     }
 
-    private static async Task<IResult> GetManagedAsync(string token, ManagedBookings managed, RestaurantSettingsReader settings, RestaurantClock clock, CancellationToken ct)
+    /// <summary>The Deposit or top-up still to pay, if any.</summary>
+    private static Task<Guid?> OpenPaymentAsync(Guid bookingId, TokaDbContext db, CancellationToken ct) =>
+        db.Payments.Where(p => p.SubjectId == bookingId && p.Status == Payments.PaymentStatus.Pending)
+            .OrderByDescending(p => p.CreatedAt).Select(p => (Guid?)p.Id).FirstOrDefaultAsync(ct);
+
+    private static async Task<IResult> GetManagedAsync(string token, ManagedBookings managed, RestaurantSettingsReader settings, RestaurantClock clock, TokaDbContext db, CancellationToken ct)
     {
         var booking = await managed.FindAsync(token, ct);
         if (booking is null)
@@ -178,7 +200,7 @@ public static class BookingEndpoints
             booking.PartySize, booking.GuestName, booking.Occasion,
             booking.Allergies.ToCodes(), booking.DietaryNotes, booking.SeatingPreference,
             new Money(booking.DepositDue, currency), new Money(booking.DepositPaid, currency), booking.DepositLockAt,
-            booking.Status == BookingStatus.PendingPayment ? booking.DepositPaymentId : null));
+            await OpenPaymentAsync(booking.Id, db, ct)));
     }
 
     private static IResult Refused(BookingRefusal refusal) => refusal switch

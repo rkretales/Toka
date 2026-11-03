@@ -1,10 +1,10 @@
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiProblem } from '../../app/api'
 import { formatMoney } from '../../app/format'
 import { allergens, type Allergen } from '../menu/allergens'
-import { counterCannotServe, depositPerGuest, partySizes, useAvailability, useCreateBooking, type Area } from './bookingApi'
+import { counterCannotServe, depositPerGuest, partySizes, rememberPaymentFor, useAvailability, useCreateBooking, useRestaurant, type Area } from './bookingApi'
 import { GuestField, guestControl } from './GuestField'
 
 const areas: Area[] = ['dining-room', 'counter', 'tatami-room']
@@ -24,12 +24,13 @@ export function BookPage() {
   const [dietaryNotes, setDietaryNotes] = useState('')
   const [seatingPreference, setSeatingPreference] = useState('')
   const times = useAvailability(area, date, partySize)
+  const restaurant = useRestaurant()
   const timeLegendId = useId()
 
   const deposit = depositPerGuest[area] * partySize
   const counterConflict = area === 'counter' && chosenAllergies.some((a) => counterCannotServe.includes(a))
   const language = i18n.language === 'ja' ? 'ja' : 'en'
-  const money = (amount: number) => formatMoney({ amount, currency: 'EUR' }, language)
+  const money = (amount: number) => formatMoney({ amount, currency: restaurant.data?.currency ?? 'EUR' }, language)
 
   const chooseArea = (next: Area) => {
     setArea(next)
@@ -43,10 +44,14 @@ export function BookPage() {
     create.mutate(
       { area, date, time, partySize, guest, language, occasion, allergies: chosenAllergies, dietaryNotes, seatingPreference, notes: '' },
       {
-        onSuccess: (booking) =>
-          void (booking.paymentId
-            ? navigate({ to: '/pay/$paymentId', params: { paymentId: booking.paymentId }, search: { booking: booking.manageToken } })
-            : navigate({ to: '/booking/$token', params: { token: booking.manageToken } })),
+        onSuccess: (booking) => {
+          if (booking.paymentId) {
+            rememberPaymentFor(booking.paymentId, booking.manageToken)
+            void navigate({ to: '/pay/$paymentId', params: { paymentId: booking.paymentId } })
+          } else {
+            void navigate({ to: '/booking/$token', params: { token: booking.manageToken } })
+          }
+        },
       },
     )
   }
@@ -58,7 +63,15 @@ export function BookPage() {
     <div className="border-t border-rule pt-12 md:pt-16">
       <header className="grid grid-cols-12 gap-x-6">
         <h1 className="col-span-12 font-serif text-g-3xl font-light md:col-span-4">{t('book.title')}</h1>
-        <p className="col-span-12 mt-4 max-w-prose leading-relaxed text-muted md:col-span-6 md:mt-3">{t('book.intro')}</p>
+        <div className="col-span-12 mt-4 max-w-prose space-y-3 leading-relaxed text-muted md:col-span-6 md:mt-3">
+          <p>{t('book.intro')}</p>
+          <p>
+            {t('book.largeGroups')}{' '}
+            <Link to="/catering" className="text-ink underline underline-offset-4">
+              {t('book.largeGroupsLink')}
+            </Link>
+          </p>
+        </div>
       </header>
 
       <form onSubmit={submit} noValidate className="mt-12 grid grid-cols-12 gap-x-6 gap-y-12">
@@ -103,7 +116,15 @@ export function BookPage() {
               </GuestField>
               <GuestField label={t('book.guests')}>
                 {(id) => (
-                  <select id={id} value={partySize} onChange={(e) => setPartySize(Number(e.target.value))} className={guestControl}>
+                  <select
+                    id={id}
+                    value={partySize}
+                    onChange={(e) => {
+                      setPartySize(Number(e.target.value))
+                      setTime('')
+                    }}
+                    className={guestControl}
+                  >
                     {partySizes[area].map((n) => (
                       <option key={n} value={n}>
                         {n}

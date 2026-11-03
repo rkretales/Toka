@@ -4,14 +4,15 @@ using Toka.Api.Platform.Data;
 
 namespace Toka.Api.Features.Bookings;
 
-/// <summary>A paid Deposit confirms its Booking, unless the hold has already lapsed (R18).</summary>
+/// <summary>A paid Deposit confirms its Booking, unless the hold has already lapsed (R18). Runs inside the approval transaction.</summary>
 public sealed class BookingDepositHandler(TokaDbContext db, BookingEmails emails, TimeProvider time) : IPaymentHandler
 {
     public PaymentPurpose Purpose => PaymentPurpose.BookingDeposit;
 
     public async Task<PaymentAcceptance> OnApprovedAsync(Payment payment, CancellationToken ct)
     {
-        var booking = await db.Bookings.SingleAsync(b => b.Id == payment.SubjectId, ct);
+        // Lock the Booking so the lapse sweeper or a cancellation cannot interleave with confirming it.
+        var booking = await db.Bookings.FromSql($"SELECT * FROM bookings WHERE id = {payment.SubjectId} FOR UPDATE").SingleAsync(ct);
         if (booking.Status is BookingStatus.Confirmed)
         {
             // A top-up after a larger party (R20).
@@ -20,14 +21,9 @@ public sealed class BookingDepositHandler(TokaDbContext db, BookingEmails emails
             return PaymentAcceptance.Accepted;
         }
 
-        if (booking.Status != BookingStatus.PendingPayment)
+        if (booking.Status != BookingStatus.PendingPayment || time.GetUtcNow() > booking.PaymentDueBy)
         {
-            return PaymentAcceptance.TooLate;
-        }
-
-        if (time.GetUtcNow() > booking.PaymentDueBy)
-        {
-            await BookingLapses.LapseAsync(db, [booking.Id], CancellationToken.None);
+            await BookingLapses.LapseAsync(db, [booking.Id], ct);
             return PaymentAcceptance.TooLate;
         }
 
@@ -35,8 +31,17 @@ public sealed class BookingDepositHandler(TokaDbContext db, BookingEmails emails
         booking.DepositPaid += payment.Amount;
         booking.PaymentDueBy = null;
         await db.SaveChangesAsync(ct);
-        await emails.SendConfirmationAsync(booking, ct);
         return PaymentAcceptance.Accepted;
+    }
+
+    /// <summary>After the approval has committed: the first Deposit gets the confirmation email.</summary>
+    public async Task AfterApprovedAsync(Payment payment, CancellationToken ct)
+    {
+        var booking = await db.Bookings.AsNoTracking().SingleAsync(b => b.Id == payment.SubjectId, ct);
+        if (booking.DepositPaymentId == payment.Id && booking.Status == BookingStatus.Confirmed)
+        {
+            await emails.SendConfirmationAsync(booking, ct);
+        }
     }
 }
 
@@ -45,23 +50,33 @@ public static class BookingLapses
 {
     public static async Task<int> LapseOverdueAsync(TokaDbContext db, DateTimeOffset now, CancellationToken ct)
     {
-        var overdue = await db.Bookings
-            .Where(b => b.Status == BookingStatus.PendingPayment && b.PaymentDueBy < now)
-            .Select(b => b.Id)
-            .ToListAsync(ct);
-        if (overdue.Count > 0)
+        var lapsed = 0;
+        await db.InTransactionAsync(async (_, cancellation) =>
         {
-            await LapseAsync(db, overdue, ct);
-        }
+            // Skip rows a payment approval is holding: it decides those itself.
+            var overdue = await db.Bookings
+                .FromSql($"SELECT * FROM bookings WHERE status = 'PendingPayment' AND payment_due_by < {now} FOR UPDATE SKIP LOCKED")
+                .Select(b => b.Id)
+                .ToListAsync(cancellation);
+            lapsed = overdue.Count;
+            if (overdue.Count > 0)
+            {
+                await LapseAsync(db, overdue, cancellation);
+            }
 
-        return overdue.Count;
+            return true;
+        }, ct);
+        return lapsed;
     }
 
+    /// <summary>Marks unpaid Bookings Lapsed and frees what they held. Call inside a transaction holding their rows.</summary>
     public static async Task LapseAsync(TokaDbContext db, IReadOnlyCollection<Guid> bookingIds, CancellationToken ct)
     {
         await db.Bookings.Where(b => bookingIds.Contains(b.Id) && b.Status == BookingStatus.PendingPayment)
             .ExecuteUpdateAsync(s => s.SetProperty(b => b.Status, BookingStatus.Lapsed).SetProperty(b => b.PaymentDueBy, (DateTimeOffset?)null), ct);
-        await db.BookingAssignments.Where(a => bookingIds.Contains(a.BookingId)).ExecuteDeleteAsync(ct);
+        await db.BookingAssignments
+            .Where(a => bookingIds.Contains(a.BookingId) && db.Bookings.Any(b => b.Id == a.BookingId && b.Status == BookingStatus.Lapsed))
+            .ExecuteDeleteAsync(ct);
         await db.Payments.Where(p => p.Purpose == PaymentPurpose.BookingDeposit && bookingIds.Contains(p.SubjectId) && p.Status == PaymentStatus.Pending)
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, PaymentStatus.Expired), ct);
     }

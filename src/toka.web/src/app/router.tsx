@@ -23,7 +23,6 @@ const bookRoute = createRoute({ getParentRoute: () => guestRoute, path: '/book',
 const payRoute = createRoute({
   getParentRoute: () => guestRoute,
   path: '/pay/$paymentId',
-  validateSearch: (search: Record<string, unknown>): { booking?: string } => ({ booking: typeof search.booking === 'string' ? search.booking : undefined }),
   component: PayRoute,
 })
 const manageRoute = createRoute({ getParentRoute: () => guestRoute, path: '/booking/$token', component: ManageBookingRoute })

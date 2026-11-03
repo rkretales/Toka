@@ -112,7 +112,9 @@
     "deposit": "A deposit of {{amount}} is taken now. Cancel more than 48 hours before and it is refunded in full; after that it is kept.",
     "submit": "Book",
     "submitWithDeposit": "Book and pay deposit",
-    "booking": "Booking…"
+    "booking": "Booking…",
+    "largeGroups": "Seven to ten guests: book a tatami room. Larger groups or a whole evening:",
+    "largeGroupsLink": "send a private dining enquiry"
   },
   "pay": {
     "title": "Pay {{amount}}",

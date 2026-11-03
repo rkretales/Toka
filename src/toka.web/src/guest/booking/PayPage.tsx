@@ -33,6 +33,7 @@ export function PayPage({ paymentId, bookingToken }: { paymentId: string; bookin
   }
 
   const expired = approve.error instanceof ApiProblem && approve.error.code === 'payment.expired'
+  const failed = approve.isError && !expired
 
   return (
     <section aria-labelledby="pay-title" className="grid grid-cols-12 gap-x-6 border-t border-rule pt-12 md:pt-16">
@@ -56,9 +57,9 @@ export function PayPage({ paymentId, bookingToken }: { paymentId: string; bookin
             </div>
           </fieldset>
 
-          {(expired || decline.isSuccess) && (
+          {(expired || failed || decline.isSuccess) && (
             <p role="alert" className="text-error">
-              {expired ? t('pay.expired') : t('pay.declined')}
+              {expired ? t('pay.expired') : failed ? t('menu.error') : t('pay.declined')}
             </p>
           )}
 

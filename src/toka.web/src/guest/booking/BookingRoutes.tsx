@@ -1,11 +1,11 @@
-import { useParams, useSearch } from '@tanstack/react-router'
+import { useParams } from '@tanstack/react-router'
+import { bookingForPayment } from './bookingApi'
 import { ManageBookingPage } from './ManageBookingPage'
 import { PayPage } from './PayPage'
 
 export function PayRoute() {
   const { paymentId } = useParams({ from: '/guest/pay/$paymentId' })
-  const { booking } = useSearch({ from: '/guest/pay/$paymentId' })
-  return <PayPage paymentId={paymentId} bookingToken={booking} />
+  return <PayPage paymentId={paymentId} bookingToken={bookingForPayment(paymentId)} />
 }
 
 export function ManageBookingRoute() {

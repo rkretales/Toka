@@ -63,6 +63,18 @@ public sealed class ServiceScheduleTests
     }
 
     [Fact]
+    public void Local_times_become_instants_across_the_clock_changes()
+    {
+        var amsterdam = TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
+
+        Availability.ToInstant(new DateOnly(2027, 3, 28), new TimeOnly(19, 0), amsterdam).ShouldBe(new DateTimeOffset(2027, 3, 28, 17, 0, 0, TimeSpan.Zero));
+        // 02:30 does not exist that night: it moves on to 03:30 summer time.
+        Availability.ToInstant(new DateOnly(2027, 3, 28), new TimeOnly(2, 30), amsterdam).ShouldBe(new DateTimeOffset(2027, 3, 28, 1, 30, 0, TimeSpan.Zero));
+        // 02:30 happens twice when the clocks go back: the first, summer-time one is used.
+        Availability.ToInstant(new DateOnly(2026, 10, 25), new TimeOnly(2, 30), amsterdam).ShouldBe(new DateTimeOffset(2026, 10, 25, 0, 30, 0, TimeSpan.Zero));
+    }
+
+    [Fact]
     public void Only_listed_start_times_can_be_booked()
     {
         Schedule.FindSlot(Tuesday, new TimeOnly(19, 15), Area.DiningRoom).ShouldNotBeNull();

@@ -19,6 +19,8 @@ public static class SettingsEndpoints
 
     public sealed record VatCategoryResponse(string Code, string Name, decimal RatePercent);
 
+    public sealed record PublicRestaurant(string Name, string Currency, string TimeZone);
+
     /// <summary>Currency is fixed once the restaurant has prices; changing it would silently relabel every amount.</summary>
     public sealed record UpdateSettingsRequest(
         [property: Required, StringLength(100)] string Name,
@@ -37,6 +39,13 @@ public static class SettingsEndpoints
         settings.MapGet("/", GetAsync);
         settings.MapPut("/", UpdateAsync);
         settings.MapPut("/vat-categories/{code}", UpdateVatCategoryAsync);
+
+        // What the guest site needs to format prices and times; nothing commercial.
+        routes.MapGet("/api/restaurant", async (RestaurantSettingsReader reader, CancellationToken ct) =>
+        {
+            var restaurant = await reader.GetAsync(ct);
+            return TypedResults.Ok(new PublicRestaurant(restaurant.Name, restaurant.Currency, restaurant.TimeZone));
+        }).WithTags("Settings").AllowAnonymous();
 
         return routes;
     }

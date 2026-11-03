@@ -87,3 +87,28 @@ export function useChangeBooking(token: string) {
 }
 
 export type PaymentView = { id: string; amount: Money; description: string; status: 'pending' | 'approved' | 'declined' | 'expired' }
+
+export const useRestaurant = () =>
+  useQuery({ queryKey: ['restaurant'], queryFn: () => api<{ name: string; currency: string; timeZone: string }>('/api/restaurant'), staleTime: Infinity })
+
+/**
+ * The pay page returns the guest to their booking. The Manage Link token is passed through session
+ * storage rather than the URL, so it does not end up in browser history or server logs.
+ */
+const paymentKey = (paymentId: string) => `toka.payment.${paymentId}`
+
+export function rememberPaymentFor(paymentId: string, manageToken: string) {
+  try {
+    sessionStorage.setItem(paymentKey(paymentId), manageToken)
+  } catch {
+    // Storage blocked: the pay page will link to the confirmation email instead.
+  }
+}
+
+export function bookingForPayment(paymentId: string): string | undefined {
+  try {
+    return sessionStorage.getItem(paymentKey(paymentId)) ?? undefined
+  } catch {
+    return undefined
+  }
+}

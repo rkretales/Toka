@@ -2,7 +2,8 @@ import { Link } from '@tanstack/react-router'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatMoney } from '../../app/format'
-import { partySizes, useAvailability, useCancelBooking, useChangeBooking, useManagedBooking, type ManagedBooking } from './bookingApi'
+import { ApiProblem } from '../../app/api'
+import { partySizes, rememberPaymentFor, useAvailability, useCancelBooking, useChangeBooking, useManagedBooking, type ManagedBooking } from './bookingApi'
 import { GuestField, guestControl } from './GuestField'
 
 const changeable = ['confirmed', 'pending-payment']
@@ -47,11 +48,22 @@ export function ManageBookingPage({ token }: { token: string }) {
           </Row>
         </dl>
 
-        {b.status === 'pending-payment' && b.paymentId && (
+        {changeable.includes(b.status) && b.paymentId && (
           <p className="mt-6">
-            <Link to="/pay/$paymentId" params={{ paymentId: b.paymentId }} search={{ booking: token }} className="inline-block rounded-sm bg-shu px-5 py-3 text-shu-fg hover:opacity-90">
+            <Link
+              to="/pay/$paymentId"
+              params={{ paymentId: b.paymentId }}
+              onClick={() => rememberPaymentFor(b.paymentId!, token)}
+              className="inline-block rounded-sm bg-shu px-5 py-3 text-shu-fg hover:opacity-90"
+            >
               {t('manage.payDeposit')}
             </Link>
+          </p>
+        )}
+
+        {cancel.isError && (
+          <p role="alert" className="mt-6 text-error">
+            {cancel.error instanceof ApiProblem ? cancel.error.title : t('menu.error')}
           </p>
         )}
 
@@ -108,9 +120,10 @@ function ChangeForm({ token, booking, onDone }: { token: string; booking: Manage
   const { t, i18n } = useTranslation()
   const change = useChangeBooking(token)
   const [date, setDate] = useState(booking.localDate)
-  const [time, setTime] = useState(booking.localTime)
+  const [chosenTime, setTime] = useState(booking.localTime)
   const [partySize, setPartySize] = useState(booking.partySize)
   const times = useAvailability(booking.area, date, partySize)
+  const unchanged = date === booking.localDate && partySize === booking.partySize
   const money = (amount: number) => formatMoney({ amount, currency: booking.depositPaid.currency }, i18n.language)
 
   const submit = (event: FormEvent) => {
@@ -118,7 +131,10 @@ function ChangeForm({ token, booking, onDone }: { token: string; booking: Manage
     change.mutate({ date, time, partySize })
   }
 
-  const offered = (times.data ?? []).filter((o) => o.available || o.time === booking.localTime)
+  // The guest's own time stays on offer only on the original day and party size; otherwise a time
+  // that is no longer offered is dropped rather than shown in the select but not submitted.
+  const offered = (times.data ?? []).filter((o) => o.available || (unchanged && o.time === booking.localTime))
+  const time = offered.some((o) => o.time === chosenTime) ? chosenTime : (offered[0]?.time ?? '')
 
   return (
     <form onSubmit={submit} aria-labelledby="change-title" className="mt-8 space-y-5">
@@ -152,7 +168,7 @@ function ChangeForm({ token, booking, onDone }: { token: string; booking: Manage
       </div>
       {change.isError && (
         <p role="alert" className="text-error">
-          {change.error instanceof Error ? change.error.message : ''}
+          {change.error instanceof ApiProblem ? change.error.title : t('menu.error')}
         </p>
       )}
       {change.isSuccess && (
@@ -162,7 +178,7 @@ function ChangeForm({ token, booking, onDone }: { token: string; booking: Manage
         </p>
       )}
       <div className="flex gap-4">
-        <button type="submit" disabled={change.isPending} className="rounded-sm bg-ink px-5 py-3 text-paper hover:opacity-90 disabled:opacity-60">
+        <button type="submit" disabled={change.isPending || time === ''} className="rounded-sm bg-ink px-5 py-3 text-paper hover:opacity-90 disabled:opacity-60">
           {t('manage.save')}
         </button>
         <button type="button" onClick={onDone} className="py-3 underline underline-offset-4">

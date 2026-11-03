@@ -11,7 +11,7 @@ namespace Toka.Api.Features.Bookings;
 /// are claimed by inserting assignments that the exclusion constraint may refuse; Counter seats are
 /// counted while the Seating row is locked.
 /// </summary>
-public sealed class CapacityClaims(TokaDbContext db)
+public sealed class CapacityClaims(TokaDbContext db, TimeProvider time)
 {
     public Task<bool> ClaimAsync(Booking booking, IDbContextTransaction transaction, CancellationToken ct) =>
         booking.Area == Area.Counter ? ClaimCounterSeatsAsync(booking, ct) : ClaimResourcesAsync(booking, transaction, ct);
@@ -25,8 +25,10 @@ public sealed class CapacityClaims(TokaDbContext db)
     {
         await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO counter_seatings (starts_at) VALUES ({booking.StartsAt}) ON CONFLICT DO NOTHING", ct);
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM counter_seatings WHERE starts_at = {booking.StartsAt} FOR UPDATE", ct);
+        var now = time.GetUtcNow();
         var taken = await db.Bookings
             .Where(b => b.Area == Area.Counter && b.StartsAt == booking.StartsAt && b.Id != booking.Id && Booking.Holding.Contains(b.Status))
+            .Where(b => b.Status != BookingStatus.PendingPayment || b.PaymentDueBy > now)
             .SumAsync(b => b.PartySize, ct);
         return taken + booking.PartySize <= CounterSeating.Seats;
     }
@@ -48,26 +50,41 @@ public sealed class CapacityClaims(TokaDbContext db)
             }
         }
 
-        if (!booking.MadeByStaff || booking.Area != Area.DiningRoom)
+        return booking.MadeByStaff && booking.Area == Area.DiningRoom && await CombineTablesAsync(booking, resources, occupied, transaction, ct);
+    }
+
+    /// <summary>
+    /// A host's party larger than any free Table: pick the free Tables that seat it with the fewest
+    /// spare seats (then the fewest Tables), and claim them together or not at all.
+    /// </summary>
+    private async Task<bool> CombineTablesAsync(Booking booking, List<Resource> resources, NpgsqlRange<DateTime> occupied, IDbContextTransaction transaction, CancellationToken ct)
+    {
+        var (from, to) = (occupied.LowerBound, occupied.UpperBound);
+        var busy = await db.BookingAssignments.AsNoTracking()
+            .Where(a => a.Occupied.LowerBound < to && a.Occupied.UpperBound > from)
+            .Select(a => a.ResourceId)
+            .ToListAsync(ct);
+        var free = resources.Where(r => !busy.Contains(r.Id)).ToList();
+        var best = TableCombinations.Best(free.Select(r => (r.Id, r.Seats)).ToList(), booking.PartySize);
+        if (best is null)
         {
             return false;
         }
 
-        var seated = 0;
-        foreach (var resource in resources.OrderByDescending(r => r.Seats).ThenBy(r => r.Code))
+        await transaction.CreateSavepointAsync("combine", ct);
+        var assignments = best.Select(id => new BookingAssignment { BookingId = booking.Id, ResourceId = id, Occupied = occupied }).ToList();
+        db.BookingAssignments.AddRange(assignments);
+        try
         {
-            if (seated >= booking.PartySize)
-            {
-                break;
-            }
-
-            if (await TryAssignAsync(booking, resource, occupied, transaction, ct))
-            {
-                seated += resource.Seats;
-            }
+            await db.SaveChangesAsync(ct);
+            return true;
         }
-
-        return seated >= booking.PartySize;
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ExclusionViolation })
+        {
+            await transaction.RollbackToSavepointAsync("combine", ct);
+            assignments.ForEach(a => db.Entry(a).State = EntityState.Detached);
+            return false;
+        }
     }
 
     private async Task<bool> TryAssignAsync(Booking booking, Resource resource, NpgsqlRange<DateTime> occupied, IDbContextTransaction transaction, CancellationToken ct)

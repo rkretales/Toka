@@ -6,7 +6,7 @@ using Toka.Api.Platform.Email;
 namespace Toka.Api.Features.Bookings;
 
 /// <summary>Confirmation and cancellation emails, in the language the guest booked in.</summary>
-public sealed class BookingEmails(IEmailSender sender, EmailOptions options, RestaurantClock clock, RestaurantSettingsReader settings, IDataProtectionProvider protection)
+public sealed partial class BookingEmails(IEmailSender sender, EmailOptions options, RestaurantClock clock, RestaurantSettingsReader settings, IDataProtectionProvider protection, ILogger<BookingEmails> logger)
 {
     private readonly IDataProtector _tokens = protection.CreateProtector("Toka.ManageLinks");
 
@@ -29,7 +29,17 @@ public sealed class BookingEmails(IEmailSender sender, EmailOptions options, Res
                (deposit is null ? "" : $"We have received your deposit of {deposit}. It is refunded in full if you cancel more than 48 hours before.\n") +
                $"\nView, change or cancel your booking:\n{link}\n\nTōka");
 
-        await sender.SendAsync(new EmailMessage(booking.GuestEmail, subject, body), ct);
+        await SendSafelyAsync(new EmailMessage(booking.GuestEmail, subject, body), ct);
+    }
+
+    public async Task SendChangedAsync(Booking booking, CancellationToken ct)
+    {
+        var link = $"{options.SiteBaseUrl.TrimEnd('/')}/booking/{_tokens.Unprotect(booking.ProtectedManageToken)}";
+        var when = await LocalTimeAsync(booking, ct);
+        var (subject, body) = booking.Language == "ja"
+            ? ($"ご予約を変更しました（{booking.Reference}）", $"{booking.GuestName} 様\n\nご予約を{when}、{booking.PartySize}名様に変更いたしました。\n\n{link}\n\n灯花")
+            : ($"Your booking has changed ({booking.Reference})", $"Dear {booking.GuestName},\n\nYour booking is now for {when}, party of {booking.PartySize}.\n\n{link}\n\nTōka");
+        await SendSafelyAsync(new EmailMessage(booking.GuestEmail, subject, body), ct);
     }
 
     public async Task SendCancellationAsync(Booking booking, decimal refunded, CancellationToken ct)
@@ -42,8 +52,32 @@ public sealed class BookingEmails(IEmailSender sender, EmailOptions options, Res
             : ($"Your booking is cancelled ({booking.Reference})",
                $"Dear {booking.GuestName},\n\nYour booking for {when} is cancelled." + (refunded > 0 ? $" We are refunding {refund}." : "") + "\n\nTōka");
 
-        await sender.SendAsync(new EmailMessage(booking.GuestEmail, subject, body), ct);
+        await SendSafelyAsync(new EmailMessage(booking.GuestEmail, subject, body), ct);
     }
+
+    /// <summary>
+    /// The Booking is already saved when we email, so a mail failure is logged, not thrown: the guest
+    /// still gets their Manage Link in the response, and staff can see the failure in the logs.
+    /// </summary>
+    private async Task SendSafelyAsync(EmailMessage message, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(message.To))
+        {
+            return;
+        }
+
+        try
+        {
+            await sender.SendAsync(message, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogSendFailed(logger, message.Subject, ex);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not send email \"{Subject}\"")]
+    private static partial void LogSendFailed(ILogger logger, string subject, Exception exception);
 
     private async Task<string> LocalTimeAsync(Booking booking, CancellationToken ct)
     {

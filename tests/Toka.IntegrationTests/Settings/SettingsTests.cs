@@ -22,6 +22,15 @@ public sealed class SettingsTests(TokaApiFactory api) : IClassFixture<TokaApiFac
     }
 
     [Fact]
+    public async Task Guests_can_read_the_currency_and_time_zone_but_nothing_commercial()
+    {
+        var restaurant = await api.CreateClient().GetFromJsonAsync<Dictionary<string, string>>("/api/restaurant", Ct);
+
+        restaurant!.Keys.Order().ShouldBe(["currency", "name", "timeZone"]);
+        restaurant["currency"].ShouldBe("EUR");
+    }
+
+    [Fact]
     public async Task Manager_can_change_a_vat_rate()
     {
         var client = await api.CreateStaffClientAsync(StaffRole.Manager);

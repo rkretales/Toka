@@ -9,7 +9,7 @@ namespace Toka.Api.Features.Payments;
 /// <summary>The simulated provider's pay page API. A real provider would call back with a signed webhook instead.</summary>
 public static class PaymentEndpoints
 {
-    public sealed record PaymentView(Guid Id, PaymentPurpose Purpose, Guid SubjectId, Money Amount, string Description, PaymentStatus Status, string? Method);
+    public sealed record PaymentView(Guid Id, PaymentPurpose Purpose, Money Amount, string Description, PaymentStatus Status, string? Method);
 
     public sealed record ApproveRequest([property: Required, RegularExpression("^(card|pay-by-bank)$")] string Method);
 
@@ -30,8 +30,10 @@ public static class PaymentEndpoints
     private static async Task<IResult> ApproveAsync(Guid id, ApproveRequest request, TokaDbContext db, IEnumerable<IPaymentHandler> handlers, TimeProvider time, CancellationToken ct)
     {
         var strategy = db.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(async cancellation =>
+        Payment? approved = null;
+        var result = await strategy.ExecuteAsync(async cancellation =>
         {
+            approved = null;
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
             // Lock the payment so a double click cannot approve it twice.
@@ -63,8 +65,16 @@ public static class PaymentEndpoints
             payment.CompletedAt = time.GetUtcNow();
             await db.SaveChangesAsync(cancellation);
             await transaction.CommitAsync(cancellation);
+            approved = payment;
             return (IResult)TypedResults.Ok(ToView(payment));
         }, ct);
+
+        if (approved is not null)
+        {
+            await handlers.Single(h => h.Purpose == approved.Purpose).AfterApprovedAsync(approved, ct);
+        }
+
+        return result;
     }
 
     private static async Task<IResult> DeclineAsync(Guid id, TokaDbContext db, CancellationToken ct)
@@ -86,7 +96,7 @@ public static class PaymentEndpoints
     }
 
     private static PaymentView ToView(Payment p) =>
-        new(p.Id, p.Purpose, p.SubjectId, new Money(p.Amount, p.Currency), p.Description, p.Status, p.Method);
+        new(p.Id, p.Purpose, new Money(p.Amount, p.Currency), p.Description, p.Status, p.Method);
 
     private static IResult NotFound() => Problems.NotFound("payment.not_found", "There is no payment with that id.");
 
