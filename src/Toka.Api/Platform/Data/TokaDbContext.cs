@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Toka.Api.Features.Costing;
 using Toka.Api.Features.Menu;
 using Toka.Api.Features.Settings;
 using Toka.Api.Features.Staff;
@@ -22,6 +23,10 @@ public sealed class TokaDbContext(DbContextOptions<TokaDbContext> options)
     public DbSet<Dish> Dishes => Set<Dish>();
 
     public DbSet<SetMenu> SetMenus => Set<SetMenu>();
+
+    public DbSet<Ingredient> Ingredients => Set<Ingredient>();
+
+    public DbSet<IngredientPrice> IngredientPrices => Set<IngredientPrice>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

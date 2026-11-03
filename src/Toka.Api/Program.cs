@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Toka.Api.Features.Costing;
 using Toka.Api.Features.Menu;
 using Toka.Api.Features.Settings;
 using Toka.Api.Features.Staff;
@@ -38,6 +39,7 @@ app.MapMenuEndpoints();
 app.MapSetMenuEndpoints();
 app.MapPublicMenuEndpoints();
 app.MapSoldOutEndpoints();
+app.MapCostingEndpoints();
 
 app.Run();
 

@@ -208,6 +208,76 @@ namespace Toka.Api.Platform.Data.Migrations
                     b.ToTable("staff_user_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("Toka.Api.Features.Costing.Ingredient", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("unit");
+
+                    b.Property<decimal>("YieldPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("yield_percent");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ingredients");
+
+                    b.ToTable("ingredients", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ingredients_yield", "yield_percent > 0 AND yield_percent <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Costing.IngredientPrice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<Guid>("IngredientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ingredient_id");
+
+                    b.Property<decimal>("PricePerUnit")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("price_per_unit");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ingredient_prices");
+
+                    b.HasIndex("IngredientId", "EffectiveFrom")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ingredient_prices_ingredient_id_effective_from");
+
+                    b.ToTable("ingredient_prices", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ingredient_prices_price", "price_per_unit >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Toka.Api.Features.Menu.Dish", b =>
                 {
                     b.Property<Guid>("Id")
@@ -651,6 +721,16 @@ namespace Toka.Api.Platform.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_staff_user_tokens_staff_users_user_id");
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Costing.IngredientPrice", b =>
+                {
+                    b.HasOne("Toka.Api.Features.Costing.Ingredient", null)
+                        .WithMany()
+                        .HasForeignKey("IngredientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ingredient_prices_ingredients_ingredient_id");
                 });
 
             modelBuilder.Entity("Toka.Api.Features.Menu.Dish", b =>
