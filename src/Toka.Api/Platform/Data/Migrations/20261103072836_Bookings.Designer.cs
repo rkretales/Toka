@@ -14,7 +14,7 @@ using Toka.Api.Platform.Data;
 namespace Toka.Api.Platform.Data.Migrations
 {
     [DbContext(typeof(TokaDbContext))]
-    [Migration("20261103072446_Bookings")]
+    [Migration("20261103072836_Bookings")]
     partial class Bookings
     {
         /// <inheritdoc />
@@ -354,7 +354,7 @@ namespace Toka.Api.Platform.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("resource_id");
 
-                    b.Property<NpgsqlRange<DateTimeOffset>>("Occupied")
+                    b.Property<NpgsqlRange<DateTime>>("Occupied")
                         .HasColumnType("tstzrange")
                         .HasColumnName("occupied");
 

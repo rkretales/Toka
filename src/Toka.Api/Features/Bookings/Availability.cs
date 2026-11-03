@@ -73,11 +73,12 @@ public sealed class Availability(TokaDbContext db, RestaurantClock clock, TimePr
         }
 
         var resources = await db.Resources.AsNoTracking().Where(r => r.Area == area && r.Seats >= partySize).Select(r => r.Id).ToListAsync(ct);
+        var (from, to) = (dayStart.UtcDateTime, dayEnd.UtcDateTime);
         var occupied = await db.BookingAssignments.AsNoTracking()
-            .Where(a => resources.Contains(a.ResourceId) && a.Occupied.LowerBound < dayEnd && a.Occupied.UpperBound > dayStart)
+            .Where(a => resources.Contains(a.ResourceId) && a.Occupied.LowerBound < to && a.Occupied.UpperBound > from)
             .Select(a => new { a.ResourceId, From = a.Occupied.LowerBound, To = a.Occupied.UpperBound })
             .ToListAsync(ct);
-        return (start, end) => (resources.Any(r => !occupied.Any(o => o.ResourceId == r && o.From < end && o.To > start)), null);
+        return (start, end) => (resources.Any(r => !occupied.Any(o => o.ResourceId == r && o.From < end.UtcDateTime && o.To > start.UtcDateTime)), null);
     }
 }
 

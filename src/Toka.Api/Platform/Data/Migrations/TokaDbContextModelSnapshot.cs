@@ -351,7 +351,7 @@ namespace Toka.Api.Platform.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("resource_id");
 
-                    b.Property<NpgsqlRange<DateTimeOffset>>("Occupied")
+                    b.Property<NpgsqlRange<DateTime>>("Occupied")
                         .HasColumnType("tstzrange")
                         .HasColumnName("occupied");
 

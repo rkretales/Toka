@@ -1,0 +1,100 @@
+using System.ComponentModel.DataAnnotations;
+using Toka.Api.Common;
+using Toka.Api.Features.Menu;
+using Toka.Api.Features.Settings;
+using Toka.Api.Features.Staff;
+using Toka.Api.Platform.Errors;
+
+namespace Toka.Api.Features.Bookings;
+
+public static class BookingEndpoints
+{
+    public sealed record GuestDto(
+        [property: Required, StringLength(120)] string Name,
+        [property: Required, EmailAddress, StringLength(254)] string Email,
+        [property: StringLength(40)] string? Phone);
+
+    public sealed record BookingRequest(
+        [property: Required] string Area,
+        DateOnly Date,
+        [property: Required, RegularExpression(@"^\d{2}:\d{2}$")] string Time,
+        [property: Range(1, 12)] int PartySize,
+        [property: Required] GuestDto Guest,
+        [property: RegularExpression("^(en|ja)$")] string? Language,
+        [property: StringLength(60)] string? Occasion,
+        string[]? Allergies,
+        [property: StringLength(500)] string? DietaryNotes,
+        [property: StringLength(200)] string? SeatingPreference,
+        [property: StringLength(1000)] string? Notes);
+
+    public sealed record BookingResponse(
+        Guid Id,
+        string Reference,
+        Area Area,
+        BookingStatus Status,
+        DateTimeOffset StartsAt,
+        int PartySize,
+        Money DepositDue,
+        string? ManageToken,
+        Guid? PaymentId);
+
+    public static IEndpointRouteBuilder MapBookingEndpoints(this IEndpointRouteBuilder routes)
+    {
+        routes.MapPost("/api/bookings", CreateAsync).WithTags("Bookings").AllowAnonymous();
+        return routes;
+    }
+
+    private static async Task<IResult> CreateAsync(BookingRequest request, HttpContext http, BookingMaker maker, RestaurantSettingsReader settings, CancellationToken ct)
+    {
+        if (!AreaCodes.TryParse(request.Area, out var area))
+        {
+            return Problems.Validation("area", "Use dining-room, counter or tatami-room.");
+        }
+
+        if (!MenuCodes.TryParseAllergens(request.Allergies ?? [], out var allergies, out _))
+        {
+            return Problems.Validation("allergies", "Use the names of the 14 allergens.");
+        }
+
+        var byStaff = http.User.IsInRole(StaffRoles.Manager) || http.User.IsInRole(StaffRoles.Host);
+        var draft = new BookingDraft(
+            area,
+            request.Date,
+            TimeOnly.ParseExact(request.Time, "HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            request.PartySize,
+            request.Guest.Name.Trim(),
+            request.Guest.Email.Trim(),
+            request.Guest.Phone?.Trim() ?? "",
+            request.Language ?? "en",
+            request.Occasion?.Trim() ?? "",
+            allergies,
+            request.DietaryNotes?.Trim() ?? "",
+            request.SeatingPreference?.Trim() ?? "",
+            request.Notes?.Trim() ?? "",
+            byStaff);
+
+        var outcome = await maker.MakeAsync(draft, ct);
+        if (outcome.Booking is not { } booking)
+        {
+            return Refused(outcome.Refusal!.Value);
+        }
+
+        var currency = await settings.CurrencyAsync(ct);
+        return TypedResults.Created($"/api/bookings/{booking.Reference}", new BookingResponse(
+            booking.Id, booking.Reference, booking.Area, booking.Status, booking.StartsAt, booking.PartySize,
+            new Money(booking.DepositDue, currency), ManageToken: null, PaymentId: null));
+    }
+
+    private static IResult Refused(BookingRefusal refusal) => refusal switch
+    {
+        BookingRefusal.CapacityTaken => Problems.Conflict("booking.capacity_taken", "That time has just been taken. Please choose another."),
+        BookingRefusal.NotAStartTime => Problems.Problem(400, "booking.not_a_start_time", "We do not take bookings at that time."),
+        BookingRefusal.InThePast => Problems.Problem(400, "booking.in_the_past", "That time has already passed."),
+        BookingRefusal.TooLate => Problems.Problem(400, "booking.too_late", "Online booking closes two hours before. Please call us."),
+        BookingRefusal.TooFarAhead => Problems.Problem(400, "booking.too_far_ahead", "Bookings open 60 days ahead."),
+        BookingRefusal.PartySize => Problems.Problem(400, "booking.party_size", "That party size cannot be booked here. For larger groups, send a private dining enquiry."),
+        BookingRefusal.CounterAllergy => Problems.Problem(400, "booking.counter_allergy",
+            "The omakase counter serves one seafood menu, so we cannot cater for fish, crustacean or mollusc allergies there. The dining room can."),
+        _ => throw new ArgumentOutOfRangeException(nameof(refusal)),
+    };
+}

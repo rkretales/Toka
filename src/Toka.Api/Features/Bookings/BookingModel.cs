@@ -112,7 +112,7 @@ public sealed class BookingAssignment
 
     public Guid ResourceId { get; init; }
 
-    public NpgsqlRange<DateTimeOffset> Occupied { get; init; }
+    public NpgsqlRange<DateTime> Occupied { get; init; }
 }
 
 /// <summary>A Counter Seating on a date: the row Counter bookings lock while they count seats (ADR 0002).</summary>

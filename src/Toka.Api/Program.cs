@@ -27,6 +27,8 @@ builder.Services.AddSignalR();
 builder.Services.AddScoped<MenuChanges>();
 builder.Services.AddScoped<DishCosts>();
 builder.Services.AddScoped<Availability>();
+builder.Services.AddScoped<BookingMaker>();
+builder.Services.AddScoped<RestaurantSettingsReader>();
 
 var app = builder.Build();
 
@@ -44,6 +46,7 @@ app.MapPublicMenuEndpoints();
 app.MapSoldOutEndpoints();
 app.MapCostingEndpoints();
 app.MapAvailabilityEndpoints();
+app.MapBookingEndpoints();
 
 app.Run();
 
