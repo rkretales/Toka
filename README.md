@@ -3,7 +3,7 @@
 The platform behind a fictional Japanese restaurant in an unnamed EU city: a kaiseki dining room, two private tatami rooms and an eight-seat omakase counter, with delivery, takeaway and off-site catering.
 
 - **Guest site**, in English and Japanese: the menu with allergens, table booking with deposits, online ordering with live tracking, and catering enquiries with quotes.
-- **Staff app**, for Manager, Host and Kitchen roles: floor plan and walk-ins, waitlist, bills, guest book, Kitchen Screen, menu and recipe costing, catering quotes, and the reporting dashboards.
+- **Staff app**, for Manager, Host and Kitchen roles: floor plan and walk-ins, waitlist, bills, guest book, Kitchen Screen, menu and recipe costing, catering quotes, the reporting dashboards, the orders list, settings and closures, and staff users (invite by email, change role, disable).
 
 It is a portfolio project. The restaurant, its guests and every figure in the demo data are invented.
 
@@ -84,4 +84,3 @@ The domain language is in `GLOSSARY.md`, the rules (R1–R46) and the API contra
 - Payments are simulated only. A real provider would be a second `IPaymentProvider` adapter.
 - Nothing reminds a client when a catering balance is overdue. The due date is shown to staff and to the client.
 - Catering quote lines are recorded in English only, like every other sold line.
-- Several things have an API but no staff screen yet: restaurant settings, closures, and the Manager's list of orders. Staff users are seeded; there is no screen to invite or disable one.

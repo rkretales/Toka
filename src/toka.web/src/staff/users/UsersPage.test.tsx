@@ -1,0 +1,79 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectNoAxeViolations } from '../../test/axe'
+import { renderApp } from '../../test/renderApp'
+import { server } from '../../test/server'
+import { signInAs } from '../../test/staffSession'
+
+const users = [
+  { id: 'u1', name: 'Aiko Mori', email: 'aiko.mori@toka.test', role: 'Manager', disabled: false, invited: false },
+  { id: 'u2', name: 'Lena Fischer', email: 'lena.fischer@toka.test', role: 'Host', disabled: false, invited: false },
+  { id: 'u3', name: 'Mika Laine', email: 'mika@toka.test', role: 'Kitchen', disabled: true, invited: true },
+]
+
+describe('staff users', () => {
+  let calls: { method: string; path: string; body: unknown }[]
+  beforeEach(() => {
+    calls = []
+    signInAs('Manager')
+    const record = async ({ request }: { request: Request }) => {
+      const text = await request.text()
+      calls.push({ method: request.method, path: new URL(request.url).pathname, body: text ? JSON.parse(text) : null })
+      return request.method === 'POST' && new URL(request.url).pathname === '/api/staff/users' ? HttpResponse.json({ id: 'u4' }, { status: 201 }) : new HttpResponse(null, { status: 204 })
+    }
+    server.use(
+      http.get('/api/staff/users', () => HttpResponse.json(users)),
+      http.post('/api/staff/users', record),
+      http.put('/api/staff/users/:id/role', record),
+      http.post('/api/staff/users/:id/:action', record),
+    )
+  })
+
+  it('changes a role, disables and restores accounts, but never the signed-in manager', async () => {
+    const user = userEvent.setup()
+    await renderApp('/staff/users')
+
+    const table = await screen.findByRole('table', { name: 'Staff users' })
+    const own = await within(table).findByRole('row', { name: /Aiko Mori/ })
+    expect(within(own).queryByRole('combobox')).not.toBeInTheDocument()
+    expect(own).toHaveTextContent('You')
+
+    const lena = within(table).getByRole('row', { name: /Lena Fischer/ })
+    await user.selectOptions(within(lena).getByLabelText('Role for Lena Fischer'), 'Kitchen')
+    await user.click(within(lena).getByRole('button', { name: 'Disable Lena Fischer' }))
+    const mika = within(table).getByRole('row', { name: /Mika Laine/ })
+    expect(mika).toHaveTextContent('Disabled') // disabled outranks invited
+    await user.click(within(mika).getByRole('button', { name: 'Restore Mika Laine' }))
+
+    await vi.waitFor(() =>
+      expect(calls).toEqual([
+        { method: 'PUT', path: '/api/staff/users/u2/role', body: { role: 'Kitchen' } },
+        { method: 'POST', path: '/api/staff/users/u2/disable', body: null },
+        { method: 'POST', path: '/api/staff/users/u3/enable', body: null },
+      ]),
+    )
+  })
+
+  it('invites someone by email', async () => {
+    const user = userEvent.setup()
+    await renderApp('/staff/users')
+
+    const form = await screen.findByRole('form', { name: 'Invite a user' })
+    await user.type(within(form).getByLabelText('Name'), 'Rui Costa')
+    await user.type(within(form).getByLabelText('Email'), 'rui@toka.test')
+    await user.selectOptions(within(form).getByLabelText('Role'), 'Host')
+    await user.click(within(form).getByRole('button', { name: 'Send invitation' }))
+
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/api/staff/users', body: { name: 'Rui Costa', email: 'rui@toka.test', role: 'Host' } }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Invitation sent to rui@toka.test')
+  })
+
+  it('has no detectable accessibility violations', async () => {
+    const { container } = await renderApp('/staff/users')
+    await screen.findByRole('row', { name: /Lena Fischer/ })
+
+    await expectNoAxeViolations(container)
+  })
+})

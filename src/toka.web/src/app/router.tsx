@@ -133,10 +133,26 @@ const ordersRoute = createRoute({
   component: lazyRouteComponent(() => import('../staff/orders/OrdersPage'), 'OrdersPage'),
 })
 
+const usersRoute = createRoute({
+  getParentRoute: () => staffRoute,
+  path: '/users',
+  component: lazyRouteComponent(() => import('../staff/users/UsersPage'), 'UsersPage'),
+})
+const setPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/staff/set-password',
+  validateSearch: (search: Record<string, unknown>): { email: string; token: string } => ({
+    email: typeof search.email === 'string' ? search.email : '',
+    token: typeof search.token === 'string' ? search.token : '',
+  }),
+  component: lazyRouteComponent(() => import('../staff/users/SetPasswordPage'), 'SetPasswordPage'),
+})
+
 const routeTree = rootRoute.addChildren([
   guestRoute.addChildren([homeRoute, menuRoute, bookRoute, payRoute, manageRoute, orderRoute, trackOrderRoute, cateringRoute, quoteRoute]),
   signInRoute,
-  staffRoute.addChildren([staffHomeRoute, floorRoute, guestsRoute, guestProfileRoute, kitchenRoute, cateringStaffRoute, cateringEventRoute, reportsRoute, menuEngineeringRoute, settingsRoute, ordersRoute, menuEditorRoute, costingRoute, soldOutRoute]),
+  setPasswordRoute,
+  staffRoute.addChildren([staffHomeRoute, floorRoute, guestsRoute, guestProfileRoute, kitchenRoute, cateringStaffRoute, cateringEventRoute, reportsRoute, menuEngineeringRoute, settingsRoute, ordersRoute, usersRoute, menuEditorRoute, costingRoute, soldOutRoute]),
 ])
 
 export function createAppRouter(options: { history?: RouterHistory } = {}) {

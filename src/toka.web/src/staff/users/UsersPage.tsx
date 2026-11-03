@@ -1,0 +1,133 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react'
+import { api, ApiProblem, fieldErrorsOf } from '../../app/api'
+import { useStaffMember, type StaffRole } from '../auth'
+import { SelectField, TextField } from '../ui/fields'
+
+type StaffUser = { id: string; name: string; email: string; role: StaffRole; disabled: boolean; invited: boolean }
+
+const roles: StaffRole[] = ['Manager', 'Host', 'Kitchen']
+
+/** The Manager's staff list: who can sign in, as what, and inviting someone new. */
+export function UsersPage() {
+  const queryClient = useQueryClient()
+  const me = useStaffMember().data
+  const users = useQuery({ queryKey: ['staff', 'users'], queryFn: () => api<StaffUser[]>('/api/staff/users') })
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['staff', 'users'] })
+  const changeRole = useMutation({ mutationFn: ({ id, role }: { id: string; role: StaffRole }) => api<void>(`/api/staff/users/${id}/role`, { method: 'PUT', body: { role } }), onSettled: refresh })
+  const setDisabled = useMutation({
+    mutationFn: ({ id, disabled }: { id: string; disabled: boolean }) => api<void>(`/api/staff/users/${id}/${disabled ? 'disable' : 'enable'}`, { method: 'POST' }),
+    onSettled: refresh,
+  })
+  const failed = changeRole.error ?? setDisabled.error
+
+  return (
+    <div className="space-y-8">
+      <section aria-labelledby="users-title" className="max-w-4xl space-y-3">
+        <h1 id="users-title" className="text-s-xl font-semibold">
+          Users
+        </h1>
+        <p className="text-s-xs text-muted">A change of role or a disabled account takes effect within a minute, also for someone already signed in.</p>
+        {failed && (
+          <p role="alert" className="text-error">
+            {failed instanceof ApiProblem ? failed.title : 'That change did not go through.'}
+          </p>
+        )}
+        <table aria-label="Staff users" className="w-full border-collapse text-left">
+          <thead className="border-b border-rule text-s-xs text-muted">
+            <tr>
+              <th scope="col" className="py-1 font-medium">Name</th>
+              <th scope="col" className="py-1 font-medium">Email</th>
+              <th scope="col" className="py-1 font-medium">Role</th>
+              <th scope="col" className="py-1 font-medium">Status</th>
+              <th scope="col" className="py-1">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {(users.data ?? []).map((u) => {
+              const own = u.email === me?.email
+              return (
+                <tr key={u.id} className={`h-10 border-b border-rule ${u.disabled ? 'text-muted' : ''}`}>
+                  <td className="py-1 font-medium">{u.name}</td>
+                  <td className="py-1">{u.email}</td>
+                  <td className="py-1">
+                    {own ? (
+                      u.role
+                    ) : (
+                      <select
+                        aria-label={`Role for ${u.name}`}
+                        value={u.role}
+                        onChange={(e) => changeRole.mutate({ id: u.id, role: e.target.value as StaffRole })}
+                        className="h-8 rounded-sm border border-rule bg-paper px-2"
+                      >
+                        {roles.map((r) => (
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </td>
+                  <td className="py-1">{own ? 'You' : u.disabled ? 'Disabled' : u.invited ? 'Invited' : 'Active'}</td>
+                  <td className="py-1 text-right">
+                    {!own && (
+                      <button
+                        type="button"
+                        onClick={() => setDisabled.mutate({ id: u.id, disabled: !u.disabled })}
+                        className={`h-8 rounded-sm px-2 text-s-xs ${u.disabled ? 'border border-rule' : 'text-muted underline'}`}
+                      >
+                        {u.disabled ? `Restore ${u.name}` : `Disable ${u.name}`}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+        {users.isError && <p role="alert">Users could not be loaded.</p>}
+      </section>
+      <InviteForm onInvited={refresh} />
+    </div>
+  )
+}
+
+function InviteForm({ onInvited }: { onInvited: () => void }) {
+  const [form, setForm] = useState<{ name: string; email: string; role: StaffRole }>({ name: '', email: '', role: 'Host' })
+  const invite = useMutation({ mutationFn: (body: typeof form) => api<{ id: string }>('/api/staff/users', { method: 'POST', body }), onSuccess: onInvited })
+  const errors = fieldErrorsOf(invite.error)
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    invite.mutate(form, { onSuccess: () => setForm({ name: '', email: '', role: form.role }) })
+  }
+
+  return (
+    <form onSubmit={submit} aria-label="Invite a user" className="max-w-4xl space-y-3">
+      <h2 className="text-s-base font-semibold">Invite a user</h2>
+      <p className="text-s-xs text-muted">They get an email with a link to choose their own password; the link works once.</p>
+      <div className="grid grid-cols-[1fr_1fr_9rem_auto] items-end gap-2">
+        <TextField label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} errors={errors.name} autoComplete="off" />
+        <TextField label="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} errors={errors.email} autoComplete="off" />
+        <SelectField label="Role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as StaffRole })}>
+          {roles.map((r) => (
+            <option key={r} value={r}>
+              {r}
+            </option>
+          ))}
+        </SelectField>
+        <button type="submit" disabled={invite.isPending} className="h-8 rounded-sm bg-ink px-3 text-s-xs font-medium text-paper disabled:opacity-60">
+          Send invitation
+        </button>
+      </div>
+      {invite.isError && !Object.keys(errors).length && (
+        <p role="alert" className="text-error">
+          {invite.error instanceof ApiProblem ? invite.error.title : 'The invitation could not be sent.'}
+        </p>
+      )}
+      {invite.isSuccess && <p role="status">Invitation sent to {invite.variables.email}.</p>}
+    </form>
+  )
+}
