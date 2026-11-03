@@ -26,6 +26,14 @@ public sealed class HostingTests(TokaApiFactory api) : IClassFixture<TokaApiFact
     }
 
     [Fact]
+    public async Task The_restaurant_facts_say_whether_demo_logins_exist()
+    {
+        var restaurant = await api.CreateClient().GetFromJsonAsync<System.Text.Json.JsonElement>("/api/restaurant", Ct);
+
+        restaurant.GetProperty("demo").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task The_api_describes_itself_with_openapi()
     {
         var response = await api.CreateClient().GetAsync("/openapi/v1.json", Ct);

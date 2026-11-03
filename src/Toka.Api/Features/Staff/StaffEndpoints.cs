@@ -17,7 +17,7 @@ public static class StaffEndpoints
     {
         var staff = routes.MapGroup("/api/staff").WithTags("Staff");
 
-        staff.MapPost("/login", LoginAsync).AllowAnonymous();
+        staff.MapPost("/login", LoginAsync).AllowAnonymous().RequireRateLimiting(Platform.Hosting.SignInLimit);
         staff.MapPost("/logout", LogoutAsync).RequireAuthorization();
         staff.MapGet("/me", GetMeAsync).RequireAuthorization();
         staff.MapGet("/users", ListUsersAsync).RequireAuthorization(StaffPolicies.Manage);

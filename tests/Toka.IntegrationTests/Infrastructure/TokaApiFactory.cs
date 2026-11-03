@@ -60,6 +60,7 @@ public sealed class TokaApiFactory : WebApplicationFactory<Program>, IAsyncLifet
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:toka", _connectionString);
         builder.UseSetting("Demo:Enabled", "true");
+        builder.UseSetting("SignIn:AttemptsPerMinute", "10000");
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<TimeProvider>();

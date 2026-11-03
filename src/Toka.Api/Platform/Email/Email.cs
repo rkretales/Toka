@@ -20,11 +20,27 @@ public sealed class EmailOptions
     public string SiteBaseUrl { get; set; } = "http://localhost:5174";
 }
 
+/// <summary>Where to send: <c>smtp://</c> upgrades to TLS when the server offers it, <c>smtps://</c> is TLS from the start.</summary>
+public sealed record SmtpServer(Uri Endpoint, string? Username, string? Password)
+{
+    /// <summary>Reads <c>Endpoint=smtp://host:port;Username=…;Password=…</c>, the form Aspire gives Mailpit.</summary>
+    public static SmtpServer? Parse(string? connection)
+    {
+        var parts = (connection ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => p.Split('=', 2))
+            .Where(p => p.Length == 2)
+            .ToDictionary(p => p[0].Trim(), p => p[1].Trim(), StringComparer.OrdinalIgnoreCase);
+        return parts.TryGetValue("Endpoint", out var endpoint) && Uri.TryCreate(endpoint, UriKind.Absolute, out var uri)
+            ? new SmtpServer(uri, parts.GetValueOrDefault("Username"), parts.GetValueOrDefault("Password"))
+            : null;
+    }
+}
+
 /// <summary>
-/// Sends over SMTP. Locally Aspire points it at Mailpit, whose inbox shows every message; the
-/// connection string has the form <c>Endpoint=smtp://host:port</c>.
+/// Sends over SMTP: locally to Mailpit, whose inbox shows every message; in production to the
+/// provider in the <c>smtp</c> connection string.
 /// </summary>
-public sealed partial class SmtpEmailSender(Uri endpoint, EmailOptions options, ILogger<SmtpEmailSender> logger) : IEmailSender
+public sealed partial class SmtpEmailSender(SmtpServer server, EmailOptions options, ILogger<SmtpEmailSender> logger) : IEmailSender
 {
     public async Task SendAsync(EmailMessage message, CancellationToken ct)
     {
@@ -35,7 +51,13 @@ public sealed partial class SmtpEmailSender(Uri endpoint, EmailOptions options, 
         mime.Body = new BodyBuilder { TextBody = message.Body, HtmlBody = message.Html }.ToMessageBody();
 
         using var client = new SmtpClient();
-        await client.ConnectAsync(endpoint.Host, endpoint.Port, SecureSocketOptions.None, ct);
+        var security = server.Endpoint.Scheme == "smtps" ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTlsWhenAvailable;
+        await client.ConnectAsync(server.Endpoint.Host, server.Endpoint.Port, security, ct);
+        if (server.Username is { Length: > 0 } user)
+        {
+            await client.AuthenticateAsync(user, server.Password ?? "", ct);
+        }
+
         await client.SendAsync(mime, ct);
         await client.DisconnectAsync(quit: true, ct);
         LogSent(logger, message.Subject);
@@ -65,11 +87,10 @@ public static class EmailSetup
         var options = configuration.GetSection("Email").Get<EmailOptions>() ?? new EmailOptions();
         services.AddSingleton(options);
 
-        var connection = configuration.GetConnectionString("mailpit");
-        var endpoint = connection?.Split(';').Select(p => p.Split('=', 2)).FirstOrDefault(p => p[0] == "Endpoint")?[1];
-        if (endpoint is not null)
+        var server = SmtpServer.Parse(configuration.GetConnectionString("smtp") ?? configuration.GetConnectionString("mailpit"));
+        if (server is not null)
         {
-            services.AddSingleton<IEmailSender>(sp => new SmtpEmailSender(new Uri(endpoint), options, sp.GetRequiredService<ILogger<SmtpEmailSender>>()));
+            services.AddSingleton<IEmailSender>(sp => new SmtpEmailSender(server, options, sp.GetRequiredService<ILogger<SmtpEmailSender>>()));
         }
         else
         {

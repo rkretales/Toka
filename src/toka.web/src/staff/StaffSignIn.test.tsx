@@ -18,6 +18,18 @@ describe('staff sign-in', () => {
     expect(await screen.findByRole('heading', { name: 'Staff sign-in' })).toBeInTheDocument()
   })
 
+  it('offers demo logins only when the restaurant runs in demo mode', async () => {
+    server.use(
+      http.get('/api/staff/me', unauthorized),
+      http.get('/api/restaurant', () => HttpResponse.json({ name: 'Tōka', currency: 'EUR', timeZone: 'Europe/Amsterdam', demo: false })),
+    )
+
+    await renderApp('/staff/sign-in')
+
+    expect(await screen.findByRole('heading', { name: 'Staff sign-in' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Demo accounts' })).not.toBeInTheDocument()
+  })
+
   it('signs in with one click as a demo role and shows who is signed in', async () => {
     let signedIn = false
     let csrfHeader: string | null = null

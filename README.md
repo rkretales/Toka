@@ -32,7 +32,7 @@ dotnet test --solution Toka.slnx
 cd src/toka.web && npm ci && npm test
 ```
 
-The .NET suite has unit tests for the pure rules (pricing, VAT, deposits, capacity, costing, the catering lifecycle, reports) and integration tests. The integration tests drive the real API over HTTP against PostgreSQL in Testcontainers, on a fake clock. The web suite uses Vitest, Testing Library and MSW, with an axe accessibility check on every screen. CI (`.github/workflows/ci.yml`) runs both, plus lint, type checking and the production build.
+The .NET suite has unit tests for the pure rules (pricing, VAT, deposits, capacity, costing, the catering lifecycle, reports) and integration tests. The integration tests drive the real API over HTTP against PostgreSQL in Testcontainers, on a fake clock. The web suite uses Vitest, Testing Library and MSW, with an axe accessibility check on each page. CI (`.github/workflows/ci.yml`) runs both, plus lint, type checking and the production build.
 
 ## Build the image
 
@@ -44,7 +44,20 @@ docker build -t toka .
 docker build -t toka-migrations --target migrations .
 ```
 
-The default target is one image where the API serves the built web app on port 8080 (ADR 0010). The `migrations` target applies migrations, and seeds demo data when `Demo__Enabled=true`. Both read the database from `ConnectionStrings__toka`.
+The default target is one image where the API serves the built web app on port 8080 (ADR 0010). The `migrations` target applies migrations and, in demo mode, seeds demo data. Run it before the API.
+
+Configuration, as environment variables:
+
+| Variable | Needed | Purpose |
+|---|---|---|
+| `ConnectionStrings__toka` | always | PostgreSQL |
+| `ConnectionStrings__smtp` | for email | `Endpoint=smtps://host:465;Username=…;Password=…`. With `smtp://` the client upgrades to TLS when offered. Without it, emails are logged, not sent |
+| `Email__SiteBaseUrl` | for email | the public address that links in emails point to |
+| `Email__From` | optional | sender address |
+| `Delivery__Bands__0__FromKm` … `__ToKm`, `__MinimumOrder`, `__Fee`, `Delivery__FreeDeliveryFrom` | optional | delivery zones as distance bands. Without them, the demo bands apply |
+| `Demo__Enabled`, `Demo__StaffPassword` | demo only | seeded data and one-click staff logins. Leave off in production |
+
+Behind a TLS-terminating proxy the API reads `X-Forwarded-For` and `X-Forwarded-Proto`. In production it sends HSTS. It rate-limits password sign-in per address, on top of Identity's lockout, and it does not publish its OpenAPI document. In development, Scalar serves that document at `/scalar`.
 
 ## How it is built
 
@@ -61,7 +74,7 @@ Decisions worth reading first:
 - **Double bookings are impossible, not unlikely.** Table assignments carry a PostgreSQL exclusion constraint over time ranges. Counter seatings and fulfilment slots take row locks. Integration tests fire ten requests at two tables and twelve orders at one slot in parallel, and assert the limits hold.
 - **Money is VAT-inclusive, split per line** (ADR 0003). Each sold line also keeps a cost snapshot from the ingredient prices of its day (ADR 0004), so food cost % in the reports doesn't rewrite history when prices change.
 - **Orders are idempotent.** Submission carries an `Idempotency-Key`. A retry returns the original order, and a reused key with a different body is refused.
-- **Market rules are configuration** (ADR 0005): VAT rates, currency, time zone and delivery zones as distance bands. Days and hours are always restaurant-local, including across daylight-saving changes.
+- **Market rules are configuration** (ADR 0005): VAT rates, currency and time zone in the restaurant settings, and delivery zones as distance bands in app configuration. Days and hours are always restaurant-local, including across daylight-saving changes.
 - **Erasure is anonymisation** (ADR 0007). Personal data goes, while amounts and lines stay, so the books still balance.
 
 The domain language is in `GLOSSARY.md`, the rules (R1–R46) and the API contract are in `SPEC.md`, and the visual system is in `DESIGN.md`.
@@ -71,3 +84,4 @@ The domain language is in `GLOSSARY.md`, the rules (R1–R46) and the API contra
 - Payments are simulated only. A real provider would be a second `IPaymentProvider` adapter.
 - Nothing reminds a client when a catering balance is overdue. The due date is shown to staff and to the client.
 - Catering quote lines are recorded in English only, like every other sold line.
+- Several things have an API but no staff screen yet: restaurant settings, closures, and the Manager's list of orders. Staff users are seeded; there is no screen to invite or disable one.

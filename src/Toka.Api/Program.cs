@@ -69,10 +69,12 @@ builder.Services.AddScoped<IPaymentHandler, CateringBalanceHandler>();
 builder.Services.AddScoped<IExpiringHolds, QuoteExpiry>();
 
 builder.Services.AddOpenApi();
+builder.Services.AddSingleton((builder.Configuration.GetSection("Delivery").Get<DeliveryOptions>() ?? new DeliveryOptions()).ToZones());
+builder.Services.AddTokaHosting(builder.Configuration);
 
 var app = builder.Build();
 
-app.UseSecurityHeaders();
+app.UseTokaHosting();
 app.UseTokaProblemDetails();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -103,9 +105,10 @@ app.MapQuoteEndpoints();
 app.MapReportingEndpoints();
 app.MapHub<OrderTrackingHub>(OrderTrackingHub.Path).AllowAnonymous();
 app.MapHub<KitchenHub>(KitchenHub.Path).RequireAuthorization(StaffPolicies.Kitchen);
-app.MapOpenApi();
-if (app.Environment.IsDevelopment())
+// The API description is for building against it, not for the public internet.
+if (!app.Environment.IsProduction())
 {
+    app.MapOpenApi();
     app.MapScalarApiReference();
 }
 

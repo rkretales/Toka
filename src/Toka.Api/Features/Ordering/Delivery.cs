@@ -23,6 +23,16 @@ public sealed record DeliveryZones(IReadOnlyList<DeliveryZone> Bands, decimal Fr
     public decimal FeeFor(DeliveryZone zone, decimal basketGross) => basketGross >= FreeDeliveryFrom ? 0m : zone.Fee;
 }
 
+/// <summary>The <c>Delivery</c> configuration section: distance bands and the free-delivery threshold.</summary>
+public sealed class DeliveryOptions
+{
+    public List<DeliveryZone> Bands { get; set; } = [];
+
+    public decimal FreeDeliveryFrom { get; set; }
+
+    public DeliveryZones ToZones() => Bands.Count == 0 ? DeliveryZones.Demo : new DeliveryZones([.. Bands.OrderBy(b => b.FromKm)], FreeDeliveryFrom);
+}
+
 public readonly record struct GeoPoint(double Latitude, double Longitude);
 
 public static class Geo

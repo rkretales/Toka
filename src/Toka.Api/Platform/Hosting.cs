@@ -1,3 +1,6 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
+
 namespace Toka.Api.Platform;
 
 /// <summary>
@@ -6,8 +9,39 @@ namespace Toka.Api.Platform;
 /// </summary>
 public static class Hosting
 {
-    public static WebApplication UseSecurityHeaders(this WebApplication app)
+    public const string SignInLimit = "sign-in";
+
+    public static IServiceCollection AddTokaHosting(this IServiceCollection services, IConfiguration configuration)
     {
+        // Behind a TLS-terminating proxy, the scheme and client address come from its headers.
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+        });
+
+        // Password guessing: a few attempts a minute per address, on top of Identity's lockout.
+        var permits = configuration.GetValue("SignIn:AttemptsPerMinute", 10);
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy(SignInLimit, context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = TimeSpan.FromMinutes(1) }));
+        });
+        return services;
+    }
+
+    public static WebApplication UseTokaHosting(this WebApplication app)
+    {
+        app.UseForwardedHeaders();
+        if (app.Environment.IsProduction())
+        {
+            app.UseHsts();
+        }
+
+        app.UseRateLimiter();
         app.Use((context, next) =>
         {
             var headers = context.Response.Headers;

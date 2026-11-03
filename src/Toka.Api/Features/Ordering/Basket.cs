@@ -34,7 +34,7 @@ public sealed record PricedBasket(
 /// Prices a Basket on the server (R35): menu prices, VAT per line, the Delivery Zone's fee and
 /// Minimum Order (R33), Sold Out and online-only checks (R5), and the age check for alcohol (R34).
 /// </summary>
-public sealed class BasketPricer(TokaDbContext db, SalesPricing pricing, IGeocoder geocoder, RestaurantClock clock, RestaurantSettingsReader settings)
+public sealed class BasketPricer(TokaDbContext db, SalesPricing pricing, IGeocoder geocoder, RestaurantClock clock, RestaurantSettingsReader settings, DeliveryZones zones)
 {
     /// <summary>Prices a Basket for a fulfilment date (default today): Sold Out is a per-day mark (R5).</summary>
     public async Task<PricedBasket> PriceAsync(FulfilmentMethod method, string? postcode, IReadOnlyList<BasketItem> items, DateOnly? on, CancellationToken ct)
@@ -76,7 +76,7 @@ public sealed class BasketPricer(TokaDbContext db, SalesPricing pricing, IGeocod
             else
             {
                 distance = Math.Round(Geo.DistanceKm(new GeoPoint(restaurant.Latitude, restaurant.Longitude), point.Value), 2);
-                var zone = DeliveryZones.Demo.For(distance.Value);
+                var zone = zones.For(distance.Value);
                 if (zone is null)
                 {
                     problems.Add(new("order.out_of_area", "We do not deliver that far. Takeaway is always possible."));
@@ -89,7 +89,7 @@ public sealed class BasketPricer(TokaDbContext db, SalesPricing pricing, IGeocod
                         problems.Add(new("order.below_minimum", $"Delivery to this address starts at {zone.MinimumOrder:0.00}."));
                     }
 
-                    fee = DeliveryZones.Demo.FeeFor(zone, subtotal);
+                    fee = zones.FeeFor(zone, subtotal);
                     if (fee > 0)
                     {
                         var rate = await db.VatCategories.Where(c => c.Code == VatCategory.DeliveryFee).Select(c => c.RatePercent).SingleAsync(ct);

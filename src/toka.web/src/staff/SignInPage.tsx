@@ -2,6 +2,7 @@ import { Navigate } from '@tanstack/react-router'
 import { CircleAlert } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 import { ApiProblem } from '../app/api'
+import { useRestaurant } from '../guest/booking/bookingApi'
 import { useSignIn, useStaffMember, type StaffRole } from './auth'
 
 const demoRoles: { role: StaffRole; description: string }[] = [
@@ -13,6 +14,7 @@ const demoRoles: { role: StaffRole; description: string }[] = [
 export function SignInPage() {
   const me = useStaffMember()
   const signIn = useSignIn()
+  const demo = useRestaurant().data?.demo === true
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const errorId = useId()
@@ -81,6 +83,7 @@ export function SignInPage() {
           </form>
         </section>
 
+        {demo && (
         <section aria-labelledby="demo-title" className="md:border-l md:border-rule md:pl-12">
           <h2 id="demo-title" className="text-s-lg font-semibold">
             Demo accounts
@@ -102,6 +105,7 @@ export function SignInPage() {
             ))}
           </ul>
         </section>
+        )}
       </main>
     </div>
   )
