@@ -24,7 +24,9 @@ public sealed record VatBreakdown(IReadOnlyList<VatBreakdown.Rate> Rates, Money 
 {
     public sealed record Rate(decimal RatePercent, Money Net, Money Vat, Money Gross);
 
-    public static VatBreakdown Of(IReadOnlyCollection<VatLine> lines, string currency = "EUR")
+    /// <param name="lines">The document's lines.</param>
+    /// <param name="currency">The restaurant currency, so a document with no lines still totals to zero.</param>
+    public static VatBreakdown Of(IReadOnlyCollection<VatLine> lines, string currency)
     {
         var rates = lines
             .GroupBy(l => l.RatePercent)

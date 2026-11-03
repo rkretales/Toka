@@ -13,6 +13,9 @@ public static class SettingsEndpoints
 
     public sealed record VatCategoryResponse(string Code, string Name, decimal RatePercent);
 
+    /// <summary>Currency is fixed once the restaurant has prices; changing it would silently relabel every amount.</summary>
+    public sealed record UpdateSettingsRequest([property: Required, StringLength(100)] string Name, [property: Required] string TimeZone);
+
     public sealed record UpdateVatCategoryRequest(
         [property: Required, StringLength(64)] string Name,
         [property: Range(0, 100)] decimal RatePercent);
@@ -22,6 +25,7 @@ public static class SettingsEndpoints
         var settings = routes.MapGroup("/api/staff/settings").WithTags("Settings").RequireAuthorization(StaffPolicies.Manage);
 
         settings.MapGet("/", GetAsync);
+        settings.MapPut("/", UpdateAsync);
         settings.MapPut("/vat-categories/{code}", UpdateVatCategoryAsync);
 
         return routes;
@@ -35,6 +39,20 @@ public static class SettingsEndpoints
             .Select(c => new VatCategoryResponse(c.Code, c.Name, c.RatePercent))
             .ToListAsync(ct);
         return TypedResults.Ok(new SettingsResponse(restaurant.Name, restaurant.Currency, restaurant.TimeZone, categories));
+    }
+
+    private static async Task<IResult> UpdateAsync(UpdateSettingsRequest request, TokaDbContext db, CancellationToken ct)
+    {
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(request.TimeZone, out var zone) || !zone.HasIanaId)
+        {
+            return Problems.Validation("timeZone", "Use an IANA time zone, for example Europe/Amsterdam.");
+        }
+
+        var restaurant = await db.RestaurantSettings.SingleAsync(ct);
+        restaurant.Name = request.Name.Trim();
+        restaurant.TimeZone = request.TimeZone;
+        await db.SaveChangesAsync(ct);
+        return TypedResults.NoContent();
     }
 
     private static async Task<IResult> UpdateVatCategoryAsync(string code, UpdateVatCategoryRequest request, TokaDbContext db, CancellationToken ct)

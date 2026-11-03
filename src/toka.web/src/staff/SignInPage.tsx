@@ -1,4 +1,5 @@
 import { Navigate } from '@tanstack/react-router'
+import { CircleAlert } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 import { ApiProblem } from '../app/api'
 import { useSignIn, useStaffMember, type StaffRole } from './auth'
@@ -65,7 +66,8 @@ export function SignInPage() {
               />
             </div>
             {error && (
-              <p id={errorId} role="alert" className="text-error">
+              <p id={errorId} role="alert" className="flex items-start gap-2 text-error">
+                <CircleAlert size={18} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0" />
                 {error}
               </p>
             )}

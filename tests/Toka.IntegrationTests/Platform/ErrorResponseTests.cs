@@ -23,5 +23,6 @@ public sealed class ErrorResponseTests(TokaApiFactory api) : IClassFixture<TokaA
         problem.ShouldNotBeNull();
         problem.Status.ShouldBe(404);
         problem.Title.ShouldNotBeNullOrWhiteSpace();
+        problem.Code.ShouldBe("http.not_found");
     }
 }

@@ -14,7 +14,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddTokaProblemDetails();
 builder.Services.AddValidation();
 builder.Services.AddDataProtection().SetApplicationName("Toka").PersistKeysToDbContext<TokaDbContext>();
-builder.Services.AddStaffAuthentication();
+builder.Services.AddStaffAuthentication(builder.Environment);
 
 var app = builder.Build();
 

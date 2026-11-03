@@ -27,15 +27,21 @@ public readonly record struct Money
 
     public static Money operator *(Money money, decimal factor) => new(money.Amount * factor, money.Currency);
 
-    public static bool operator <(Money left, Money right) => left.Amount < right.Amount && SameCurrency(left, right) is not null;
+    public static bool operator <(Money left, Money right) => Compare(left, right) < 0;
 
-    public static bool operator >(Money left, Money right) => left.Amount > right.Amount && SameCurrency(left, right) is not null;
+    public static bool operator >(Money left, Money right) => Compare(left, right) > 0;
 
-    public static bool operator <=(Money left, Money right) => left.Amount <= right.Amount && SameCurrency(left, right) is not null;
+    public static bool operator <=(Money left, Money right) => Compare(left, right) <= 0;
 
-    public static bool operator >=(Money left, Money right) => left.Amount >= right.Amount && SameCurrency(left, right) is not null;
+    public static bool operator >=(Money left, Money right) => Compare(left, right) >= 0;
 
     public override string ToString() => $"{Currency} {Amount:0.00}";
+
+    private static int Compare(Money left, Money right)
+    {
+        SameCurrency(left, right);
+        return left.Amount.CompareTo(right.Amount);
+    }
 
     private static string SameCurrency(Money left, Money right) =>
         left.Currency == right.Currency

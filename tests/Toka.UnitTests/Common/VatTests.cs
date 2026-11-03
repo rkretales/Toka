@@ -29,7 +29,7 @@ public sealed class VatTests
             Vat.Split(Money.Eur(45.00m), 21),
         };
 
-        var breakdown = VatBreakdown.Of(lines);
+        var breakdown = VatBreakdown.Of(lines, "EUR");
 
         breakdown.Rates.Select(r => r.RatePercent).ShouldBe([9m, 21m]);
         var reduced = breakdown.Rates[0];

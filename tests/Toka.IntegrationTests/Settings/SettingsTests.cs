@@ -47,6 +47,31 @@ public sealed class SettingsTests(TokaApiFactory api) : IClassFixture<TokaApiFac
     }
 
     [Fact]
+    public async Task Manager_can_rename_the_restaurant_and_move_its_time_zone()
+    {
+        var client = await api.CreateStaffClientAsync(StaffRole.Manager);
+
+        var response = await client.PutAsJsonAsync("/api/staff/settings", new { name = "Tōka Kaiseki", timeZone = "Europe/Lisbon" }, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var settings = await client.GetFromJsonAsync<SettingsBody>("/api/staff/settings", Ct);
+        settings!.Name.ShouldBe("Tōka Kaiseki");
+        settings.TimeZone.ShouldBe("Europe/Lisbon");
+        (await client.PutAsJsonAsync("/api/staff/settings", new { name = "Tōka", timeZone = "Europe/Amsterdam" }, Ct)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task A_time_zone_must_be_a_real_iana_zone()
+    {
+        var client = await api.CreateStaffClientAsync(StaffRole.Manager);
+
+        var response = await client.PutAsJsonAsync("/api/staff/settings", new { name = "Tōka", timeZone = "Mars/Olympus_Mons" }, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Errors!.Keys.ShouldContain("timeZone");
+    }
+
+    [Fact]
     public async Task Changing_an_unknown_vat_category_is_not_found()
     {
         var client = await api.CreateStaffClientAsync(StaffRole.Manager);

@@ -6,7 +6,8 @@
     "book": "Book a table",
     "order": "Order",
     "catering": "Catering",
-    "switchLanguage": "日本語"
+    "switchLanguage": "日本語",
+    "skip": "Skip to content"
   },
   "home": {
     "seasonLabel": "Current micro-season",
@@ -36,5 +37,9 @@
     "contact": "Reservations: reservations@toka.test",
     "fiction": "Tōka is a fictional restaurant, built as a software portfolio project.",
     "staff": "Staff sign-in"
+  },
+  "theme": {
+    "toLight": "Use light theme",
+    "toDark": "Use dark theme"
   }
 }

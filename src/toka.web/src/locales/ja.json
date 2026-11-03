@@ -6,7 +6,8 @@
     "book": "ご予約",
     "order": "お持ち帰り・配達",
     "catering": "ケータリング",
-    "switchLanguage": "English"
+    "switchLanguage": "English",
+    "skip": "本文へ移動"
   },
   "home": {
     "seasonLabel": "ただいまの候",
@@ -36,5 +37,9 @@
     "contact": "ご予約：reservations@toka.test",
     "fiction": "灯花は、ソフトウェアのポートフォリオのために作られた架空の料理店です。",
     "staff": "スタッフ用ログイン"
+  },
+  "theme": {
+    "toLight": "ライトテーマにする",
+    "toDark": "ダークテーマにする"
   }
 }

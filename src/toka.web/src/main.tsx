@@ -14,6 +14,9 @@ import { createRoot } from 'react-dom/client'
 import { App } from './app/App'
 import { createQueryClient } from './app/queryClient'
 import { createAppRouter } from './app/router'
+import { applyStoredTheme } from './app/theme'
+
+applyStoredTheme()
 
 const router = createAppRouter()
 

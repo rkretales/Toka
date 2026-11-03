@@ -1,11 +1,14 @@
 import { Link, Navigate, Outlet, useNavigate } from '@tanstack/react-router'
 import { LogOut } from 'lucide-react'
+import { useState } from 'react'
+import { ThemeToggle } from '../app/ThemeToggle'
 import { useSignOut, useStaffMember } from './auth'
 
 export function StaffLayout() {
   const me = useStaffMember()
   const signOut = useSignOut()
   const navigate = useNavigate()
+  const [today] = useState(() => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()))
 
   if (me.isPending) {
     return (
@@ -38,7 +41,9 @@ export function StaffLayout() {
         </ul>
       </nav>
       <div className="flex min-w-0 flex-col">
-        <header className="flex h-12 items-center justify-end gap-4 border-b border-rule px-4">
+        <header className="flex h-12 items-center gap-4 border-b border-rule px-4">
+          <p className="tabular mr-auto font-medium">{today}</p>
+          <ThemeToggle labels={{ toLight: 'Use light theme', toDark: 'Use dark theme' }} />
           <p className="text-right leading-tight">
             <span className="block font-medium">{me.data.name}</span>
             <span className="block text-s-xs text-muted">{me.data.role}</span>

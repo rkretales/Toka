@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Mvc;
+
 namespace Toka.Api.Platform.Errors;
 
 internal static class ProblemDetailsSetup
@@ -11,11 +13,20 @@ internal static class ProblemDetailsSetup
         {
             context.ProblemDetails.Instance ??= context.HttpContext.Request.Path;
             context.ProblemDetails.Extensions.TryAdd("traceId", context.HttpContext.TraceIdentifier);
-            if (context.ProblemDetails is HttpValidationProblemDetails)
-            {
-                context.ProblemDetails.Extensions.TryAdd("code", "validation.failed");
-            }
+            context.ProblemDetails.Extensions.TryAdd("code", DefaultCode(context.ProblemDetails));
         });
+
+    /// <summary>Problems raised by the framework (unknown route, unhandled exception) still get a stable code.</summary>
+    private static string DefaultCode(ProblemDetails problem) => problem switch
+    {
+        HttpValidationProblemDetails => "validation.failed",
+        { Status: StatusCodes.Status401Unauthorized } => "auth.required",
+        { Status: StatusCodes.Status403Forbidden } => "auth.forbidden",
+        { Status: StatusCodes.Status404NotFound } => "http.not_found",
+        { Status: StatusCodes.Status405MethodNotAllowed } => "http.method_not_allowed",
+        { Status: >= 500 } => "server.error",
+        { Status: var status } => $"http.{status}",
+    };
 
     public static WebApplication UseTokaProblemDetails(this WebApplication app)
     {

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,7 @@ namespace Toka.Api.Features.Staff;
 
 public static class StaffEndpoints
 {
-    public sealed record LoginRequest(string Email, string Password);
+    public sealed record LoginRequest([property: Required, EmailAddress] string Email, [property: Required] string Password);
 
     public sealed record StaffMember(string Name, string Email, string Role);
 
@@ -34,6 +35,8 @@ public static class StaffEndpoints
         var user = await users.FindByEmailAsync(request.Email);
         if (user is null)
         {
+            // Hash anyway so an unknown address takes as long as a wrong password.
+            users.PasswordHasher.HashPassword(new StaffUser { DisplayName = "" }, request.Password);
             return InvalidCredentials();
         }
 
@@ -78,8 +81,11 @@ public static class StaffEndpoints
             return TypedResults.Unauthorized();
         }
 
+        // Every User has exactly one Role; the seeder and user management keep it that way.
         var roles = await users.GetRolesAsync(user);
-        return TypedResults.Ok(new StaffMember(user.DisplayName, user.Email!, roles.Single()));
+        return roles is [var role]
+            ? TypedResults.Ok(new StaffMember(user.DisplayName, user.Email!, role))
+            : Problems.Problem(StatusCodes.Status403Forbidden, "auth.no_role", "Your account has no role. Ask a manager to assign one.");
     }
 
     private static async Task<Ok<List<StaffMember>>> ListUsersAsync(TokaDbContext db, CancellationToken ct)

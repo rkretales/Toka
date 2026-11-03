@@ -25,6 +25,13 @@ public sealed class MoneyTests
     }
 
     [Fact]
+    public void Comparing_amounts_in_different_currencies_is_a_programming_error()
+    {
+        Should.Throw<InvalidOperationException>(() => Money.Eur(5m) < new Money(1m, "USD"));
+        Should.Throw<InvalidOperationException>(() => Money.Eur(1m) < new Money(5m, "USD"));
+    }
+
+    [Fact]
     public void Summing_no_amounts_gives_zero_in_the_requested_currency()
     {
         Array.Empty<Money>().Sum("EUR").ShouldBe(Money.Zero("EUR"));

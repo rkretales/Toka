@@ -7,7 +7,7 @@ namespace Toka.Api.Features.Staff;
 
 public static class StaffAuthentication
 {
-    public static IServiceCollection AddStaffAuthentication(this IServiceCollection services)
+    public static IServiceCollection AddStaffAuthentication(this IServiceCollection services, IHostEnvironment environment)
     {
         services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
         services.AddStaffIdentity().AddSignInManager();
@@ -17,7 +17,8 @@ public static class StaffAuthentication
             options.Cookie.Name = "toka.staff";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Strict;
-            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+            // Local Aspire and tests run over http; anywhere else the cookie is HTTPS-only, even behind a TLS-terminating proxy.
+            options.Cookie.SecurePolicy = environment.IsProduction() ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
             options.ExpireTimeSpan = TimeSpan.FromHours(12);
             options.SlidingExpiration = true;
 

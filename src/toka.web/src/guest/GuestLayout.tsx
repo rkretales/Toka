@@ -1,5 +1,6 @@
 import { Link, Outlet } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
+import { ThemeToggle } from '../app/ThemeToggle'
 
 const navItems = [
   { to: '/menu', key: 'nav.menu' },
@@ -14,7 +15,7 @@ export function GuestLayout() {
   return (
     <div data-region="guest" className="min-h-dvh bg-paper text-ink">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:bg-paper focus:px-3 focus:py-2">
-        Skip to content
+        {t('nav.skip')}
       </a>
       <header className="mx-auto grid max-w-6xl grid-cols-12 items-baseline gap-x-6 px-6 pt-8 pb-6 md:px-10">
         <Link to="/" aria-label={t('nav.home')} className="col-span-12 flex items-baseline gap-3 md:col-span-4">
@@ -65,7 +66,8 @@ export function GuestLayout() {
         <div className="grid grid-cols-12 gap-x-6 gap-y-3">
           <p className="col-span-12 md:col-span-5">{t('footer.contact')}</p>
           <p className="col-span-12 md:col-span-5">{t('footer.fiction')}</p>
-          <p className="col-span-12 md:col-span-2 md:text-right">
+          <p className="col-span-12 flex items-center gap-4 md:col-span-2 md:justify-end">
+            <ThemeToggle labels={{ toLight: t('theme.toLight'), toDark: t('theme.toDark') }} />
             <Link to="/staff/sign-in" className="underline underline-offset-4 hover:text-ink">
               {t('footer.staff')}
             </Link>

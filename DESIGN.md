@@ -28,7 +28,7 @@ This file is the single source of truth for how Tōka looks. If CSS or component
 
 **Signature move: the Micro-season masthead.** The guest home page opens on the current Micro-season, one of the 72 *kō* of the traditional calendar.
 - It is set vertically in Japanese, for example 「楓蔦黄」.
-- It sits beside its English reading ("Maple and ivy turn yellow") and the dates it covers.
+- It sits beside its English reading ("Maple leaves and ivy turn yellow") and the dates it covers.
 - The kaiseki menu is introduced beneath it.
 - It changes about every five days, so the site is visibly tied to the calendar without any imagery.
 
