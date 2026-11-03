@@ -51,6 +51,7 @@ public sealed class BookingMaker(
     CapacityClaims claims,
     IPaymentProvider payments,
     BookingEmails emails,
+    IFloorNotifier floor,
     TimeProvider time)
 {
     /// <summary>How long an unpaid Booking holds its capacity (R18).</summary>
@@ -125,6 +126,7 @@ public sealed class BookingMaker(
             await emails.SendConfirmationAsync(booking, ct);
         }
 
+        await floor.BookingsChangedAsync(ct);
         return BookingOutcome.Made(booking, manageToken);
     }
 

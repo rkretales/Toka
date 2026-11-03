@@ -24,6 +24,7 @@ public sealed class BookingChanges(
     IPaymentProvider payments,
     BookingEmails emails,
     RestaurantClock clock,
+    IFloorNotifier floor,
     TimeProvider time)
 {
     private static readonly BookingStatus[] Changeable = [BookingStatus.Confirmed, BookingStatus.PendingPayment];
@@ -120,6 +121,7 @@ public sealed class BookingChanges(
         if (moves)
         {
             await emails.SendChangedAsync(changed, ct);
+            await floor.BookingsChangedAsync(ct);
         }
 
         return new ChangeOutcome(changed, depositChange, topUp, null, false);
@@ -155,6 +157,7 @@ public sealed class BookingChanges(
         }
 
         await emails.SendCancellationAsync(cancelled, refund, ct);
+        await floor.BookingsChangedAsync(ct); // freed capacity may let a Waitlist guest in (R23)
         return new CancelOutcome(cancelled, refund);
     }
 

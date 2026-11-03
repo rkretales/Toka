@@ -97,6 +97,7 @@ public sealed partial class BookingLapseSweeper(IServiceScopeFactory scopes, Tim
                 if (lapsed > 0)
                 {
                     LogLapsed(logger, lapsed);
+                    await scope.ServiceProvider.GetRequiredService<IFloorNotifier>().BookingsChangedAsync(stoppingToken);
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

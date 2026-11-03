@@ -18,6 +18,25 @@ public sealed class FloorHub : Hub
     public const string Path = "/hubs/floor";
 }
 
+/// <summary>Pushes "something changed" to open host screens; best effort, the change is already saved.</summary>
+public sealed partial class FloorNotifier(IHubContext<FloorHub> hub, ILogger<FloorNotifier> logger) : IFloorNotifier
+{
+    public async Task BookingsChangedAsync(CancellationToken ct)
+    {
+        try
+        {
+            await FloorEndpoints.FloorChanged(hub, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogFailed(logger, ex);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not notify host screens of a booking change")]
+    private static partial void LogFailed(ILogger logger, Exception exception);
+}
+
 /// <summary>The host stand: the day's Bookings on the floor plan, arrivals, Walk-ins and No-shows (R21, R24, R26).</summary>
 public static class FloorEndpoints
 {

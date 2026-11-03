@@ -38,6 +38,7 @@ builder.Services.AddScoped<BookingEmails>();
 builder.Services.AddScoped<BookingChanges>();
 builder.Services.AddScoped<DuplicateBookings>();
 builder.Services.AddScoped<WalkIns>();
+builder.Services.AddScoped<IFloorNotifier, FloorNotifier>();
 builder.Services.AddTokaEmail(builder.Configuration);
 builder.Services.AddScoped<IPaymentProvider, SimulatedPaymentProvider>();
 builder.Services.AddScoped<IPaymentHandler, BookingDepositHandler>();
@@ -62,6 +63,7 @@ app.MapAvailabilityEndpoints();
 app.MapBookingEndpoints();
 app.MapPaymentEndpoints();
 app.MapFloorEndpoints();
+app.MapWaitlistEndpoints();
 
 app.Run();
 
