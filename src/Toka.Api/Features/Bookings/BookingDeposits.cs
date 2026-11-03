@@ -5,16 +5,24 @@ using Toka.Api.Platform.Data;
 namespace Toka.Api.Features.Bookings;
 
 /// <summary>A paid Deposit confirms its Booking, unless the hold has already lapsed (R18).</summary>
-public sealed class BookingDepositHandler(TokaDbContext db, TimeProvider time) : IPaymentHandler
+public sealed class BookingDepositHandler(TokaDbContext db, BookingEmails emails, TimeProvider time) : IPaymentHandler
 {
     public PaymentPurpose Purpose => PaymentPurpose.BookingDeposit;
 
     public async Task<PaymentAcceptance> OnApprovedAsync(Payment payment, CancellationToken ct)
     {
         var booking = await db.Bookings.SingleAsync(b => b.Id == payment.SubjectId, ct);
+        if (booking.Status is BookingStatus.Confirmed)
+        {
+            // A top-up after a larger party (R20).
+            booking.DepositPaid += payment.Amount;
+            await db.SaveChangesAsync(ct);
+            return PaymentAcceptance.Accepted;
+        }
+
         if (booking.Status != BookingStatus.PendingPayment)
         {
-            return booking.Status == BookingStatus.Lapsed ? PaymentAcceptance.TooLate : PaymentAcceptance.Accepted;
+            return PaymentAcceptance.TooLate;
         }
 
         if (time.GetUtcNow() > booking.PaymentDueBy)
@@ -27,6 +35,7 @@ public sealed class BookingDepositHandler(TokaDbContext db, TimeProvider time) :
         booking.DepositPaid += payment.Amount;
         booking.PaymentDueBy = null;
         await db.SaveChangesAsync(ct);
+        await emails.SendConfirmationAsync(booking, ct);
         return PaymentAcceptance.Accepted;
     }
 }

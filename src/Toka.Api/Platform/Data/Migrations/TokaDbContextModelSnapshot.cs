@@ -313,6 +313,11 @@ namespace Toka.Api.Platform.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("payment_due_by");
 
+                    b.Property<string>("ProtectedManageToken")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("protected_manage_token");
+
                     b.Property<string>("Reference")
                         .IsRequired()
                         .HasMaxLength(12)

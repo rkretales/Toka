@@ -26,4 +26,8 @@ public sealed class RestaurantClock(TimeProvider time, TokaDbContext db)
         TimeZoneInfo.ConvertTime(time.GetUtcNow(), await TimeZoneAsync(ct)).DateTime;
 
     public async Task<DateOnly> TodayAsync(CancellationToken ct) => DateOnly.FromDateTime(await LocalNowAsync(ct));
+
+    /// <summary>An instant as the restaurant's wall-clock time.</summary>
+    public async Task<DateTime> LocalAsync(DateTimeOffset instant, CancellationToken ct) =>
+        TimeZoneInfo.ConvertTime(instant, await TimeZoneAsync(ct)).DateTime;
 }

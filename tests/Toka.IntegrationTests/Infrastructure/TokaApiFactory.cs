@@ -7,6 +7,7 @@ using Npgsql;
 using Testcontainers.PostgreSql;
 using Toka.Api.Features.Staff;
 using Toka.Api.Platform.Data;
+using Toka.Api.Platform.Email;
 
 namespace Toka.IntegrationTests.Infrastructure;
 
@@ -25,6 +26,9 @@ public sealed class TokaApiFactory : WebApplicationFactory<Program>, IAsyncLifet
 
     /// <summary>The clock the API reads. Starts at a fixed instant; tests move it explicitly.</summary>
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 11, 3, 9, 0, 0, TimeSpan.Zero));
+
+    /// <summary>Every email the API sent, instead of SMTP.</summary>
+    public InMemoryEmailSender Emails { get; } = new();
 
     public async ValueTask InitializeAsync()
     {
@@ -60,6 +64,8 @@ public sealed class TokaApiFactory : WebApplicationFactory<Program>, IAsyncLifet
         {
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<IEmailSender>(Emails);
         });
     }
 

@@ -104,6 +104,9 @@ public sealed class Booking
     /// <summary>SHA-256 of the Manage Link token; the token itself is only ever sent to the guest.</summary>
     public string ManageTokenHash { get; set; } = "";
 
+    /// <summary>The token encrypted with Data Protection, so a later email (after payment) can carry the link again.</summary>
+    public string ProtectedManageToken { get; set; } = "";
+
     public Guid? DepositPaymentId { get; set; }
 }
 

@@ -9,6 +9,7 @@ using Toka.Api.Features.Payments;
 using Toka.Api.Features.Settings;
 using Toka.Api.Features.Staff;
 using Toka.Api.Platform.Data;
+using Toka.Api.Platform.Email;
 using Toka.Api.Platform.Errors;
 using Toka.Api.Platform.Security;
 
@@ -31,6 +32,10 @@ builder.Services.AddScoped<Availability>();
 builder.Services.AddScoped<BookingMaker>();
 builder.Services.AddScoped<RestaurantSettingsReader>();
 builder.Services.AddScoped<ManagedBookings>();
+builder.Services.AddScoped<CapacityClaims>();
+builder.Services.AddScoped<BookingEmails>();
+builder.Services.AddScoped<BookingChanges>();
+builder.Services.AddTokaEmail(builder.Configuration);
 builder.Services.AddScoped<IPaymentProvider, SimulatedPaymentProvider>();
 builder.Services.AddScoped<IPaymentHandler, BookingDepositHandler>();
 builder.Services.AddHostedService<BookingLapseSweeper>();

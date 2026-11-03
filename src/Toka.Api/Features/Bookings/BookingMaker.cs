@@ -1,7 +1,4 @@
 using System.Security.Cryptography;
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
-using NpgsqlTypes;
 using Toka.Api.Common;
 using Toka.Api.Features.Menu;
 using Toka.Api.Features.Payments;
@@ -27,7 +24,7 @@ public sealed record BookingDraft(
     string Notes,
     bool ByStaff);
 
-/// <summary>Why a Booking was not made.</summary>
+/// <summary>Why a Booking was not made or changed.</summary>
 public enum BookingRefusal
 {
     NotAStartTime,
@@ -46,12 +43,15 @@ public sealed record BookingOutcome(Booking? Booking, string? ManageToken, Booki
     public static BookingOutcome Refused(BookingRefusal refusal) => new(null, null, refusal);
 }
 
-/// <summary>
-/// Makes a Booking: checks the rules, then claims capacity inside one transaction. Tables and Tatami
-/// Rooms are claimed by inserting assignments that the exclusion constraint may refuse; Counter
-/// seats are counted while the Seating row is locked (ADR 0002).
-/// </summary>
-public sealed class BookingMaker(TokaDbContext db, Availability availability, RestaurantClock clock, IPaymentProvider payments, TimeProvider time)
+/// <summary>Makes a Booking: checks the rules, then claims capacity and requests any Deposit in one transaction.</summary>
+public sealed class BookingMaker(
+    TokaDbContext db,
+    Availability availability,
+    RestaurantClock clock,
+    CapacityClaims claims,
+    IPaymentProvider payments,
+    BookingEmails emails,
+    TimeProvider time)
 {
     /// <summary>How long an unpaid Booking holds its capacity (R18).</summary>
     public static readonly TimeSpan PaymentWindow = TimeSpan.FromMinutes(15);
@@ -60,29 +60,21 @@ public sealed class BookingMaker(TokaDbContext db, Availability availability, Re
 
     public async Task<BookingOutcome> MakeAsync(BookingDraft draft, CancellationToken ct)
     {
-        var schedule = await availability.ScheduleAsync(draft.Date, ct);
-        var slot = schedule.FindSlot(draft.Date, draft.Time, draft.Area);
-        if (slot is null)
+        var placed = await PlaceAsync(draft.Area, draft.Date, draft.Time, draft.PartySize, draft.Allergies, draft.ByStaff, ct);
+        if (placed.Refusal is { } refusal)
         {
-            return BookingOutcome.Refused(BookingRefusal.NotAStartTime);
+            return BookingOutcome.Refused(refusal);
         }
 
-        var startsAt = Availability.ToInstant(draft.Date, draft.Time, await clock.TimeZoneAsync(ct));
         var now = time.GetUtcNow();
-        var broken = BookingRules.Check(new BookingRequestFacts(draft.Area, draft.PartySize, startsAt, draft.Allergies, draft.ByStaff), now);
-        if (broken.Count > 0)
-        {
-            return BookingOutcome.Refused(ToRefusal(broken[0]));
-        }
-
         var deposit = DepositPolicy.For(draft.Area, draft.PartySize);
         var (manageToken, manageTokenHash) = ManageTokens.Issue();
         var booking = new Booking
         {
             Reference = NewReference(),
             Area = draft.Area,
-            StartsAt = startsAt,
-            EndsAt = startsAt + slot.Length,
+            StartsAt = placed.StartsAt,
+            EndsAt = placed.EndsAt,
             PartySize = draft.PartySize,
             Status = deposit > 0 ? BookingStatus.PendingPayment : BookingStatus.Confirmed,
             GuestName = draft.GuestName,
@@ -96,117 +88,61 @@ public sealed class BookingMaker(TokaDbContext db, Availability availability, Re
             Notes = draft.Notes,
             MadeByStaff = draft.ByStaff,
             DepositDue = deposit,
-            DepositLockAt = DepositPolicy.LockFor(startsAt),
+            DepositLockAt = DepositPolicy.LockFor(placed.StartsAt),
             PaymentDueBy = deposit > 0 ? now + PaymentWindow : null,
             CreatedAt = now,
             ManageTokenHash = manageTokenHash,
+            ProtectedManageToken = emails.Protect(manageToken),
         };
 
-        // Aspire turns on connection-retry; a transaction must then run as one retriable unit.
-        var strategy = db.Database.CreateExecutionStrategy();
-        var claimed = await strategy.ExecuteAsync(async cancellation =>
+        var claimed = await db.InTransactionAsync(async (transaction, cancellation) =>
         {
             db.ChangeTracker.Clear();
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
             db.Bookings.Add(booking);
             await db.SaveChangesAsync(cancellation);
-
-            var ok = draft.Area == Area.Counter
-                ? await ClaimCounterSeatsAsync(booking, cancellation)
-                : await ClaimResourcesAsync(booking, transaction, cancellation);
-            if (ok)
+            if (!await claims.ClaimAsync(booking, transaction, cancellation))
             {
-                if (deposit > 0)
-                {
-                    var payment = await payments.RequestAsync(PaymentPurpose.BookingDeposit, booking.Id, deposit, $"Deposit for booking {booking.Reference}", cancellation);
-                    booking.DepositPaymentId = payment.Id;
-                    await db.SaveChangesAsync(cancellation);
-                }
-
-                await transaction.CommitAsync(cancellation);
-            }
-            else
-            {
-                await transaction.RollbackAsync(cancellation);
-                db.ChangeTracker.Clear();
+                return false;
             }
 
-            return ok;
+            if (deposit > 0)
+            {
+                var payment = await payments.RequestAsync(PaymentPurpose.BookingDeposit, booking.Id, deposit, $"Deposit for booking {booking.Reference}", cancellation);
+                booking.DepositPaymentId = payment.Id;
+                await db.SaveChangesAsync(cancellation);
+            }
+
+            return true;
         }, ct);
 
-        return claimed ? BookingOutcome.Made(booking, manageToken) : BookingOutcome.Refused(BookingRefusal.CapacityTaken);
+        if (!claimed)
+        {
+            return BookingOutcome.Refused(BookingRefusal.CapacityTaken);
+        }
+
+        if (booking.Status == BookingStatus.Confirmed)
+        {
+            await emails.SendConfirmationAsync(booking, ct);
+        }
+
+        return BookingOutcome.Made(booking, manageToken);
     }
 
-    /// <summary>Counter: lock the Seating row, then count; concurrent bookings queue behind the lock.</summary>
-    private async Task<bool> ClaimCounterSeatsAsync(Booking booking, CancellationToken ct)
+    public sealed record Placement(DateTimeOffset StartsAt, DateTimeOffset EndsAt, BookingRefusal? Refusal);
+
+    /// <summary>Where a Booking would sit in time, or why it cannot: shared by making and changing Bookings.</summary>
+    public async Task<Placement> PlaceAsync(Area area, DateOnly date, TimeOnly start, int partySize, Allergens allergies, bool byStaff, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO counter_seatings (starts_at) VALUES ({booking.StartsAt}) ON CONFLICT DO NOTHING", ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM counter_seatings WHERE starts_at = {booking.StartsAt} FOR UPDATE", ct);
-        var taken = await db.Bookings
-            .Where(b => b.Area == Area.Counter && b.StartsAt == booking.StartsAt && b.Id != booking.Id && Booking.Holding.Contains(b.Status))
-            .SumAsync(b => b.PartySize, ct);
-        return taken + booking.PartySize <= CounterSeating.Seats;
-    }
-
-    /// <summary>
-    /// Tables and Tatami Rooms: try the smallest that fits first; the exclusion constraint refuses one
-    /// already taken, and a savepoint lets us try the next. A host's large party takes several Tables.
-    /// </summary>
-    private async Task<bool> ClaimResourcesAsync(Booking booking, Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction, CancellationToken ct)
-    {
-        var occupied = new NpgsqlRange<DateTime>(booking.StartsAt.UtcDateTime, true, booking.EndsAt.UtcDateTime, false);
-        var resources = await db.Resources.AsNoTracking().Where(r => r.Area == booking.Area).ToListAsync(ct);
-
-        var single = resources.Where(r => r.Seats >= booking.PartySize).OrderBy(r => r.Seats).ThenBy(r => r.Code).ToList();
-        foreach (var resource in single)
+        var schedule = await availability.ScheduleAsync(date, ct);
+        var slot = schedule.FindSlot(date, start, area);
+        if (slot is null)
         {
-            if (await TryAssignAsync(booking, resource, occupied, transaction, ct))
-            {
-                return true;
-            }
+            return new Placement(default, default, BookingRefusal.NotAStartTime);
         }
 
-        if (!booking.MadeByStaff || booking.Area != Area.DiningRoom)
-        {
-            return false;
-        }
-
-        // Hosts combine Tables for parties larger than any one Table, largest Tables first.
-        var seated = 0;
-        foreach (var resource in resources.OrderByDescending(r => r.Seats).ThenBy(r => r.Code))
-        {
-            if (seated >= booking.PartySize)
-            {
-                break;
-            }
-
-            if (await TryAssignAsync(booking, resource, occupied, transaction, ct))
-            {
-                seated += resource.Seats;
-            }
-        }
-
-        return seated >= booking.PartySize;
-    }
-
-    private async Task<bool> TryAssignAsync(
-        Booking booking, Resource resource, NpgsqlRange<DateTime> occupied, Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction, CancellationToken ct)
-    {
-        var savepoint = $"assign_{resource.Code}";
-        await transaction.CreateSavepointAsync(savepoint, ct);
-        var assignment = new BookingAssignment { BookingId = booking.Id, ResourceId = resource.Id, Occupied = occupied };
-        db.BookingAssignments.Add(assignment);
-        try
-        {
-            await db.SaveChangesAsync(ct);
-            return true;
-        }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ExclusionViolation })
-        {
-            await transaction.RollbackToSavepointAsync(savepoint, ct);
-            db.Entry(assignment).State = EntityState.Detached;
-            return false;
-        }
+        var startsAt = Availability.ToInstant(date, start, await clock.TimeZoneAsync(ct));
+        var broken = BookingRules.Check(new BookingRequestFacts(area, partySize, startsAt, allergies, byStaff), time.GetUtcNow());
+        return new Placement(startsAt, startsAt + slot.Length, broken.Count > 0 ? ToRefusal(broken[0]) : null);
     }
 
     private static BookingRefusal ToRefusal(BookingRule rule) => rule switch

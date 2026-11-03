@@ -42,6 +42,8 @@ public static class BookingEndpoints
     {
         routes.MapPost("/api/bookings", CreateAsync).WithTags("Bookings").AllowAnonymous();
         routes.MapGet("/api/bookings/manage/{token}", GetManagedAsync).WithTags("Bookings").AllowAnonymous();
+        routes.MapPatch("/api/bookings/manage/{token}", ChangeAsync).WithTags("Bookings").AllowAnonymous();
+        routes.MapDelete("/api/bookings/manage/{token}", CancelAsync).WithTags("Bookings").AllowAnonymous();
         return routes;
     }
 
@@ -101,6 +103,59 @@ public static class BookingEndpoints
         Money DepositPaid,
         DateTimeOffset DepositLockAt,
         Guid? PaymentId);
+
+    public sealed record ChangeRequest(
+        DateOnly? Date,
+        [property: RegularExpression(@"^\d{2}:\d{2}$")] string? Time,
+        [property: Range(1, 12)] int? PartySize,
+        [property: StringLength(60)] string? Occasion,
+        [property: StringLength(500)] string? DietaryNotes,
+        [property: StringLength(200)] string? SeatingPreference);
+
+    public sealed record DepositChangeResponse(Money Due, Money Refund);
+
+    public sealed record ChangeResponse(BookingStatus Status, DateTimeOffset StartsAt, int PartySize, DepositChangeResponse DepositChange, Guid? PaymentId);
+
+    public sealed record CancelResponse(BookingStatus Status, Money Refunded);
+
+    private static async Task<IResult> ChangeAsync(string token, ChangeRequest request, ManagedBookings managed, BookingChanges changes, RestaurantSettingsReader settings, CancellationToken ct)
+    {
+        if (await managed.FindAsync(token, ct) is not { } booking)
+        {
+            return ManagedBookings.NotFound();
+        }
+
+        var time = request.Time is null ? (TimeOnly?)null : TimeOnly.ParseExact(request.Time, "HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        var outcome = await changes.ChangeAsync(booking, new BookingChange(request.Date, time, request.PartySize, request.Occasion, request.DietaryNotes, request.SeatingPreference), ct);
+        if (outcome.NotChangeable)
+        {
+            return Problems.Conflict("booking.not_changeable", "This booking can no longer be changed online. Please call us.");
+        }
+
+        if (outcome.Booking is not { } changed)
+        {
+            return Refused(outcome.Refusal!.Value);
+        }
+
+        var currency = await settings.CurrencyAsync(ct);
+        return TypedResults.Ok(new ChangeResponse(changed.Status, changed.StartsAt, changed.PartySize,
+            new DepositChangeResponse(new Money(outcome.DepositChange.Due, currency), new Money(outcome.DepositChange.Refund, currency)), outcome.TopUpPaymentId));
+    }
+
+    private static async Task<IResult> CancelAsync(string token, ManagedBookings managed, BookingChanges changes, RestaurantSettingsReader settings, CancellationToken ct)
+    {
+        if (await managed.FindAsync(token, ct) is not { } booking)
+        {
+            return ManagedBookings.NotFound();
+        }
+
+        if (await changes.CancelAsync(booking, ct) is not { } outcome)
+        {
+            return Problems.Conflict("booking.not_changeable", "This booking can no longer be cancelled online.");
+        }
+
+        return TypedResults.Ok(new CancelResponse(outcome.Booking.Status, new Money(outcome.Refunded, await settings.CurrencyAsync(ct))));
+    }
 
     private static async Task<IResult> GetManagedAsync(string token, ManagedBookings managed, RestaurantSettingsReader settings, CancellationToken ct)
     {
