@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <UserSecretsId>toka-migrations-0b7d3a91</UserSecretsId>
+    <!-- The API project's appsettings.json flows in through the reference; both only set log levels. -->
+    <ErrorOnDuplicatePublishOutputFiles>false</ErrorOnDuplicatePublishOutputFiles>
   </PropertyGroup>
 
   <ItemGroup>

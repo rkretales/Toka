@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Scalar.AspNetCore;
 using Toka.Api.Features.Bookings;
 using Toka.Api.Features.Catering;
 using Toka.Api.Features.Reporting;
@@ -67,8 +68,11 @@ builder.Services.AddScoped<IPaymentHandler, CateringDepositHandler>();
 builder.Services.AddScoped<IPaymentHandler, CateringBalanceHandler>();
 builder.Services.AddScoped<IExpiringHolds, QuoteExpiry>();
 
+builder.Services.AddOpenApi();
+
 var app = builder.Build();
 
+app.UseSecurityHeaders();
 app.UseTokaProblemDetails();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -99,6 +103,13 @@ app.MapQuoteEndpoints();
 app.MapReportingEndpoints();
 app.MapHub<OrderTrackingHub>(OrderTrackingHub.Path).AllowAnonymous();
 app.MapHub<KitchenHub>(KitchenHub.Path).RequireAuthorization(StaffPolicies.Kitchen);
+app.MapOpenApi();
+if (app.Environment.IsDevelopment())
+{
+    app.MapScalarApiReference();
+}
+
+app.MapWebApp();
 
 app.Run();
 
