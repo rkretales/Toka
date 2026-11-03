@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.DataProtection;
+using Toka.Api.Common;
 using Toka.Api.Features.Settings;
 using Toka.Api.Platform.Email;
 
@@ -77,7 +78,7 @@ public sealed partial class CateringEmails(IEmailSender sender, EmailOptions opt
             : e.EventDate.ToString("dddd d MMMM yyyy", CultureInfo.InvariantCulture);
 
     private async Task<string> MoneyAsync(decimal amount, CancellationToken ct) =>
-        Common.MoneyExtensions.ToDisplay(new Common.Money(amount, await settings.CurrencyAsync(ct)));
+        new Common.Money(amount, await settings.CurrencyAsync(ct)).ToDisplay();
 
     private async Task SendSafelyAsync(EmailMessage message, CancellationToken ct)
     {

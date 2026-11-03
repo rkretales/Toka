@@ -15,6 +15,8 @@ public enum QuoteRefusal
     NotFound,
     WrongStatus,
     InvalidLine,
+    TooLate,
+    Anonymised,
 }
 
 public sealed record QuoteOutcome(QuoteVersion? Version, CateringEvent? Event, QuoteRefusal? Refusal, string? Problem = null);
@@ -45,6 +47,18 @@ public sealed class CateringQuotes(TokaDbContext db, DishCosts costs, Restaurant
                 return false;
             }
 
+            if (!CateringRules.CanQuote(cateringEvent.StartsAt, time.GetUtcNow()))
+            {
+                outcome = new QuoteOutcome(null, cateringEvent, QuoteRefusal.TooLate);
+                return false;
+            }
+
+            if (cateringEvent.GuestEmail.Length == 0)
+            {
+                outcome = new QuoteOutcome(null, cateringEvent, QuoteRefusal.Anonymised);
+                return false;
+            }
+
             var (lines, problem) = await PriceAsync(requested, cancellation);
             if (problem is not null)
             {
@@ -60,7 +74,8 @@ public sealed class CateringQuotes(TokaDbContext db, DishCosts costs, Restaurant
             }
 
             // A deposit asked for against the old Version must not confirm the new one.
-            await ExpirePendingDepositAsync(cateringEvent, cancellation);
+            await ExpirePendingAsync(cateringEvent.DepositPaymentId, cancellation);
+            cateringEvent.DepositPaymentId = null;
             cateringEvent.Status = CateringStatus.Quoted;
             var version = await AddVersionAsync(cateringEvent, lines!, note, cancellation);
             outcome = new QuoteOutcome(version, cateringEvent, null);
@@ -96,13 +111,13 @@ public sealed class CateringQuotes(TokaDbContext db, DishCosts costs, Restaurant
     public Task<QuoteVersion?> LatestAsync(Guid eventId, CancellationToken ct) =>
         db.QuoteVersions.Where(v => v.EventId == eventId).OrderByDescending(v => v.Number).FirstOrDefaultAsync(ct);
 
-    public async Task ExpirePendingDepositAsync(CateringEvent cateringEvent, CancellationToken ct)
+    /// <summary>Withdraws a payment request that has not been paid; an approved one is left alone.</summary>
+    public async Task ExpirePendingAsync(Guid? paymentId, CancellationToken ct)
     {
-        if (cateringEvent.DepositPaymentId is { } pending && cateringEvent.DepositPaid == 0)
+        if (paymentId is { } pending)
         {
             await db.Payments.Where(p => p.Id == pending && p.Status == Payments.PaymentStatus.Pending)
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, Payments.PaymentStatus.Expired), ct);
-            cateringEvent.DepositPaymentId = null;
         }
     }
 
@@ -117,7 +132,7 @@ public sealed class CateringQuotes(TokaDbContext db, DishCosts costs, Restaurant
             Guests = cateringEvent.Guests,
             Note = note,
             SentAt = now,
-            ExpiresAt = CateringRules.QuoteExpiresAt(now),
+            ExpiresAt = CateringRules.QuoteExpiresAt(now, cateringEvent.StartsAt),
         };
         version.AddLines(lines);
         db.QuoteVersions.Add(version);
@@ -135,7 +150,7 @@ public sealed class CateringQuotes(TokaDbContext db, DishCosts costs, Restaurant
         var currency = await settings.CurrencyAsync(ct);
         var rates = await db.VatCategories.AsNoTracking().ToDictionaryAsync(c => c.Code, c => c.RatePercent, ct);
         var packageIds = requested.Where(r => r.PackageId is not null).Select(r => r.PackageId!.Value).ToList();
-        var packages = await db.CateringPackages.AsNoTracking().Where(p => packageIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
+        var packages = await db.CateringPackages.AsNoTracking().Where(p => packageIds.Contains(p.Id) && !p.IsArchived).ToDictionaryAsync(p => p.Id, ct);
         var dishCosts = await costs.OnAsync([.. packages.Values.SelectMany(p => p.DishIds).Distinct()], await clock.TodayAsync(ct), ct);
 
         var lines = new List<SaleLine>();
@@ -150,7 +165,7 @@ public sealed class CateringQuotes(TokaDbContext db, DishCosts costs, Restaurant
             {
                 if (!packages.TryGetValue(packageId, out var package))
                 {
-                    return (null, "One of the packages does not exist.");
+                    return (null, "One of the packages does not exist or is no longer offered.");
                 }
 
                 // A Package is costed only when every Dish in it has a Recipe; a partial cost would flatter the margin.

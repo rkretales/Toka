@@ -51,7 +51,10 @@ public static class QuoteEndpoints
 
     public sealed record Cancelled(Money Refunded);
 
-    public sealed record StatusRequest([property: Required] string Status);
+    public sealed record StatusRequest(CateringStatus Status);
+
+    /// <summary>The Version the client is looking at: only the latest can be accepted (R39).</summary>
+    public sealed record AcceptRequest([property: Range(1, 1000)] int Version);
 
     public sealed record StaffLine(string Name, SaleLineKind Kind, int Quantity, Money UnitGross, Money Gross, Money Net, decimal VatRatePercent, Money? Cost);
 
@@ -95,19 +98,26 @@ public static class QuoteEndpoints
 
     private static async Task<IResult> SendAsync(Guid id, SendQuoteRequest request, CateringQuotes quotes, RestaurantSettingsReader settings, CancellationToken ct)
     {
+        if (request.Lines.Any(l => l is null))
+        {
+            return Problems.Validation("lines", "A quote line cannot be empty.");
+        }
+
         var outcome = await quotes.SendAsync(id, [.. request.Lines.Select(l => new QuoteLineRequest(l.PackageId, l.Name, l.Quantity, l.UnitGross, l.VatCategory))], request.Note?.Trim() ?? "", ct);
         return outcome.Refusal switch
         {
             null => TypedResults.Created((string?)null, new SentQuote(outcome.Version!.Number, new Money(outcome.Version.Gross, await settings.CurrencyAsync(ct)))),
             QuoteRefusal.NotFound => NotFound(),
             QuoteRefusal.WrongStatus => Problems.Conflict("catering.not_quotable", "This event is past quoting; change the guest count instead."),
+            QuoteRefusal.TooLate => Problems.Conflict("catering.too_late_to_quote", $"Quotes go out until {CateringRules.GuestChangesCloseBefore.TotalHours:0} hours before the event."),
+            QuoteRefusal.Anonymised => Problems.Conflict("catering.anonymised", "This client was anonymised; there is no one to send a quote to."),
             _ => Problems.Validation("lines", outcome.Problem!),
         };
     }
 
     private static async Task<IResult> ViewAsync(string token, TokaDbContext db, CateringQuotes quotes, RestaurantSettingsReader settings, TimeProvider time, CancellationToken ct)
     {
-        var cateringEvent = await FindAsync(db, token, ct);
+        var cateringEvent = await FindAsync(db, time, token, ct);
         var latest = cateringEvent is null ? null : await quotes.LatestAsync(cateringEvent.Id, ct);
         if (cateringEvent is null || latest is null)
         {
@@ -118,9 +128,9 @@ public static class QuoteEndpoints
     }
 
     /// <summary>Accepting asks for the Deposit; the Event is Confirmed when that payment is approved (R40).</summary>
-    private static async Task<IResult> AcceptAsync(string token, TokaDbContext db, CateringQuotes quotes, IPaymentProvider payments, RestaurantSettingsReader settings, TimeProvider time, CancellationToken ct)
+    private static async Task<IResult> AcceptAsync(string token, AcceptRequest request, TokaDbContext db, CateringQuotes quotes, IPaymentProvider payments, RestaurantSettingsReader settings, TimeProvider time, CancellationToken ct)
     {
-        var found = await FindAsync(db, token, ct);
+        var found = await FindAsync(db, time, token, ct);
         if (found is null)
         {
             return NotFound();
@@ -134,6 +144,12 @@ public static class QuoteEndpoints
             var cateringEvent = (await quotes.LockAsync(found.Id, cancellation))!;
             var latest = (await quotes.LatestAsync(cateringEvent.Id, cancellation))!;
             var status = EffectiveStatus(cateringEvent, latest, time.GetUtcNow());
+            if (latest.Number != request.Version)
+            {
+                result = Problems.Conflict("catering.quote_changed", "We have sent a newer version of this quote. Please review it before accepting.");
+                return false;
+            }
+
             if (status == CateringStatus.Expired)
             {
                 result = Problems.Conflict("catering.quote_expired", "This quote has expired. Please ask us for a new one.");
@@ -152,7 +168,7 @@ public static class QuoteEndpoints
                 : null;
             if (pending is null)
             {
-                await quotes.ExpirePendingDepositAsync(cateringEvent, cancellation);
+                await quotes.ExpirePendingAsync(cateringEvent.DepositPaymentId, cancellation);
                 pending = await payments.RequestAsync(PaymentPurpose.CateringDeposit, cateringEvent.Id, deposit, $"Catering deposit {cateringEvent.Reference}", cancellation);
                 cateringEvent.DepositPaymentId = pending.Id;
                 await db.SaveChangesAsync(cancellation);
@@ -164,9 +180,9 @@ public static class QuoteEndpoints
         return result!;
     }
 
-    private static async Task<IResult> BalanceAsync(string token, TokaDbContext db, CateringChanges changes, RestaurantSettingsReader settings, CancellationToken ct)
+    private static async Task<IResult> BalanceAsync(string token, TokaDbContext db, CateringChanges changes, RestaurantSettingsReader settings, TimeProvider time, CancellationToken ct)
     {
-        if (await FindAsync(db, token, ct) is not { } found)
+        if (await FindAsync(db, time, token, ct) is not { } found)
         {
             return NotFound();
         }
@@ -179,7 +195,7 @@ public static class QuoteEndpoints
 
     private static async Task<IResult> ChangeGuestsAsync(string token, GuestsRequest request, TokaDbContext db, CateringChanges changes, CateringQuotes quotes, RestaurantSettingsReader settings, TimeProvider time, CancellationToken ct)
     {
-        if (await FindAsync(db, token, ct) is not { } found)
+        if (await FindAsync(db, time, token, ct) is not { } found)
         {
             return NotFound();
         }
@@ -194,14 +210,14 @@ public static class QuoteEndpoints
         return TypedResults.Ok(ToView(outcome.Event!, latest, await settings.CurrencyAsync(ct), time.GetUtcNow()));
     }
 
-    private static async Task<IResult> CancelAsync(string token, TokaDbContext db, CateringChanges changes, RestaurantSettingsReader settings, CancellationToken ct)
+    private static async Task<IResult> CancelAsync(string token, TokaDbContext db, CateringChanges changes, RestaurantSettingsReader settings, TimeProvider time, CancellationToken ct)
     {
-        if (await FindAsync(db, token, ct) is not { } found)
+        if (await FindAsync(db, time, token, ct) is not { } found)
         {
             return NotFound();
         }
 
-        var outcome = await changes.CancelAsync(found.Id, ct);
+        var outcome = await changes.CancelAsync(found.Id, byStaff: false, ct);
         return outcome.Refusal is { } refusal ? Refused(refusal) : TypedResults.Ok(new Cancelled(new Money(outcome.Refunded, await settings.CurrencyAsync(ct))));
     }
 
@@ -209,9 +225,8 @@ public static class QuoteEndpoints
     {
         var outcome = request.Status switch
         {
-            "delivered" => await changes.MoveAsync(id, CateringStatus.Delivered, ct),
-            "completed" => await changes.MoveAsync(id, CateringStatus.Completed, ct),
-            "cancelled" => await changes.CancelAsync(id, ct),
+            CateringStatus.Delivered or CateringStatus.Completed => await changes.MoveAsync(id, request.Status, ct),
+            CateringStatus.Cancelled => await changes.CancelAsync(id, byStaff: true, ct),
             _ => null,
         };
         return outcome is null ? Problems.Validation("status", "Use delivered, completed or cancelled.")
@@ -223,7 +238,9 @@ public static class QuoteEndpoints
     {
         ChangeRefusal.NotFound => NotFound(),
         ChangeRefusal.TooLate => Problems.Conflict("catering.too_late_to_change", $"The guest count can change until {CateringRules.GuestChangesCloseBefore.TotalHours:0} hours before the event. Please call us."),
-        ChangeRefusal.TooFewGuests => Problems.Validation("guests", $"Catering is for {CateringRules.MinGuests} to {CateringRules.MaxGuests} guests."),
+        ChangeRefusal.GuestCountOutOfRange => Problems.Problem(400, "catering.guest_count", $"Catering is for {CateringRules.MinGuests} to {CateringRules.MaxGuests} guests, and at least the package minimum."),
+        ChangeRefusal.ChangeByStaff => Problems.Conflict("catering.change_by_staff", "This quote has more than one package, so we change the numbers for you. Please reply to our email or call us."),
+        ChangeRefusal.Started => Problems.Conflict("catering.started", "The event has started, so it can no longer be cancelled here. Please call us."),
         _ => Problems.Conflict("catering.wrong_status", "That is not possible at this stage of the event."),
     };
 
@@ -270,15 +287,20 @@ public static class QuoteEndpoints
             M(CateringRules.Deposit(v.Gross)), M(e.DepositPaid), M(e.BalancePaid), M(balance), CateringRules.BalanceDueOn(e.EventDate),
             CanAccept: status == CateringStatus.Quoted,
             CanPayBalance: status == CateringStatus.Confirmed && balance > 0,
-            CanChangeGuests: open && CateringRules.CanChangeGuests(e.StartsAt, now),
-            CanCancel: CateringTransitions.Allowed(status, CateringStatus.Cancelled),
+            CanChangeGuests: open && CateringRules.CanChangeGuests(e.StartsAt, now) && HasOnePackageForEveryone(e, v),
+            CanCancel: CateringTransitions.Allowed(status, CateringStatus.Cancelled) && CateringRules.GuestCanCancel(e.StartsAt, now),
             RefundIfCancelled: M(CateringRules.CancellationRefund(e.DepositPaid, e.BalancePaid, e.StartsAt, now)));
     }
 
-    internal static Task<CateringEvent?> FindAsync(TokaDbContext db, string token, CancellationToken ct)
+    private static bool HasOnePackageForEveryone(CateringEvent e, QuoteVersion v) =>
+        v.Lines.Count(l => l.Kind == SaleLineKind.CateringPackage) == 1 && v.Lines.Single(l => l.Kind == SaleLineKind.CateringPackage).Quantity == e.Guests;
+
+    /// <summary>The Manage Link finds its event until a week after it (ADR 0006).</summary>
+    internal static Task<CateringEvent?> FindAsync(TokaDbContext db, TimeProvider time, string token, CancellationToken ct)
     {
         var hash = ManageTokens.Hash(token);
-        return db.CateringEvents.AsNoTracking().SingleOrDefaultAsync(e => e.ManageTokenHash == hash, ct);
+        var openFrom = time.GetUtcNow() - CateringRules.LinkValidAfterEvent;
+        return db.CateringEvents.AsNoTracking().SingleOrDefaultAsync(e => e.ManageTokenHash == hash && e.StartsAt > openFrom, ct);
     }
 
     private static string Time(TimeOnly t) => t.ToString("HH:mm", CultureInfo.InvariantCulture);

@@ -93,11 +93,27 @@ public sealed class CateringEventTests(TokaApiFactory api) : IClassFixture<TokaA
     }
 
     [Fact]
+    public async Task A_client_cannot_cancel_once_the_event_has_started_and_the_link_ends_a_week_after()
+    {
+        var date = api.DaysAhead(20);
+        var (token, _) = await QuotedAsync(date, 20, 40m, "after@example.com");
+        await PayAsync((await AcceptAsync(token)).PaymentId);
+        api.MoveTo(date, 13); // an hour after the 12:00 start
+
+        (await ViewAsync(token)).CanCancel.ShouldBeFalse();
+        (await api.CreateApiClient().DeleteAsync($"/api/catering/quotes/{token}", Ct)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+
+        api.Clock.Advance(TimeSpan.FromDays(7));
+        (await api.CreateClient().GetAsync($"/api/catering/quotes/{token}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task Guest_changes_close_72_hours_out_and_a_late_cancellation_forfeits_the_deposit()
     {
-        var (token, _) = await QuotedAsync("2026-11-30", 20, 40m, "late@example.com");
+        var date = api.DaysAhead(20);
+        var (token, _) = await QuotedAsync(date, 20, 40m, "late@example.com");
         await PayAsync((await AcceptAsync(token)).PaymentId);
-        api.Clock.SetUtcNow(new DateTimeOffset(2026, 11, 27, 12, 0, 0, TimeSpan.Zero)); // event at 12:00 local on the 30th: under 72 hours
+        api.MoveTo(DateOnly.Parse(date, System.Globalization.CultureInfo.InvariantCulture).AddDays(-3).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), 13); // 71 hours before the 12:00 start
 
         var change = await api.CreateApiClient().PatchAsJsonAsync($"/api/catering/quotes/{token}", new { guests = 25 }, Ct);
         change.StatusCode.ShouldBe(HttpStatusCode.Conflict);
@@ -105,6 +121,51 @@ public sealed class CateringEventTests(TokaApiFactory api) : IClassFixture<TokaA
 
         var cancel = await api.CreateApiClient().DeleteAsync($"/api/catering/quotes/{token}", Ct);
         (await cancel.Content.ReadFromJsonAsync<CancelBody>(Ct))!.Refunded.Amount.ShouldBe(0m);
+    }
+
+    [Fact]
+    public async Task When_the_deposit_already_covers_a_smaller_quote_the_event_counts_as_paid()
+    {
+        var (token, _) = await QuotedAsync("2027-02-17", 100, 40m, "covered@example.com"); // €4,000, deposit €1,200
+        await PayAsync((await AcceptAsync(token)).PaymentId);
+
+        (await api.CreateApiClient().PatchAsJsonAsync($"/api/catering/quotes/{token}", new { guests = 25 }, Ct)).EnsureSuccessStatusCode(); // €1,000
+
+        var view = await ViewAsync(token);
+        view.Status.ShouldBe("balance-paid");
+        view.Balance.Amount.ShouldBe(0m);
+        view.DepositPaid.Amount.ShouldBe(1200m); // the Deposit is kept (R41)
+    }
+
+    [Fact]
+    public async Task A_quote_with_several_packages_changes_guest_count_through_staff_only()
+    {
+        var manager = await api.CreateStaffClientAsync(StaffRole.Manager);
+        var standard = await CateringApi.PackageAsync(manager, "Standard trays", 40m);
+        var vegetarian = await CateringApi.PackageAsync(manager, "Vegetarian trays", 36m);
+        var id = await CateringApi.EnquireAsync(api.CreateApiClient(), manager, "2027-02-18", 50, "mixed@example.com", standard);
+        (await manager.PostAsJsonAsync($"/api/staff/catering/{id}/quotes", new { lines = new[] { new { packageId = standard, quantity = 30 }, new { packageId = vegetarian, quantity = 20 } }, note = "" }, Ct)).EnsureSuccessStatusCode();
+        var token = QuoteTests.LinkToken(api.Emails.SentTo("mixed@example.com")[^1].Body);
+        await PayAsync((await AcceptAsync(token)).PaymentId);
+
+        (await ViewAsync(token)).CanChangeGuests.ShouldBeFalse();
+        var change = await api.CreateApiClient().PatchAsJsonAsync($"/api/catering/quotes/{token}", new { guests = 52 }, Ct);
+
+        change.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await change.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Code.ShouldBe("catering.change_by_staff");
+    }
+
+    [Fact]
+    public async Task Accepting_names_the_version_the_client_saw()
+    {
+        var manager = await api.CreateStaffClientAsync(StaffRole.Manager);
+        var (token, id) = await QuotedAsync("2027-02-19", 20, 40m, "seen@example.com");
+        (await manager.PostAsJsonAsync($"/api/staff/catering/{id}/quotes", new { lines = new[] { new { packageId = await PackageOfAsync(id), quantity = 22 } }, note = "" }, Ct)).EnsureSuccessStatusCode();
+
+        var stale = await api.CreateApiClient().PostAsJsonAsync($"/api/catering/quotes/{token}/accept", new { version = 1 }, Ct);
+
+        stale.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await stale.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Code.ShouldBe("catering.quote_changed");
     }
 
     [Fact]
@@ -141,7 +202,8 @@ public sealed class CateringEventTests(TokaApiFactory api) : IClassFixture<TokaA
 
     private async Task<PaymentDue> AcceptAsync(string token)
     {
-        var response = await api.CreateApiClient().PostAsync($"/api/catering/quotes/{token}/accept", null, Ct);
+        var version = (await ViewAsync(token)).Version.Number;
+        var response = await api.CreateApiClient().PostAsJsonAsync($"/api/catering/quotes/{token}/accept", new { version }, Ct);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<PaymentDue>(Ct))!;
     }
@@ -155,7 +217,7 @@ public sealed class CateringEventTests(TokaApiFactory api) : IClassFixture<TokaA
 
     private sealed record VersionBody(int Number, MoneyBody Total);
 
-    private sealed record QuoteBody(string Status, int Guests, VersionBody Version, MoneyBody DepositPaid, MoneyBody BalancePaid, MoneyBody Balance);
+    private sealed record QuoteBody(string Status, int Guests, VersionBody Version, MoneyBody DepositPaid, MoneyBody BalancePaid, MoneyBody Balance, bool CanChangeGuests, bool CanCancel);
 
     private sealed record VersionRow(int Number);
 

@@ -69,9 +69,30 @@ public sealed partial class QuoteTests(TokaApiFactory api) : IClassFixture<TokaA
         var quote = await api.CreateClient().GetFromJsonAsync<QuoteBody>($"/api/catering/quotes/{token}", Ct);
         quote!.Status.ShouldBe("expired");
         quote.CanAccept.ShouldBeFalse();
-        var accept = await api.CreateApiClient().PostAsync($"/api/catering/quotes/{token}/accept", null, Ct);
+        var accept = await api.CreateApiClient().PostAsJsonAsync($"/api/catering/quotes/{token}/accept", new { version = 1 }, Ct);
         accept.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await accept.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Code.ShouldBe("catering.quote_expired");
+    }
+
+    [Fact]
+    public async Task No_quote_goes_out_within_72_hours_of_the_event_and_none_stays_open_past_that_point()
+    {
+        var manager = await api.CreateStaffClientAsync(StaffRole.Manager);
+        var package = await CateringApi.PackageAsync(manager, "Close platters", 30m);
+        var soonDate = api.DaysAhead(10);
+        var soon = await CateringApi.EnquireAsync(api.CreateApiClient(), manager, soonDate, 10, "soon@example.com", package);
+        var nearDate = api.DaysAhead(6);
+        var near = await CateringApi.EnquireAsync(api.CreateApiClient(), manager, nearDate, 10, "near@example.com", package);
+        var sentAt = api.Clock.GetUtcNow();
+        await SendQuoteAsync(manager, soon, package, 10);
+
+        var quote = await api.CreateClient().GetFromJsonAsync<ExpiryBody>($"/api/catering/quotes/{LinkToken(api.Emails.SentTo("soon@example.com")[^1].Body)}", Ct);
+        quote!.Version.ExpiresAt.ShouldBeLessThan(sentAt.AddDays(14)); // capped at 72 hours before the event, ten days out
+        api.MoveTo(DateOnly.Parse(nearDate, System.Globalization.CultureInfo.InvariantCulture).AddDays(-3).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), 13);
+        manager = await api.CreateStaffClientAsync(StaffRole.Manager);
+        var late = await manager.PostAsJsonAsync($"/api/staff/catering/{near}/quotes", new { lines = new[] { new { packageId = package, quantity = 10 } }, note = "" }, Ct);
+        late.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await late.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Code.ShouldBe("catering.too_late_to_quote");
     }
 
     [Fact]
@@ -87,6 +108,10 @@ public sealed partial class QuoteTests(TokaApiFactory api) : IClassFixture<TokaA
 
     [GeneratedRegex(@"/catering/quote/([A-Za-z0-9_-]+)")]
     private static partial Regex LinkPattern();
+
+    private sealed record ExpiryVersion(DateTimeOffset ExpiresAt);
+
+    private sealed record ExpiryBody(ExpiryVersion Version);
 
     private sealed record LineBody(string Name, int Quantity, MoneyBody Gross);
 

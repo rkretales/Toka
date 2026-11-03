@@ -60,9 +60,18 @@ public static class CateringEndpoints
             };
         }
 
-        if (request.PackageId is { } packageId && !await db.CateringPackages.AnyAsync(p => p.Id == packageId && !p.IsArchived, ct))
+        if (request.PackageId is { } packageId)
         {
-            return Problems.Validation("packageId", "That package is no longer offered.");
+            var package = await db.CateringPackages.AsNoTracking().SingleOrDefaultAsync(p => p.Id == packageId && !p.IsArchived, ct);
+            if (package is null)
+            {
+                return Problems.Validation("packageId", "That package is no longer offered.");
+            }
+
+            if (request.Guests < package.MinGuests)
+            {
+                return Problems.Problem(400, "catering.too_few_guests", $"{package.Name.En} starts at {package.MinGuests} guests.");
+            }
         }
 
         var language = request.Language ?? "en";

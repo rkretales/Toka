@@ -67,6 +67,8 @@ public static class GuestPrivacyEndpoints
         var bills = await db.Bills.AsNoTracking().Where(b => ids.Contains(b.BookingId)).ToListAsync(ct);
         var orders = await db.Orders.AsNoTracking().Where(o => o.GuestId == id).OrderBy(o => o.SlotStartsAt).ToListAsync(ct);
         var catering = await db.CateringEvents.AsNoTracking().Where(e => e.GuestId == id).OrderBy(e => e.EventDate).ToListAsync(ct);
+        var cateringIds = catering.Select(e => e.Id).ToList();
+        var quotes = (await db.QuoteVersions.AsNoTracking().Where(v => cateringIds.Contains(v.EventId)).OrderBy(v => v.Number).ToListAsync(ct)).ToLookup(v => v.EventId);
         var waitlist = guest.Email is null ? [] : await db.Waitlist.AsNoTracking().Where(w => w.Email == guest.Email).ToListAsync(ct);
 
         return TypedResults.Ok(new
@@ -134,6 +136,7 @@ public static class GuestPrivacyEndpoints
                 e.DepositPaid,
                 e.BalancePaid,
                 e.Refunded,
+                quoteVersions = quotes[e.Id].Select(v => new { v.Number, v.Guests, v.SentAt, v.Gross, v.Note, lines = v.Lines.Select(l => new { l.Name, l.Quantity, l.Gross }) }),
             }),
             waitlist = waitlist.Select(w => new { w.Date, w.Service, w.Area, w.PartySize, w.Name, w.Email, w.Phone, w.Status }),
         });
@@ -206,6 +209,8 @@ public static class GuestPrivacyEndpoints
                 .SetProperty(e => e.GuestPhone, "")
                 .SetProperty(e => e.Address, "")
                 .SetProperty(e => e.Message, ""), cancellation);
+            await db.QuoteVersions.Where(v => db.CateringEvents.Any(e => e.Id == v.EventId && e.GuestId == id))
+                .ExecuteUpdateAsync(s => s.SetProperty(v => v.Note, ""), cancellation);
 
             if (email is not null)
             {

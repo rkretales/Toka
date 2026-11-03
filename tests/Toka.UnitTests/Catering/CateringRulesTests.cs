@@ -29,7 +29,8 @@ public sealed class CateringRulesTests
     public void The_balance_is_due_seven_days_before_and_a_quote_expires_fourteen_days_after_sending()
     {
         CateringRules.BalanceDueOn(new DateOnly(2026, 12, 1)).ShouldBe(new DateOnly(2026, 11, 24));
-        CateringRules.QuoteExpiresAt(EventStart).ShouldBe(EventStart.AddDays(14));
+        CateringRules.QuoteExpiresAt(EventStart.AddDays(-30), EventStart).ShouldBe(EventStart.AddDays(-16));
+        CateringRules.QuoteExpiresAt(EventStart.AddDays(-10), EventStart).ShouldBe(EventStart.AddHours(-72)); // capped where changes close
     }
 
     [Fact]
@@ -37,6 +38,13 @@ public sealed class CateringRulesTests
     {
         CateringRules.CanChangeGuests(EventStart, EventStart.AddHours(-72)).ShouldBeTrue();
         CateringRules.CanChangeGuests(EventStart, EventStart.AddHours(-71)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_client_can_cancel_until_the_event_starts()
+    {
+        CateringRules.GuestCanCancel(EventStart, EventStart.AddMinutes(-1)).ShouldBeTrue();
+        CateringRules.GuestCanCancel(EventStart, EventStart).ShouldBeFalse();
     }
 
     [Fact]
@@ -53,6 +61,7 @@ public sealed class CateringRulesTests
     [InlineData(CateringStatus.Quoted, CateringStatus.Expired, true)]
     [InlineData(CateringStatus.Expired, CateringStatus.Quoted, true)] // a fresh Quote Version revives it
     [InlineData(CateringStatus.Confirmed, CateringStatus.BalancePaid, true)]
+    [InlineData(CateringStatus.BalancePaid, CateringStatus.Confirmed, true)] // more guests after paying
     [InlineData(CateringStatus.BalancePaid, CateringStatus.Delivered, true)]
     [InlineData(CateringStatus.Delivered, CateringStatus.Completed, true)]
     [InlineData(CateringStatus.Confirmed, CateringStatus.Cancelled, true)]

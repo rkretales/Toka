@@ -51,7 +51,8 @@ const quoteKey = (token: string) => ['catering', 'quote', token]
 
 export const useQuote = (token: string) => useQuery({ queryKey: quoteKey(token), queryFn: () => api<Quote>(`/api/catering/quotes/${token}`) })
 
-export const useAcceptQuote = (token: string) => useMutation({ mutationFn: () => api<PaymentDue>(`/api/catering/quotes/${token}/accept`, { method: 'POST' }) })
+export const useAcceptQuote = (token: string) =>
+  useMutation({ mutationFn: (version: number) => api<PaymentDue>(`/api/catering/quotes/${token}/accept`, { method: 'POST', body: { version } }) })
 
 export const useRequestBalance = (token: string) => useMutation({ mutationFn: () => api<PaymentDue>(`/api/catering/quotes/${token}/balance`, { method: 'POST' }) })
 

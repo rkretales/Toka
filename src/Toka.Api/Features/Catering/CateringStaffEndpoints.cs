@@ -37,7 +37,7 @@ public static class CateringStaffEndpoints
         return routes;
     }
 
-    private static async Task<IResult> ListAsync(string? status, TokaDbContext db, RestaurantSettingsReader settings, CancellationToken ct)
+    private static async Task<IResult> ListAsync(string? status, TokaDbContext db, RestaurantSettingsReader settings, TimeProvider time, CancellationToken ct)
     {
         var currency = await settings.CurrencyAsync(ct);
         var query = db.CateringEvents.AsNoTracking();
@@ -57,12 +57,15 @@ public static class CateringStaffEndpoints
         var latest = await db.QuoteVersions.AsNoTracking().IgnoreAutoIncludes()
             .Where(v => ids.Contains(v.EventId))
             .GroupBy(v => v.EventId)
-            .Select(g => new { EventId = g.Key, Gross = g.OrderByDescending(v => v.Number).Select(v => v.Gross).First() })
-            .ToDictionaryAsync(v => v.EventId, v => v.Gross, ct);
+            .Select(g => g.OrderByDescending(v => v.Number).Select(v => new { v.EventId, v.Gross, v.ExpiresAt }).First())
+            .ToDictionaryAsync(v => v.EventId, ct);
+        var now = time.GetUtcNow();
 
+        // A lapsed Quote reads as Expired here too, before the sweeper records it.
+        CateringStatus Shown(CateringEvent e) => e.Status == CateringStatus.Quoted && latest.TryGetValue(e.Id, out var v) && v.ExpiresAt <= now ? CateringStatus.Expired : e.Status;
         return TypedResults.Ok(events.Select(e => new EventRow(
-            e.Id, e.Reference, e.Status, e.EventDate, e.StartTime.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), e.Guests, e.GuestName,
-            latest.TryGetValue(e.Id, out var gross) ? new Money(gross, currency) : null,
+            e.Id, e.Reference, Shown(e), e.EventDate, e.StartTime.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), e.Guests, e.GuestName,
+            latest.TryGetValue(e.Id, out var quoted) ? new Money(quoted.Gross, currency) : null,
             new Money(e.Paid, currency), CateringRules.BalanceDueOn(e.EventDate))).ToList());
     }
 

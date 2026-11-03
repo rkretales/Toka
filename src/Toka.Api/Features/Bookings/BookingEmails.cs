@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.DataProtection;
+using Toka.Api.Common;
 using Toka.Api.Features.Settings;
 using Toka.Api.Platform.Email;
 
@@ -87,5 +88,5 @@ public sealed partial class BookingEmails(IEmailSender sender, EmailOptions opti
             : local.ToString("dddd d MMMM yyyy 'at' HH:mm", CultureInfo.GetCultureInfo("en-GB"));
     }
 
-    private async Task<string> MoneyAsync(decimal amount, CancellationToken ct) => Common.MoneyExtensions.ToDisplay(new Common.Money(amount, await settings.CurrencyAsync(ct)));
+    private async Task<string> MoneyAsync(decimal amount, CancellationToken ct) => new Common.Money(amount, await settings.CurrencyAsync(ct)).ToDisplay();
 }

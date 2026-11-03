@@ -49,6 +49,27 @@ public sealed class CateringEnquiryTests(TokaApiFactory api) : IClassFixture<Tok
     }
 
     [Fact]
+    public async Task A_package_with_a_higher_minimum_needs_that_many_guests()
+    {
+        var manager = await api.CreateStaffClientAsync(StaffRole.Manager);
+        var response = await manager.PostAsJsonAsync("/api/staff/catering/packages", new
+        {
+            name = new { en = "Counter for twelve", ja = "" },
+            description = new { en = "Two chefs and a cypress counter.", ja = "" },
+            pricePerGuest = 145m,
+            vatCategory = "food",
+            minGuests = 12,
+        }, Ct);
+        response.EnsureSuccessStatusCode();
+        var package = (await response.Content.ReadFromJsonAsync<IdBody>(Ct))!.Id;
+
+        var enquiry = await api.CreateApiClient().PostAsJsonAsync("/api/catering/enquiries", CateringApi.Enquiry("2026-11-20", 10, "counter@example.com", package), Ct);
+
+        enquiry.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await enquiry.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Code.ShouldBe("catering.too_few_guests");
+    }
+
+    [Fact]
     public async Task Only_managers_see_catering()
     {
         var host = await api.CreateStaffClientAsync(StaffRole.Host);
@@ -65,4 +86,6 @@ public sealed class CateringEnquiryTests(TokaApiFactory api) : IClassFixture<Tok
     private sealed record EventRow(Guid Id, string Reference, string Status, int Guests, string GuestName);
 
     private sealed record GuestRow(Guid Id);
+
+    private sealed record IdBody(Guid Id);
 }

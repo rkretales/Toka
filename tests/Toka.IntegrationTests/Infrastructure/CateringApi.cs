@@ -40,6 +40,19 @@ public static class CateringApi
         return events!.Single(e => e.Reference == reference).Id;
     }
 
+    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
+
+    /// <summary>A date some days after the fake clock's today, so a test that moves the clock does not depend on test order.</summary>
+    public static string DaysAhead(this TokaApiFactory api, int days) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(api.Clock.GetUtcNow(), Zone).DateTime).AddDays(days).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Moves the fake clock forward to a restaurant-local time; the clock never goes back.</summary>
+    public static void MoveTo(this TokaApiFactory api, string date, int hour, int minute = 0)
+    {
+        var local = DateOnly.Parse(date, System.Globalization.CultureInfo.InvariantCulture).ToDateTime(new TimeOnly(hour, minute));
+        api.Clock.Advance(new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(local, Zone)) - api.Clock.GetUtcNow());
+    }
+
     private sealed record IdBody(Guid Id);
 
     private sealed record ReferenceBody(string Reference);

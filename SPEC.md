@@ -86,12 +86,12 @@ Guests have no accounts. A Manage Link authorises one Booking or Quote (ADR 0006
 - R37. Order status: PendingPayment → Placed → Accepted → Preparing → Ready → OutForDelivery (Delivery) → Completed, or Ready → Completed (Takeaway). Placed/Accepted → Rejected (refund; the Kitchen may reject). PendingPayment → Lapsed when the payment window (10 min) ends. Status changes reach the Kitchen Screen and the guest's tracking page live.
 
 ### Catering
-- R38. A Catering Enquiry needs an event date at least 5 days ahead and at least 10 guests.
-- R39. A Quote has Quote Versions; only the latest can be accepted. A Quote Version expires 14 days after it is sent.
+- R38. A Catering Enquiry needs an event date at least 5 days ahead and at least 10 guests (or the chosen Package's minimum, if higher); above 300 guests the client is asked to call.
+- R39. A Quote has Quote Versions; only the latest can be accepted, and acceptance names the Version the client saw. A Quote Version expires 14 days after it is sent, or 72 hours before the event if that is sooner; no Version is sent after that point.
 - R40. Accepting pays a Catering Deposit of 30% of the Quote total and confirms the Catering Event. The Balance is due 7 days before the event.
-- R41. Guest count can change until 72 hours before the event; a change re-prices the Quote as a new Version, keeping the Deposit.
-- R42. Cancellation more than 14 days before → Deposit refunded; later → forfeited.
-- R43. Catering Event status: Enquiry → Quoted → Confirmed → BalancePaid → Delivered → Completed; any state before Delivered → Cancelled; Quoted → Expired.
+- R41. Guest count can change until 72 hours before the event; a change re-prices the Quote as a new Version at the agreed unit prices, keeping the Deposit. A paid Balance above the new total is refunded. Quotes with more than one Package are changed by staff.
+- R42. Cancellation more than 14 days before → Deposit refunded; later → forfeited. A paid Balance is always refunded. The client can cancel until the event starts; staff until it is Delivered.
+- R43. Catering Event status: Enquiry → Quoted → Confirmed → BalancePaid → Delivered → Completed; any state before Delivered → Cancelled; Quoted → Expired, and a new Version makes an Expired event Quoted again. A guest-count change moves BalancePaid back to Confirmed when a Balance is due again, and Confirmed to BalancePaid when what is paid covers the new total. The Manage Link works until 7 days after the event.
 
 ### Reporting
 - R44. All revenue figures are net unless labelled. Periods are compared with the previous period of equal length.

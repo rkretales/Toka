@@ -9,7 +9,9 @@ public enum ChangeRefusal
     NotFound,
     WrongStatus,
     TooLate,
-    TooFewGuests,
+    GuestCountOutOfRange,
+    ChangeByStaff,
+    Started,
 }
 
 public sealed record ChangeOutcome(CateringEvent? Event, ChangeRefusal? Refusal, decimal Refunded = 0m, Payment? Payment = null);
@@ -35,7 +37,7 @@ public sealed class CateringChanges(TokaDbContext db, CateringQuotes quotes, IPa
                 : null;
             if (pending is null)
             {
-                await ExpirePendingBalanceAsync(e, cancellation);
+                await quotes.ExpirePendingAsync(e.BalancePaymentId, cancellation);
                 pending = await payments.RequestAsync(PaymentPurpose.CateringBalance, e.Id, balance, $"Catering balance {e.Reference}", cancellation);
                 e.BalancePaymentId = pending.Id;
                 await db.SaveChangesAsync(cancellation);
@@ -59,12 +61,21 @@ public sealed class CateringChanges(TokaDbContext db, CateringQuotes quotes, IPa
                 return new ChangeOutcome(e, ChangeRefusal.TooLate);
             }
 
-            if (guests < CateringRules.MinGuests || guests > CateringRules.MaxGuests)
+            // One Package for the whole party scales with the count; a split (30 standard, 20 vegetarian) needs a person to re-quote.
+            var packageLines = latest.Lines.Where(l => l.Kind == Sales.SaleLineKind.CateringPackage).ToList();
+            if (packageLines.Count != 1 || packageLines[0].Quantity != e.Guests)
             {
-                return new ChangeOutcome(e, ChangeRefusal.TooFewGuests);
+                return new ChangeOutcome(e, ChangeRefusal.ChangeByStaff);
             }
 
-            await ExpirePendingBalanceAsync(e, cancellation);
+            var packageMinimum = await db.CateringPackages.Where(p => p.Id == packageLines[0].ItemId).Select(p => (int?)p.MinGuests).SingleOrDefaultAsync(cancellation) ?? CateringRules.MinGuests;
+            if (guests < Math.Max(CateringRules.MinGuests, packageMinimum) || guests > CateringRules.MaxGuests)
+            {
+                return new ChangeOutcome(e, ChangeRefusal.GuestCountOutOfRange);
+            }
+
+            await quotes.ExpirePendingAsync(e.BalancePaymentId, cancellation);
+            e.BalancePaymentId = null;
             var version = await quotes.RepriceForGuestsAsync(e, latest, guests, cancellation);
 
             // The Deposit is kept (R41); only a paid Balance can come back.
@@ -75,7 +86,8 @@ public sealed class CateringChanges(TokaDbContext db, CateringQuotes quotes, IPa
                 e.BalancePaid -= refund;
             }
 
-            e.Status = e.Paid >= version.Gross && e.BalancePaid > 0 ? CateringStatus.BalancePaid : CateringStatus.Confirmed;
+            // Paid in full (even by the Deposit alone, after a big drop) means BalancePaid; otherwise a Balance is due.
+            e.Status = e.Paid >= version.Gross ? CateringStatus.BalancePaid : CateringStatus.Confirmed;
             await db.SaveChangesAsync(cancellation);
             return new ChangeOutcome(e, null, refund);
         }, ct);
@@ -89,7 +101,7 @@ public sealed class CateringChanges(TokaDbContext db, CateringQuotes quotes, IPa
     }
 
     /// <summary>R42: more than 14 days out the Deposit comes back; later it is forfeited. A paid Balance always comes back.</summary>
-    public async Task<ChangeOutcome> CancelAsync(Guid eventId, CancellationToken ct)
+    public async Task<ChangeOutcome> CancelAsync(Guid eventId, bool byStaff, CancellationToken ct)
     {
         var outcome = await LockedAsync(eventId, async (e, _, cancellation) =>
         {
@@ -98,10 +110,16 @@ public sealed class CateringChanges(TokaDbContext db, CateringQuotes quotes, IPa
                 return new ChangeOutcome(e, ChangeRefusal.WrongStatus);
             }
 
+            if (!byStaff && !CateringRules.GuestCanCancel(e.StartsAt, time.GetUtcNow()))
+            {
+                return new ChangeOutcome(e, ChangeRefusal.Started);
+            }
+
             var refund = CateringRules.CancellationRefund(e.DepositPaid, e.BalancePaid, e.StartsAt, time.GetUtcNow());
             await RefundAsync(e, refund, cancellation);
-            await quotes.ExpirePendingDepositAsync(e, cancellation);
-            await ExpirePendingBalanceAsync(e, cancellation);
+            await quotes.ExpirePendingAsync(e.DepositPaid == 0 ? e.DepositPaymentId : null, cancellation);
+            await quotes.ExpirePendingAsync(e.BalancePaymentId, cancellation);
+            e.BalancePaymentId = null;
             e.Status = CateringStatus.Cancelled;
             e.CancelledAt = time.GetUtcNow();
             await db.SaveChangesAsync(cancellation);
@@ -169,15 +187,5 @@ public sealed class CateringChanges(TokaDbContext db, CateringQuotes quotes, IPa
         }
 
         e.Refunded += amount - left;
-    }
-
-    private async Task ExpirePendingBalanceAsync(CateringEvent e, CancellationToken ct)
-    {
-        if (e.BalancePaymentId is { } pending)
-        {
-            await db.Payments.Where(p => p.Id == pending && p.Status == PaymentStatus.Pending)
-                .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, PaymentStatus.Expired), ct);
-            e.BalancePaymentId = null;
-        }
     }
 }
