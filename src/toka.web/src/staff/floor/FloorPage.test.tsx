@@ -1,0 +1,129 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectNoAxeViolations } from '../../test/axe'
+import { renderApp } from '../../test/renderApp'
+import { server } from '../../test/server'
+import { signInAs } from '../../test/staffSession'
+
+const eur = (amount: number) => ({ amount, currency: 'EUR' })
+
+function booking(id: string, name: string, status: string, overrides: Record<string, unknown> = {}) {
+  return {
+    id,
+    reference: `TK-${id.toUpperCase()}`,
+    area: 'dining-room',
+    localTime: '19:00',
+    localEndTime: '21:30',
+    partySize: 2,
+    guestName: name,
+    status,
+    tables: ['T1'],
+    allergies: [],
+    dietaryNotes: '',
+    occasion: '',
+    seatingPreference: '',
+    notes: '',
+    depositPaid: null,
+    depositSettled: true,
+    isWalkIn: false,
+    ...overrides,
+  }
+}
+
+const resources = [
+  { id: 'r1', code: 'T1', area: 'dining-room', seats: 2, x: 6, y: 6, width: 8, height: 8 },
+  { id: 'r5', code: 'T5', area: 'dining-room', seats: 4, x: 24, y: 6, width: 12, height: 8 },
+]
+
+const publicMenu = {
+  sections: [{ id: 's1', name: { en: 'Sashimi', ja: '' }, kind: 'food', dishes: [{ id: 'd1', name: { en: 'Sea bream', ja: '' }, description: { en: '', ja: '' }, grossPrice: eur(24), allergens: [], soldOut: false }] }],
+  setMenus: [],
+}
+
+describe('floor', () => {
+  let statusPosts: { id: string; body: unknown }[]
+  let billPost: unknown
+  let day: ReturnType<typeof booking>[]
+
+  beforeEach(() => {
+    signInAs('Host')
+    statusPosts = []
+    billPost = undefined
+    day = [
+      booking('a1', 'Mika Tanaka', 'confirmed', { allergies: ['sesame'], tables: ['T5'], partySize: 4, occasion: 'Birthday' }),
+      booking('b2', 'Jan de Vries', 'seated'),
+    ]
+    server.use(
+      http.get('/api/staff/floor', () => HttpResponse.json({ date: '2026-11-10', bookings: day, resources })),
+      http.get('/api/staff/waitlist', () =>
+        HttpResponse.json([{ id: 'w1', date: '2026-11-10', name: 'Ren Ito', email: 'ren@example.com', phone: '', service: 'Dinner', area: 'counter', partySize: 2, status: 'waiting', canSeatNow: true }]),
+      ),
+      http.post('/api/staff/bookings/:id/status', async ({ params, request }) => {
+        statusPosts.push({ id: params.id as string, body: await request.json() })
+        return new HttpResponse(null, { status: 204 })
+      }),
+      http.get('/api/menu', () => HttpResponse.json(publicMenu)),
+      http.post('/api/staff/bookings/b2/bill', async ({ request }) => {
+        billPost = await request.json()
+        return HttpResponse.json(
+          { id: 'bill1', bookingId: 'b2', closedAt: '2026-11-10T20:00:00Z', covers: 2, paymentMethod: 'card', lines: [], vat: [], net: eur(44.04), gross: eur(48) },
+          { status: 201 },
+        )
+      }),
+    )
+  })
+
+  it('lists the day with tables, allergies in words, and the next step for each party', async () => {
+    const user = userEvent.setup()
+    await renderApp('/staff/floor?date=2026-11-10')
+
+    const list = await screen.findByRole('table', { name: 'Bookings' })
+    const tanaka = within(list).getByRole('row', { name: /Mika Tanaka/ })
+    expect(tanaka).toHaveTextContent('T5')
+    expect(within(tanaka).getByText('Allergy: sesame')).toBeInTheDocument()
+    expect(within(tanaka).getByText('Confirmed')).toBeInTheDocument()
+
+    await user.click(within(tanaka).getByRole('button', { name: 'Arrived: Mika Tanaka' }))
+    expect(statusPosts).toEqual([{ id: 'a1', body: { status: 'arrived' } }])
+  })
+
+  it('shows the floor plan with what is on each table', async () => {
+    await renderApp('/staff/floor?date=2026-11-10')
+
+    const plan = await screen.findByRole('img', { name: /floor plan/i })
+    expect(within(plan).getByText('T1')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Tables' })).toHaveTextContent('T1: seated, Jan de Vries (2)')
+  })
+
+  it('closes a seated party bill from the menu', async () => {
+    const user = userEvent.setup()
+    await renderApp('/staff/floor?date=2026-11-10')
+
+    await user.click(await screen.findByRole('button', { name: 'Close bill: Jan de Vries' }))
+    const form = await screen.findByRole('form', { name: 'Bill: Jan de Vries' })
+    await user.click(await within(form).findByRole('button', { name: 'Add Sea bream' }))
+    await user.click(within(form).getByRole('button', { name: 'Add Sea bream' }))
+    await user.click(within(form).getByRole('radio', { name: 'Card' }))
+    await user.click(within(form).getByRole('button', { name: 'Close bill' }))
+
+    await vi.waitFor(() => expect(billPost).toEqual({ lines: [{ dishId: 'd1', setMenuId: null, quantity: 2 }], paymentMethod: 'card' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Bill closed: €48.00')
+  })
+
+  it('flags waiting guests who could be seated now', async () => {
+    await renderApp('/staff/floor?date=2026-11-10')
+
+    const waitlist = await screen.findByRole('list', { name: 'Waitlist' })
+    expect(within(waitlist).getByText('Ren Ito')).toBeInTheDocument()
+    expect(within(waitlist).getByText('Space now')).toBeInTheDocument()
+  })
+
+  it('has no detectable accessibility violations', async () => {
+    const { container } = await renderApp('/staff/floor?date=2026-11-10')
+    await screen.findByRole('table', { name: 'Bookings' })
+
+    await expectNoAxeViolations(container)
+  })
+})

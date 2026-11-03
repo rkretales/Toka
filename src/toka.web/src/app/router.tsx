@@ -68,10 +68,17 @@ const costingRoute = createRoute({
   component: lazyRouteComponent(() => import('../staff/costing/CostingPage'), 'CostingPage'),
 })
 
+const floorRoute = createRoute({
+  getParentRoute: () => staffRoute,
+  path: '/floor',
+  validateSearch: (search: Record<string, unknown>): { date?: string } => ({ date: typeof search.date === 'string' ? search.date : undefined }),
+  component: lazyRouteComponent(() => import('../staff/floor/FloorRoute'), 'FloorRoute'),
+})
+
 const routeTree = rootRoute.addChildren([
   guestRoute.addChildren([homeRoute, menuRoute, bookRoute, payRoute, manageRoute, orderRoute, cateringRoute]),
   signInRoute,
-  staffRoute.addChildren([staffHomeRoute, menuEditorRoute, costingRoute, soldOutRoute]),
+  staffRoute.addChildren([staffHomeRoute, floorRoute, menuEditorRoute, costingRoute, soldOutRoute]),
 ])
 
 export function createAppRouter(options: { history?: RouterHistory } = {}) {

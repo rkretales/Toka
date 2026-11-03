@@ -1,0 +1,220 @@
+import { CircleAlert, Clock, UserCheck } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { ApiProblem } from '../../app/api'
+import { formatMoney } from '../../app/format'
+import { BillForm } from './BillForm'
+import { FloorPlan } from './FloorPlan'
+import { statusLabel, useFloor, useSetStatus, useWaitlistStatus, useWalkIn, type FloorBooking, type FloorStatus } from './floorApi'
+
+const actionsFor: Record<string, { status: FloorStatus; label: string }[]> = {
+  confirmed: [
+    { status: 'arrived', label: 'Arrived' },
+    { status: 'seated', label: 'Seated' },
+    { status: 'no-show', label: 'No-show' },
+  ],
+  arrived: [{ status: 'seated', label: 'Seated' }],
+}
+
+/** The host stand: who is coming, where they sit, what is happening on each table. */
+export function FloorPage({ date, onDateChange }: { date: string; onDateChange: (date: string) => void }) {
+  const { day, waitlist } = useFloor(date)
+  const setStatus = useSetStatus()
+  const [billFor, setBillFor] = useState<FloorBooking | null>(null)
+  const [notice, setNotice] = useState('')
+
+  if (day.isPending) return <p className="text-muted">Loading the floor…</p>
+  if (day.isError) return <p role="alert">The floor could not be loaded. Refresh to try again.</p>
+
+  const bookings = day.data.bookings.filter((b) => b.status !== 'cancelled')
+  const covers = bookings.filter((b) => b.status !== 'no-show').reduce((sum, b) => sum + b.partySize, 0)
+  const failure = setStatus.error instanceof ApiProblem ? setStatus.error.title : null
+
+  return (
+    <div className="grid gap-6 xl:grid-cols-[1fr_24rem]">
+      <div className="min-w-0 space-y-6">
+        <header className="flex flex-wrap items-end gap-4">
+          <h1 className="text-s-xl font-semibold">Floor</h1>
+          <label className="text-s-xs">
+            <span className="block font-medium">Date</span>
+            <input type="date" value={date} onChange={(e) => onDateChange(e.target.value)} className="mt-1 h-8 rounded-sm border border-rule bg-paper px-2" />
+          </label>
+          <p className="tabular ml-auto text-muted">
+            {bookings.length} bookings, {covers} covers
+          </p>
+        </header>
+
+        <p role="status" className="min-h-5 text-muted">
+          {notice}
+        </p>
+        {failure && (
+          <p role="alert" className="flex items-center gap-2 text-error">
+            <CircleAlert size={16} strokeWidth={1.5} aria-hidden="true" />
+            {failure}
+          </p>
+        )}
+
+        <FloorPlan resources={day.data.resources} bookings={bookings} />
+
+        <table aria-label="Bookings" className="tabular w-full border-collapse text-left">
+          <thead className="border-b border-rule text-s-xs text-muted">
+            <tr>
+              <th scope="col" className="py-1 font-medium">Time</th>
+              <th scope="col" className="py-1 font-medium">Guest</th>
+              <th scope="col" className="py-1 text-right font-medium">Party</th>
+              <th scope="col" className="py-1 pl-3 font-medium">Table</th>
+              <th scope="col" className="py-1 font-medium">Notes</th>
+              <th scope="col" className="py-1 font-medium">Status</th>
+              <th scope="col" className="py-1"><span className="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {bookings.map((b) => (
+              <tr key={b.id} aria-label={`${b.localTime} ${b.guestName}`} className="border-b border-rule align-top">
+                <td className="py-2">{b.localTime}</td>
+                <td className="py-2">
+                  <span className="font-medium">{b.guestName}</span>
+                  {b.isWalkIn && <span className="ml-2 text-s-xs text-muted">walk-in</span>}
+                  <span className="block text-s-xs text-muted">{b.reference}</span>
+                </td>
+                <td className="py-2 text-right">{b.partySize}</td>
+                <td className="py-2 pl-3">{b.tables.join(' + ') || (b.area === 'counter' ? 'Counter' : '—')}</td>
+                <td className="py-2 text-s-xs">
+                  {b.allergies.length > 0 && (
+                    <span className="flex items-center gap-1 font-medium">
+                      <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" className="text-error" />
+                      {`Allergy: ${b.allergies.join(', ')}`}
+                    </span>
+                  )}
+                  {[b.occasion, b.dietaryNotes, b.seatingPreference, b.notes].filter(Boolean).map((note) => (
+                    <span key={note} className="block text-muted">
+                      {note}
+                    </span>
+                  ))}
+                  {!b.depositSettled && <span className="block text-muted">Deposit not paid</span>}
+                </td>
+                <td className="py-2">{statusLabel[b.status]}</td>
+                <td className="py-2 text-right whitespace-nowrap">
+                  {(actionsFor[b.status] ?? []).map((a) => (
+                    <button
+                      key={a.status}
+                      type="button"
+                      aria-label={`${a.label}: ${b.guestName}`}
+                      onClick={() => setStatus.mutate({ id: b.id, status: a.status })}
+                      className="ml-1 h-7 rounded-sm border border-rule px-2 text-s-xs hover:bg-surface"
+                    >
+                      {a.label}
+                    </button>
+                  ))}
+                  {b.status === 'seated' && (
+                    <button type="button" aria-label={`Close bill: ${b.guestName}`} onClick={() => setBillFor(b)} className="ml-1 h-7 rounded-sm bg-ink px-2 text-s-xs text-paper hover:opacity-90">
+                      Close bill
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <aside aria-label="Host tools" className="space-y-6">
+        {billFor && (
+          <BillForm
+            key={billFor.id}
+            booking={billFor}
+            onCancel={() => setBillFor(null)}
+            onClosed={(bill) => {
+              setNotice(`Bill closed: ${formatMoney(bill.gross, 'en')} for ${billFor.guestName}`)
+              setBillFor(null)
+            }}
+          />
+        )}
+        <WalkInForm onSeated={(name, tables) => setNotice(`Walk-in seated: ${name} at ${tables.join(' + ')}`)} />
+        <Waitlist entries={waitlist.data ?? []} />
+      </aside>
+    </div>
+  )
+}
+
+function WalkInForm({ onSeated }: { onSeated: (name: string, tables: string[]) => void }) {
+  const walkIn = useWalkIn()
+  const [partySize, setPartySize] = useState(2)
+  const [guestName, setGuestName] = useState('')
+  const [area, setArea] = useState('dining-room')
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    walkIn.mutate({ area, partySize, guestName }, { onSuccess: (b) => onSeated(b.guestName, b.tables) })
+  }
+
+  return (
+    <form aria-labelledby="walk-in-title" onSubmit={submit} className="space-y-2 border border-rule p-3">
+      <h2 id="walk-in-title" className="flex items-center gap-2 font-semibold">
+        <UserCheck size={16} strokeWidth={1.5} aria-hidden="true" />
+        Seat a walk-in
+      </h2>
+      <div className="grid grid-cols-[1fr_4rem] gap-2">
+        <label className="text-s-xs">
+          <span className="block font-medium">Name (optional)</span>
+          <input value={guestName} onChange={(e) => setGuestName(e.target.value)} className="mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2" />
+        </label>
+        <label className="text-s-xs">
+          <span className="block font-medium">Party</span>
+          <input type="number" min={1} max={12} value={partySize} onChange={(e) => setPartySize(Number(e.target.value))} className="mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2" />
+        </label>
+      </div>
+      <label className="block text-s-xs">
+        <span className="block font-medium">Where</span>
+        <select value={area} onChange={(e) => setArea(e.target.value)} className="mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2">
+          <option value="dining-room">Dining room</option>
+          <option value="tatami-room">Tatami room</option>
+        </select>
+      </label>
+      {walkIn.isError && (
+        <p role="alert" className="text-s-xs text-error">
+          {walkIn.error instanceof ApiProblem ? walkIn.error.title : 'Could not seat the walk-in.'}
+        </p>
+      )}
+      <button type="submit" disabled={walkIn.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
+        Seat now
+      </button>
+    </form>
+  )
+}
+
+function Waitlist({ entries }: { entries: { id: string; name: string; service: string; area: string; partySize: number; status: string; canSeatNow: boolean; phone: string; email: string }[] }) {
+  const update = useWaitlistStatus()
+  return (
+    <section aria-labelledby="waitlist-title" className="border border-rule p-3">
+      <h2 id="waitlist-title" className="flex items-center gap-2 font-semibold">
+        <Clock size={16} strokeWidth={1.5} aria-hidden="true" />
+        Waitlist
+      </h2>
+      {entries.length === 0 ? (
+        <p className="mt-1 text-muted">Nobody is waiting for this day.</p>
+      ) : (
+        <ul aria-label="Waitlist" className="mt-2 divide-y divide-rule">
+          {entries.map((e) => (
+            <li key={e.id} className="py-2">
+              <p className="flex items-center justify-between gap-2">
+                <span className="font-medium">{e.name}</span>
+                {e.canSeatNow ? <span className="text-s-xs font-semibold">Space now</span> : <span className="text-s-xs text-muted">Still full</span>}
+              </p>
+              <p className="text-s-xs text-muted">
+                {e.service}, {e.area.replace('-', ' ')}, {e.partySize} guests · {e.phone || e.email} · {e.status}
+              </p>
+              <div className="mt-1 flex gap-1">
+                <button type="button" onClick={() => update.mutate({ id: e.id, status: 'contacted' })} className="h-7 rounded-sm border border-rule px-2 text-s-xs">
+                  Contacted
+                </button>
+                <button type="button" onClick={() => update.mutate({ id: e.id, status: 'removed' })} className="h-7 rounded-sm px-2 text-s-xs text-muted underline">
+                  Remove
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
