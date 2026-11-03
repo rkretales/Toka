@@ -41,6 +41,7 @@ public static class BookingEndpoints
     public static IEndpointRouteBuilder MapBookingEndpoints(this IEndpointRouteBuilder routes)
     {
         routes.MapPost("/api/bookings", CreateAsync).WithTags("Bookings").AllowAnonymous();
+        routes.MapGet("/api/bookings/manage/{token}", GetManagedAsync).WithTags("Bookings").AllowAnonymous();
         return routes;
     }
 
@@ -82,7 +83,39 @@ public static class BookingEndpoints
         var currency = await settings.CurrencyAsync(ct);
         return TypedResults.Created($"/api/bookings/{booking.Reference}", new BookingResponse(
             booking.Id, booking.Reference, booking.Area, booking.Status, booking.StartsAt, booking.PartySize,
-            new Money(booking.DepositDue, currency), ManageToken: null, PaymentId: null));
+            new Money(booking.DepositDue, currency), outcome.ManageToken, booking.DepositPaymentId));
+    }
+
+    public sealed record ManagedBooking(
+        string Reference,
+        Area Area,
+        BookingStatus Status,
+        DateTimeOffset StartsAt,
+        int PartySize,
+        string GuestName,
+        string Occasion,
+        IReadOnlyList<string> Allergies,
+        string DietaryNotes,
+        string SeatingPreference,
+        Money DepositDue,
+        Money DepositPaid,
+        DateTimeOffset DepositLockAt,
+        Guid? PaymentId);
+
+    private static async Task<IResult> GetManagedAsync(string token, ManagedBookings managed, RestaurantSettingsReader settings, CancellationToken ct)
+    {
+        var booking = await managed.FindAsync(token, ct);
+        if (booking is null)
+        {
+            return ManagedBookings.NotFound();
+        }
+
+        var currency = await settings.CurrencyAsync(ct);
+        return TypedResults.Ok(new ManagedBooking(
+            booking.Reference, booking.Area, booking.Status, booking.StartsAt, booking.PartySize, booking.GuestName, booking.Occasion,
+            booking.Allergies.ToCodes(), booking.DietaryNotes, booking.SeatingPreference,
+            new Money(booking.DepositDue, currency), new Money(booking.DepositPaid, currency), booking.DepositLockAt,
+            booking.Status == BookingStatus.PendingPayment ? booking.DepositPaymentId : null));
     }
 
     private static IResult Refused(BookingRefusal refusal) => refusal switch

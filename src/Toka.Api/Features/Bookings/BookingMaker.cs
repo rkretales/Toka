@@ -2,7 +2,9 @@ using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NpgsqlTypes;
+using Toka.Api.Common;
 using Toka.Api.Features.Menu;
+using Toka.Api.Features.Payments;
 using Toka.Api.Features.Settings;
 using Toka.Api.Platform.Data;
 
@@ -37,11 +39,11 @@ public enum BookingRefusal
     CapacityTaken,
 }
 
-public sealed record BookingOutcome(Booking? Booking, BookingRefusal? Refusal)
+public sealed record BookingOutcome(Booking? Booking, string? ManageToken, BookingRefusal? Refusal)
 {
-    public static BookingOutcome Made(Booking booking) => new(booking, null);
+    public static BookingOutcome Made(Booking booking, string manageToken) => new(booking, manageToken, null);
 
-    public static BookingOutcome Refused(BookingRefusal refusal) => new(null, refusal);
+    public static BookingOutcome Refused(BookingRefusal refusal) => new(null, null, refusal);
 }
 
 /// <summary>
@@ -49,7 +51,7 @@ public sealed record BookingOutcome(Booking? Booking, BookingRefusal? Refusal)
 /// Rooms are claimed by inserting assignments that the exclusion constraint may refuse; Counter
 /// seats are counted while the Seating row is locked (ADR 0002).
 /// </summary>
-public sealed class BookingMaker(TokaDbContext db, Availability availability, RestaurantClock clock, TimeProvider time)
+public sealed class BookingMaker(TokaDbContext db, Availability availability, RestaurantClock clock, IPaymentProvider payments, TimeProvider time)
 {
     /// <summary>How long an unpaid Booking holds its capacity (R18).</summary>
     public static readonly TimeSpan PaymentWindow = TimeSpan.FromMinutes(15);
@@ -74,6 +76,7 @@ public sealed class BookingMaker(TokaDbContext db, Availability availability, Re
         }
 
         var deposit = DepositPolicy.For(draft.Area, draft.PartySize);
+        var (manageToken, manageTokenHash) = ManageTokens.Issue();
         var booking = new Booking
         {
             Reference = NewReference(),
@@ -96,6 +99,7 @@ public sealed class BookingMaker(TokaDbContext db, Availability availability, Re
             DepositLockAt = DepositPolicy.LockFor(startsAt),
             PaymentDueBy = deposit > 0 ? now + PaymentWindow : null,
             CreatedAt = now,
+            ManageTokenHash = manageTokenHash,
         };
 
         // Aspire turns on connection-retry; a transaction must then run as one retriable unit.
@@ -112,6 +116,13 @@ public sealed class BookingMaker(TokaDbContext db, Availability availability, Re
                 : await ClaimResourcesAsync(booking, transaction, cancellation);
             if (ok)
             {
+                if (deposit > 0)
+                {
+                    var payment = await payments.RequestAsync(PaymentPurpose.BookingDeposit, booking.Id, deposit, $"Deposit for booking {booking.Reference}", cancellation);
+                    booking.DepositPaymentId = payment.Id;
+                    await db.SaveChangesAsync(cancellation);
+                }
+
                 await transaction.CommitAsync(cancellation);
             }
             else
@@ -123,7 +134,7 @@ public sealed class BookingMaker(TokaDbContext db, Availability availability, Re
             return ok;
         }, ct);
 
-        return claimed ? BookingOutcome.Made(booking) : BookingOutcome.Refused(BookingRefusal.CapacityTaken);
+        return claimed ? BookingOutcome.Made(booking, manageToken) : BookingOutcome.Refused(BookingRefusal.CapacityTaken);
     }
 
     /// <summary>Counter: lock the Seating row, then count; concurrent bookings queue behind the lock.</summary>

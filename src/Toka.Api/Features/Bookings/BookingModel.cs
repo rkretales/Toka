@@ -100,6 +100,11 @@ public sealed class Booking
     public DateTimeOffset CreatedAt { get; init; }
 
     public DateTimeOffset? PaymentDueBy { get; set; }
+
+    /// <summary>SHA-256 of the Manage Link token; the token itself is only ever sent to the guest.</summary>
+    public string ManageTokenHash { get; set; } = "";
+
+    public Guid? DepositPaymentId { get; set; }
 }
 
 /// <summary>

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Toka.Api.Features.Bookings;
 using Toka.Api.Features.Costing;
 using Toka.Api.Features.Menu;
+using Toka.Api.Features.Payments;
 using Toka.Api.Features.Settings;
 using Toka.Api.Features.Staff;
 using Toka.Api.Platform.Data;
@@ -29,6 +30,10 @@ builder.Services.AddScoped<DishCosts>();
 builder.Services.AddScoped<Availability>();
 builder.Services.AddScoped<BookingMaker>();
 builder.Services.AddScoped<RestaurantSettingsReader>();
+builder.Services.AddScoped<ManagedBookings>();
+builder.Services.AddScoped<IPaymentProvider, SimulatedPaymentProvider>();
+builder.Services.AddScoped<IPaymentHandler, BookingDepositHandler>();
+builder.Services.AddHostedService<BookingLapseSweeper>();
 
 var app = builder.Build();
 
@@ -47,6 +52,7 @@ app.MapSoldOutEndpoints();
 app.MapCostingEndpoints();
 app.MapAvailabilityEndpoints();
 app.MapBookingEndpoints();
+app.MapPaymentEndpoints();
 
 app.Run();
 

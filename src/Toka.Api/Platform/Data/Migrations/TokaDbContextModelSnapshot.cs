@@ -245,6 +245,10 @@ namespace Toka.Api.Platform.Data.Migrations
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("deposit_paid");
 
+                    b.Property<Guid?>("DepositPaymentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deposit_payment_id");
+
                     b.Property<string>("DietaryNotes")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -282,6 +286,12 @@ namespace Toka.Api.Platform.Data.Migrations
                     b.Property<bool>("MadeByStaff")
                         .HasColumnType("boolean")
                         .HasColumnName("made_by_staff");
+
+                    b.Property<string>("ManageTokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("manage_token_hash");
 
                     b.Property<string>("Notes")
                         .IsRequired()
@@ -327,6 +337,10 @@ namespace Toka.Api.Platform.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_bookings");
+
+                    b.HasIndex("ManageTokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_bookings_manage_token_hash");
 
                     b.HasIndex("Reference")
                         .IsUnique()
@@ -915,6 +929,77 @@ namespace Toka.Api.Platform.Data.Migrations
                     b.ToTable("set_menus", null, t =>
                         {
                             t.HasCheckConstraint("ck_set_menus_gross_price", "gross_price_per_guest > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Payments.Payment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency")
+                        .IsFixedLength();
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Method")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("method");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("purpose");
+
+                    b.Property<decimal>("RefundedAmount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("refunded_amount");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_payments");
+
+                    b.HasIndex("Purpose", "SubjectId")
+                        .HasDatabaseName("ix_payments_purpose_subject_id");
+
+                    b.ToTable("payments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_payments_refund", "refunded_amount >= 0 AND refunded_amount <= amount");
                         });
                 });
 

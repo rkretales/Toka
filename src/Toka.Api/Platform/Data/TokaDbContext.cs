@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Toka.Api.Features.Bookings;
 using Toka.Api.Features.Costing;
 using Toka.Api.Features.Menu;
+using Toka.Api.Features.Payments;
 using Toka.Api.Features.Settings;
 using Toka.Api.Features.Staff;
 
@@ -42,6 +43,8 @@ public sealed class TokaDbContext(DbContextOptions<TokaDbContext> options)
     public DbSet<BookingAssignment> BookingAssignments => Set<BookingAssignment>();
 
     public DbSet<CounterSeating> CounterSeatings => Set<CounterSeating>();
+
+    public DbSet<Payment> Payments => Set<Payment>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
