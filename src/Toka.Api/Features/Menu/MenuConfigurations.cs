@@ -22,6 +22,7 @@ internal sealed class DishConfiguration : IEntityTypeConfiguration<Dish>
         builder.ComplexProperty(d => d.Name, name => name.MapLocalized("name", 120));
         builder.ComplexProperty(d => d.Description, description => description.MapLocalized("description", 600));
         builder.Property(d => d.GrossPrice).HasPrecision(10, 2);
+        builder.Property(d => d.TargetFoodCostPercent).HasPrecision(5, 2);
         builder.Property(d => d.VatCategoryCode).HasMaxLength(32);
         builder.HasOne<MenuSection>().WithMany().HasForeignKey(d => d.SectionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<VatCategory>().WithMany().HasForeignKey(d => d.VatCategoryCode).OnDelete(DeleteBehavior.Restrict);

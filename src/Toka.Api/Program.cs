@@ -24,6 +24,7 @@ builder.Services.AddStaffAuthentication(builder.Environment);
 builder.Services.AddScoped<RestaurantClock>();
 builder.Services.AddSignalR();
 builder.Services.AddScoped<MenuChanges>();
+builder.Services.AddScoped<DishCosts>();
 
 var app = builder.Build();
 

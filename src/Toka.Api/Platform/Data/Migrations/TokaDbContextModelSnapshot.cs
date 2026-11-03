@@ -208,6 +208,18 @@ namespace Toka.Api.Platform.Data.Migrations
                     b.ToTable("staff_user_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("Toka.Api.Features.Costing.DishRecipe", b =>
+                {
+                    b.Property<Guid>("DishId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("dish_id");
+
+                    b.HasKey("DishId")
+                        .HasName("pk_dish_recipes");
+
+                    b.ToTable("dish_recipes", (string)null);
+                });
+
             modelBuilder.Entity("Toka.Api.Features.Costing.Ingredient", b =>
                 {
                     b.Property<Guid>("Id")
@@ -278,6 +290,39 @@ namespace Toka.Api.Platform.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Toka.Api.Features.Costing.PrepRecipe", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal>("OutputQuantity")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("output_quantity");
+
+                    b.Property<string>("OutputUnit")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("output_unit");
+
+                    b.HasKey("Id")
+                        .HasName("pk_prep_recipes");
+
+                    b.ToTable("prep_recipes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_prep_recipes_output", "output_quantity > 0");
+                        });
+                });
+
             modelBuilder.Entity("Toka.Api.Features.Menu.Dish", b =>
                 {
                     b.Property<Guid>("Id")
@@ -313,6 +358,11 @@ namespace Toka.Api.Platform.Data.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
+
+                    b.Property<decimal?>("TargetFoodCostPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("target_food_cost_percent");
 
                     b.Property<string>("VatCategoryCode")
                         .IsRequired()
@@ -496,6 +546,20 @@ namespace Toka.Api.Platform.Data.Migrations
                         .HasColumnName("currency")
                         .IsFixedLength();
 
+                    b.Property<decimal>("DrinkTargetPercent")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(25m)
+                        .HasColumnName("drink_target_percent");
+
+                    b.Property<decimal>("FoodTargetPercent")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(30m)
+                        .HasColumnName("food_target_percent");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -521,6 +585,8 @@ namespace Toka.Api.Platform.Data.Migrations
                         {
                             Id = 1,
                             Currency = "EUR",
+                            DrinkTargetPercent = 25m,
+                            FoodTargetPercent = 30m,
                             Name = "Tōka",
                             TimeZone = "Europe/Amsterdam"
                         });
@@ -723,6 +789,71 @@ namespace Toka.Api.Platform.Data.Migrations
                         .HasConstraintName("fk_staff_user_tokens_staff_users_user_id");
                 });
 
+            modelBuilder.Entity("Toka.Api.Features.Costing.DishRecipe", b =>
+                {
+                    b.HasOne("Toka.Api.Features.Menu.Dish", null)
+                        .WithOne()
+                        .HasForeignKey("Toka.Api.Features.Costing.DishRecipe", "DishId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_dish_recipes_dishes_dish_id");
+
+                    b.OwnsMany("Toka.Api.Features.Costing.RecipeLineEntity", "Lines", b1 =>
+                        {
+                            b1.Property<Guid>("DishId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("dish_id");
+
+                            b1.Property<int>("Position")
+                                .HasColumnType("integer")
+                                .HasColumnName("position");
+
+                            b1.Property<Guid?>("IngredientId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("ingredient_id");
+
+                            b1.Property<Guid?>("PrepRecipeId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("prep_recipe_id");
+
+                            b1.Property<decimal>("Quantity")
+                                .HasPrecision(12, 4)
+                                .HasColumnType("numeric(12,4)")
+                                .HasColumnName("quantity");
+
+                            b1.HasKey("DishId", "Position");
+
+                            b1.HasIndex("IngredientId")
+                                .HasDatabaseName("ix_dish_recipe_lines_ingredient_id");
+
+                            b1.HasIndex("PrepRecipeId")
+                                .HasDatabaseName("ix_dish_recipe_lines_prep_recipe_id");
+
+                            b1.ToTable("dish_recipe_lines", null, t =>
+                                {
+                                    t.HasCheckConstraint("ck_dish_recipe_lines_one_source", "(ingredient_id IS NULL) <> (prep_recipe_id IS NULL)");
+                                });
+
+                            b1.WithOwner()
+                                .HasForeignKey("DishId")
+                                .HasConstraintName("fk_dish_recipe_lines_dish_recipes_dish_id");
+
+                            b1.HasOne("Toka.Api.Features.Costing.Ingredient", null)
+                                .WithMany()
+                                .HasForeignKey("IngredientId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .HasConstraintName("fk_dish_recipe_lines_ingredients_ingredient_id");
+
+                            b1.HasOne("Toka.Api.Features.Costing.PrepRecipe", null)
+                                .WithMany()
+                                .HasForeignKey("PrepRecipeId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .HasConstraintName("fk_dish_recipe_lines_prep_recipes_prep_recipe_id");
+                        });
+
+                    b.Navigation("Lines");
+                });
+
             modelBuilder.Entity("Toka.Api.Features.Costing.IngredientPrice", b =>
                 {
                     b.HasOne("Toka.Api.Features.Costing.Ingredient", null)
@@ -731,6 +862,56 @@ namespace Toka.Api.Platform.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_ingredient_prices_ingredients_ingredient_id");
+                });
+
+            modelBuilder.Entity("Toka.Api.Features.Costing.PrepRecipe", b =>
+                {
+                    b.OwnsMany("Toka.Api.Features.Costing.RecipeLineEntity", "Lines", b1 =>
+                        {
+                            b1.Property<Guid>("OwnerPrepRecipeId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("owner_prep_recipe_id");
+
+                            b1.Property<int>("Position")
+                                .HasColumnType("integer")
+                                .HasColumnName("position");
+
+                            b1.Property<Guid?>("IngredientId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("ingredient_id");
+
+                            b1.Property<Guid?>("PrepRecipeId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("prep_recipe_id");
+
+                            b1.Property<decimal>("Quantity")
+                                .HasPrecision(12, 4)
+                                .HasColumnType("numeric(12,4)")
+                                .HasColumnName("quantity");
+
+                            b1.HasKey("OwnerPrepRecipeId", "Position")
+                                .HasName("pk_prep_recipe_lines");
+
+                            b1.HasIndex("IngredientId")
+                                .HasDatabaseName("ix_prep_recipe_lines_ingredient_id");
+
+                            b1.ToTable("prep_recipe_lines", null, t =>
+                                {
+                                    t.HasCheckConstraint("ck_prep_recipe_lines_one_source", "ingredient_id IS NOT NULL AND prep_recipe_id IS NULL");
+                                });
+
+                            b1.HasOne("Toka.Api.Features.Costing.Ingredient", null)
+                                .WithMany()
+                                .HasForeignKey("IngredientId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .HasConstraintName("fk_prep_recipe_lines_ingredients_ingredient_id");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OwnerPrepRecipeId")
+                                .HasConstraintName("fk_prep_recipe_lines_prep_recipes_owner_prep_recipe_id");
+                        });
+
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("Toka.Api.Features.Menu.Dish", b =>

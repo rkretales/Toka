@@ -10,7 +10,8 @@ public static class CostingEndpoints
         routes.MapGroup("/api/staff/costing")
             .WithTags("Costing")
             .RequireAuthorization(StaffPolicies.Manage)
-            .MapIngredientEndpoints();
+            .MapIngredientEndpoints()
+            .MapRecipeEndpoints();
         return routes;
     }
 }

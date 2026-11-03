@@ -46,6 +46,9 @@ public sealed class Dish
 
     public int SortOrder { get; set; }
 
+    /// <summary>Overrides the Menu Section kind's Target Food Cost % for this Dish (R11).</summary>
+    public decimal? TargetFoodCostPercent { get; set; }
+
     /// <summary>The restaurant day on which the kitchen marked this Dish Sold Out; it is back on the next day.</summary>
     public DateOnly? SoldOutOn { get; set; }
 

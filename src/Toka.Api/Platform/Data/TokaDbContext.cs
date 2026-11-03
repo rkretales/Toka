@@ -28,6 +28,10 @@ public sealed class TokaDbContext(DbContextOptions<TokaDbContext> options)
 
     public DbSet<IngredientPrice> IngredientPrices => Set<IngredientPrice>();
 
+    public DbSet<PrepRecipe> PrepRecipes => Set<PrepRecipe>();
+
+    public DbSet<DishRecipe> DishRecipes => Set<DishRecipe>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

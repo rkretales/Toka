@@ -12,6 +12,8 @@ internal sealed class RestaurantSettingsConfiguration : IEntityTypeConfiguration
         builder.Property(s => s.Name).HasMaxLength(100);
         builder.Property(s => s.Currency).HasMaxLength(3).IsFixedLength();
         builder.Property(s => s.TimeZone).HasMaxLength(64);
+        builder.Property(s => s.FoodTargetPercent).HasPrecision(5, 2).HasDefaultValue(30m);
+        builder.Property(s => s.DrinkTargetPercent).HasPrecision(5, 2).HasDefaultValue(25m);
 
         // Reference data every environment needs, not demo data: shipped with the schema.
         builder.HasData(new RestaurantSettings { Name = "Tōka", Currency = "EUR", TimeZone = "Europe/Amsterdam" });

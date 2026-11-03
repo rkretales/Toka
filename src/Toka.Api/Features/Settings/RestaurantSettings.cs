@@ -16,6 +16,14 @@ public sealed class RestaurantSettings
 
     /// <summary>IANA time zone in which Services, Bookings and reports are expressed.</summary>
     public required string TimeZone { get; set; }
+
+    /// <summary>Default Target Food Cost % for food Dishes and Set Menus (R11).</summary>
+    public decimal FoodTargetPercent { get; set; } = 30m;
+
+    /// <summary>Default Target Food Cost % for Drinks (R11).</summary>
+    public decimal DrinkTargetPercent { get; set; } = 25m;
+
+    public decimal TargetFoodCostPercentFor(Menu.MenuKind kind) => kind == Menu.MenuKind.Drink ? DrinkTargetPercent : FoodTargetPercent;
 }
 
 /// <summary>A VAT Category: a class of goods with one VAT rate, such as Food or Alcohol.</summary>
