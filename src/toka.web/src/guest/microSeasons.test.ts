@@ -15,6 +15,7 @@ describe('microSeasonOn', () => {
 
   it('starts a new Micro-season on its first day', () => {
     expect(microSeasonOn(day('2026-11-07')).name).toBe('山茶始開')
+    expect(microSeasonOn(day('2026-11-07')).kana).toBe('つばきはじめてひらく')
   })
 
   it('carries the last season of the year across New Year', () => {

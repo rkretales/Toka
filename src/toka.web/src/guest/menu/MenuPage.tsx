@@ -102,6 +102,8 @@ function AllergenFilter({ excluded, onToggle, hiddenCount }: { excluded: Set<All
   )
 }
 
+const kanjiNumerals = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二']
+
 function SetMenuCard({ setMenu }: { setMenu: PublicSetMenu }) {
   const { t, i18n } = useTranslation()
   const { primary, secondary, otherLanguage } = useLocalized()
@@ -118,10 +120,16 @@ function SetMenuCard({ setMenu }: { setMenu: PublicSetMenu }) {
       <p className="tabular mt-3">{t('menu.perGuest', { price: formatMoney(setMenu.grossPricePerGuest, i18n.language) })}</p>
       {primary(setMenu.description) && <p className="mt-2 leading-relaxed text-muted">{primary(setMenu.description)}</p>}
       <ol className="mt-5 space-y-2 border-l border-rule pl-4">
-        {setMenu.courses.map((course) => (
-          <li key={course.position} className="leading-snug">
+        {setMenu.courses.map((course, index) => (
+          <li key={course.position} className="grid grid-cols-[1.75rem_1fr] items-baseline leading-snug">
+            {/* The course number in Japanese numerals, as a printed kaiseki card has it; the list already gives the order. */}
+            <span lang="ja" aria-hidden="true" className="font-serif text-muted">
+              {kanjiNumerals[index] ?? index + 1}
+            </span>
+            <span>
             {course.courseName && <span className="mr-3 text-g-sm text-muted">{primary(course.courseName)}</span>}
             {primary(course.dish)}
+            </span>
           </li>
         ))}
       </ol>
