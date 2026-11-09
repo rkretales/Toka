@@ -81,11 +81,14 @@ describe('costing tools', () => {
     const user = userEvent.setup()
     await renderApp('/staff/costing')
 
+    // A styled button stands in for the browser's file control, and the chosen file is named beside it.
+    expect(await screen.findByText('No file chosen')).toBeInTheDocument()
     const file = new File(['name,price_per_unit,effective_from\nSea bream,19,2026-11-01\n'], 'prices.csv', { type: 'text/csv' })
-    await user.upload(await screen.findByLabelText('Import supplier price list (CSV)'), file)
+    await user.upload(screen.getByLabelText('Import supplier price list (CSV)'), file)
 
     expect(await screen.findByRole('status')).toHaveTextContent('2 prices imported. Not found: Wasabi root. Line 5: \'x\' is not a price.')
     expect(postedCsv).toContain('Sea bream,19,2026-11-01')
+    expect(screen.getByText('prices.csv')).toBeInTheDocument()
   })
 
   it('adds an ingredient with its first price', async () => {

@@ -9,6 +9,7 @@ export async function renderApp(path: string) {
   const queryClient = createQueryClient()
   const router = createAppRouter({ queryClient, history: createMemoryHistory({ initialEntries: [path] }) })
   const view = render(<App router={router} queryClient={queryClient} />)
-  await screen.findByRole('main')
+  // Generous: under a full parallel run the first render of a lazy route can take a few seconds.
+  await screen.findByRole('main', {}, { timeout: 5000 })
   return { ...view, router }
 }

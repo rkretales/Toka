@@ -2,7 +2,7 @@ import { CircleAlert, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { formatDate } from '../../app/dates'
 import { useMoneyFormat } from '../settingsApi'
-import { SidePanel } from '../ui/SidePanel'
+import { SidePanel, SidePanelLayout } from '../ui/SidePanel'
 import { cell, figure, firstCell, firstHeadCell, headCell, TableFrame } from '../ui/table'
 import { formatPercent as percent, useCostReport, useIngredients, useMarginAlerts, usePriceHistory, type DishCostRow, type Ingredient } from './costingApi'
 import { IngredientForm } from './IngredientForm'
@@ -35,153 +35,155 @@ export function CostingPage() {
   const close = () => setPanel(null)
   const panelKey = panel === null ? '' : panel.kind === 'recipe' ? `recipe-${panel.dish.dishId}` : panel.kind === 'ingredient' ? 'ingredient' : `${panel.kind}-${panel.ingredient.id}`
 
+  const editor = panel && (
+    // Keyed by what it edits, so choosing another row starts afresh and focus moves to it.
+    <SidePanel key={panelKey} label="Edit" onClose={close}>
+      {panel.kind === 'price' && <NewPriceForm ingredient={panel.ingredient} today={today} onDone={close} />}
+      {panel.kind === 'history' && <PriceHistory ingredient={panel.ingredient} onDone={close} />}
+      {panel.kind === 'recipe' && <RecipeForm dish={panel.dish} onDone={close} />}
+      {panel.kind === 'ingredient' && <IngredientForm today={today} onDone={close} />}
+    </SidePanel>
+  )
+
   return (
-    <div className="space-y-8">
-      <header>
-        <h1 className="text-s-xl font-semibold">Costing</h1>
-        <p className="text-muted">Food cost is dish cost over the price excluding VAT, at the ingredient prices in effect today.</p>
-      </header>
-
-      <section aria-labelledby="alerts-title">
-        <h2 id="alerts-title" className="text-s-lg font-semibold">
-          Margin alerts
-        </h2>
-        {alerts.data.length === 0 ? (
-          <p className="mt-1 text-muted">Every costed dish is within its target.</p>
-        ) : (
-          <ul aria-labelledby="alerts-title" className="mt-2 divide-y divide-rule border-y border-rule">
-            {alerts.data.map((alert) => (
-              <li key={alert.id} className="flex min-h-9 flex-wrap items-center gap-x-2 py-1">
-                <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" className="text-warning" />
-                <span className="font-medium">{alert.name.en}</span>
-                {alert.kind === 'set-menu' && <span className="text-muted">set menu</span>}
-                <span className="tabular ml-auto whitespace-nowrap">{`${percent(alert.foodCostPercent)} (target ${alert.targetFoodCostPercent}%)`}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby="costs-title" className="space-y-2">
-        <h2 id="costs-title" className="text-s-lg font-semibold">
-          Dish costs
-        </h2>
-        <TableFrame>
-          <table aria-labelledby="costs-title" className={costTable}>
-            <CostColumns />
-            <CostHead />
-            <tbody>
-              {report.data.dishes.map((row) => (
-                <tr key={row.dishId} aria-label={row.name.en} className={`h-9 border-b border-rule ${panel?.kind === 'recipe' && panel.dish.dishId === row.dishId ? 'bg-surface' : 'bg-paper'}`}>
-                  <td className={`${cell} ${firstCell}`}>{row.name.en}</td>
-                  <td className={`${cell} ${figure}`}>{money(row.netPrice)}</td>
-                  <td className={`${cell} ${figure}`}>{row.cost === null ? '—' : money(row.cost)}</td>
-                  <td className={`${cell} ${figure}`}>{percent(row.foodCostPercent)}</td>
-                  <td className={`${cell} ${figure} text-muted`}>{row.targetFoodCostPercent}%</td>
-                  <td className={cell}>
-                    <CostStatus hasRecipe={row.hasRecipe} overTarget={row.overTarget} complete={row.costIsComplete} />
-                  </td>
-                  <td className="py-0.5 pr-1 text-right">
-                    {/* Without a recipe, writing one is the next step; otherwise it is there to look at. */}
-                    <button
-                      type="button"
-                      aria-label={`${row.hasRecipe ? 'Recipe' : 'Add recipe'} for ${row.name.en}`}
-                      onClick={() => setPanel({ kind: 'recipe', dish: row })}
-                      className={`whitespace-nowrap ${row.hasRecipe ? rowAction.secondary : rowAction.primary}`}
-                    >
-                      {row.hasRecipe ? 'Recipe' : 'Add recipe'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableFrame>
-      </section>
-
-      <section aria-labelledby="set-menu-costs-title" className="space-y-2">
-        <div>
-          <h2 id="set-menu-costs-title" className="text-s-lg font-semibold">
-            Set menu costs
-          </h2>
-          <p className="text-muted">The sum of each course&apos;s dish cost.</p>
-        </div>
-        <TableFrame>
-          <table aria-labelledby="set-menu-costs-title" className={costTable}>
-            <CostColumns />
-            <CostHead />
-            <tbody>
-              {report.data.setMenus.map((row) => (
-                <tr key={row.setMenuId} aria-label={row.name.en} className="h-9 border-b border-rule bg-paper">
-                  <td className={`${cell} ${firstCell}`}>{row.name.en}</td>
-                  <td className={`${cell} ${figure}`}>{money(row.netPrice)}</td>
-                  <td className={`${cell} ${figure}`}>{row.cost === null ? '—' : money(row.cost)}</td>
-                  <td className={`${cell} ${figure}`}>{percent(row.foodCostPercent)}</td>
-                  <td className={`${cell} ${figure} text-muted`}>{row.targetFoodCostPercent}%</td>
-                  <td className={cell}>
-                    <CostStatus hasRecipe={row.cost !== null} overTarget={row.overTarget} complete={row.costIsComplete} />
-                  </td>
-                  <td />
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableFrame>
-      </section>
-
-      <section aria-labelledby="ingredients-title" className="space-y-3">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="ingredients-title" className="text-s-lg font-semibold">
-            Ingredient prices
-          </h2>
-          <button type="button" onClick={() => setPanel({ kind: 'ingredient' })} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90">
-            Add ingredient
-          </button>
+    <SidePanelLayout panel={editor}>
+      <div className="space-y-8">
+        <header>
+          <h1 className="text-s-xl font-semibold">Costing</h1>
+          <p className="text-muted">Food cost is dish cost over the price excluding VAT, at the ingredient prices in effect today.</p>
         </header>
-        <PriceListImport />
-        <TableFrame>
-          <table aria-labelledby="ingredients-title" className="tabular w-full min-w-[36rem] border-collapse text-left">
-            <thead>
-              <tr>
-                <th scope="col" className={`${headCell} ${firstHeadCell}`}>Ingredient</th>
-                <th scope="col" className={`${headCell} w-20 text-right`}>Yield</th>
-                <th scope="col" className={`${headCell} w-36 text-right`}>Price</th>
-                <th scope="col" className={`${headCell} w-32`}>Since</th>
-                <th scope="col" className={`${headCell} w-44`}><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {ingredients.data.map((ingredient) => (
-                <tr key={ingredient.id} className={`h-9 border-b border-rule ${panel !== null && 'ingredient' in panel && panel.ingredient.id === ingredient.id ? 'bg-surface' : 'bg-paper'}`}>
-                  <td className={`${cell} ${firstCell}`}>{ingredient.name}</td>
-                  <td className={`${cell} ${figure} text-muted`}>{ingredient.yieldPercent}%</td>
-                  <td className={`${cell} ${figure}`}>{ingredient.currentPrice === null ? '—' : `${money(ingredient.currentPrice)} / ${ingredient.unit}`}</td>
-                  <td className={`${cell} whitespace-nowrap text-muted`}>{ingredient.currentPriceFrom ? shortDate(ingredient.currentPriceFrom) : '—'}</td>
-                  <td className="space-x-1 py-0.5 pr-1 text-right whitespace-nowrap">
-                    <button type="button" aria-label={`Price history for ${ingredient.name}`} onClick={() => setPanel({ kind: 'history', ingredient })} className={rowAction.secondary}>
-                      History
-                    </button>
-                    <button type="button" aria-label={`New price for ${ingredient.name}`} onClick={() => setPanel({ kind: 'price', ingredient })} className={rowAction.secondary}>
-                      New price
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableFrame>
-      </section>
 
-      {panel && (
-        // Keyed by what it edits, so choosing another row starts afresh and focus moves to it.
-        <SidePanel key={panelKey} label="Edit" onClose={close}>
-          {panel.kind === 'price' && <NewPriceForm ingredient={panel.ingredient} today={today} onDone={close} />}
-          {panel.kind === 'history' && <PriceHistory ingredient={panel.ingredient} onDone={close} />}
-          {panel.kind === 'recipe' && <RecipeForm dish={panel.dish} onDone={close} />}
-          {panel.kind === 'ingredient' && <IngredientForm today={today} onDone={close} />}
-        </SidePanel>
-      )}
-    </div>
+        <section aria-labelledby="alerts-title">
+          <h2 id="alerts-title" className="text-s-lg font-semibold">
+            Margin alerts
+          </h2>
+          {alerts.data.length === 0 ? (
+            <p className="mt-1 text-muted">Every costed dish is within its target.</p>
+          ) : (
+            <ul aria-labelledby="alerts-title" className="mt-2 divide-y divide-rule border-y border-rule">
+              {alerts.data.map((alert) => (
+                <li key={alert.id} className="flex min-h-9 flex-wrap items-center gap-x-2 py-1">
+                  <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" className="text-warning" />
+                  <span className="font-medium">{alert.name.en}</span>
+                  {alert.kind === 'set-menu' && <span className="text-muted">set menu</span>}
+                  <span className="tabular ml-auto whitespace-nowrap">{`${percent(alert.foodCostPercent)} (target ${alert.targetFoodCostPercent}%)`}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section aria-labelledby="costs-title" className="space-y-2">
+          <h2 id="costs-title" className="text-s-lg font-semibold">
+            Dish costs
+          </h2>
+          <TableFrame>
+            <table aria-labelledby="costs-title" className={costTable}>
+              <CostColumns />
+              <CostHead />
+              <tbody>
+                {report.data.dishes.map((row) => (
+                  <tr key={row.dishId} aria-label={row.name.en} className={`h-9 border-b border-rule ${panel?.kind === 'recipe' && panel.dish.dishId === row.dishId ? 'bg-surface' : 'bg-paper'}`}>
+                    <td className={`${cell} ${firstCell}`}>{row.name.en}</td>
+                    <td className={`${cell} ${figure}`}>{money(row.netPrice)}</td>
+                    <td className={`${cell} ${figure}`}>{row.cost === null ? '—' : money(row.cost)}</td>
+                    <td className={`${cell} ${figure}`}>{percent(row.foodCostPercent)}</td>
+                    <td className={`${cell} ${figure} text-muted`}>{row.targetFoodCostPercent}%</td>
+                    <td className={cell}>
+                      <CostStatus hasRecipe={row.hasRecipe} overTarget={row.overTarget} complete={row.costIsComplete} />
+                    </td>
+                    <td className="py-0.5 pr-1 text-right">
+                      {/* Without a recipe, writing one is the next step; otherwise it is there to look at. */}
+                      <button
+                        type="button"
+                        aria-label={`${row.hasRecipe ? 'Recipe' : 'Add recipe'} for ${row.name.en}`}
+                        onClick={() => setPanel({ kind: 'recipe', dish: row })}
+                        className={`whitespace-nowrap ${row.hasRecipe ? rowAction.secondary : rowAction.primary}`}
+                      >
+                        {row.hasRecipe ? 'Recipe' : 'Add recipe'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableFrame>
+        </section>
+
+        <section aria-labelledby="set-menu-costs-title" className="space-y-2">
+          <div>
+            <h2 id="set-menu-costs-title" className="text-s-lg font-semibold">
+              Set menu costs
+            </h2>
+            <p className="text-muted">The sum of each course&apos;s dish cost.</p>
+          </div>
+          <TableFrame>
+            <table aria-labelledby="set-menu-costs-title" className={costTable}>
+              <CostColumns />
+              <CostHead />
+              <tbody>
+                {report.data.setMenus.map((row) => (
+                  <tr key={row.setMenuId} aria-label={row.name.en} className="h-9 border-b border-rule bg-paper">
+                    <td className={`${cell} ${firstCell}`}>{row.name.en}</td>
+                    <td className={`${cell} ${figure}`}>{money(row.netPrice)}</td>
+                    <td className={`${cell} ${figure}`}>{row.cost === null ? '—' : money(row.cost)}</td>
+                    <td className={`${cell} ${figure}`}>{percent(row.foodCostPercent)}</td>
+                    <td className={`${cell} ${figure} text-muted`}>{row.targetFoodCostPercent}%</td>
+                    <td className={cell}>
+                      <CostStatus hasRecipe={row.cost !== null} overTarget={row.overTarget} complete={row.costIsComplete} />
+                    </td>
+                    <td />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableFrame>
+        </section>
+
+        <section aria-labelledby="ingredients-title" className="space-y-3">
+          <header className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="ingredients-title" className="text-s-lg font-semibold">
+              Ingredient prices
+            </h2>
+            <button type="button" onClick={() => setPanel({ kind: 'ingredient' })} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90">
+              Add ingredient
+            </button>
+          </header>
+          <PriceListImport />
+          <TableFrame>
+            <table aria-labelledby="ingredients-title" className="tabular w-full min-w-[36rem] border-collapse text-left">
+              <thead>
+                <tr>
+                  <th scope="col" className={`${headCell} ${firstHeadCell}`}>Ingredient</th>
+                  <th scope="col" className={`${headCell} w-20 text-right`}>Yield</th>
+                  <th scope="col" className={`${headCell} w-36 text-right`}>Price</th>
+                  <th scope="col" className={`${headCell} w-32`}>Since</th>
+                  <th scope="col" className={`${headCell} w-44`}><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {ingredients.data.map((ingredient) => (
+                  <tr key={ingredient.id} className={`h-9 border-b border-rule ${panel !== null && 'ingredient' in panel && panel.ingredient.id === ingredient.id ? 'bg-surface' : 'bg-paper'}`}>
+                    <td className={`${cell} ${firstCell}`}>{ingredient.name}</td>
+                    <td className={`${cell} ${figure} text-muted`}>{ingredient.yieldPercent}%</td>
+                    <td className={`${cell} ${figure}`}>{ingredient.currentPrice === null ? '—' : `${money(ingredient.currentPrice)} / ${ingredient.unit}`}</td>
+                    <td className={`${cell} whitespace-nowrap text-muted`}>{ingredient.currentPriceFrom ? shortDate(ingredient.currentPriceFrom) : '—'}</td>
+                    <td className="space-x-1 py-0.5 pr-1 text-right whitespace-nowrap">
+                      <button type="button" aria-label={`Price history for ${ingredient.name}`} onClick={() => setPanel({ kind: 'history', ingredient })} className={rowAction.secondary}>
+                        History
+                      </button>
+                      <button type="button" aria-label={`New price for ${ingredient.name}`} onClick={() => setPanel({ kind: 'price', ingredient })} className={rowAction.secondary}>
+                        New price
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableFrame>
+        </section>
+      </div>
+    </SidePanelLayout>
   )
 }
 

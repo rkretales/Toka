@@ -1,15 +1,28 @@
-import { useId, type ChangeEvent } from 'react'
+import { Upload } from 'lucide-react'
+import { useId, useState, type ChangeEvent } from 'react'
 import { ApiProblem } from '../../app/api'
 import { useImportPriceList } from './costingApi'
 
-/** Uploads a supplier CSV (name, price_per_unit, effective_from) and says plainly what it did. */
+/**
+ * Uploads a supplier CSV (name, price_per_unit, effective_from) and says plainly what it did.
+ *
+ * The file input stays a real one, so keyboards and screen readers get the browser's own control;
+ * it is only hidden visually, behind a secondary button (its label) that shows its focus, and the
+ * chosen file is named beside it.
+ */
 export function PriceListImport() {
   const inputId = useId()
+  const hintId = useId()
   const upload = useImportPriceList()
+  const [fileName, setFileName] = useState<string | null>(null)
 
   const choose = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
-    if (file) void file.text().then((csv) => upload.mutate(csv))
+    if (file) {
+      setFileName(file.name)
+      void file.text().then((csv) => upload.mutate(csv))
+    }
+    // Cleared, so choosing the same file again (after fixing it) imports it again.
     event.target.value = ''
   }
 
@@ -26,12 +39,20 @@ export function PriceListImport() {
       : ''
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <label htmlFor={inputId} className="font-medium">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <input id={inputId} type="file" accept=".csv,text/csv" aria-describedby={hintId} onChange={choose} className="peer sr-only" />
+      <label
+        htmlFor={inputId}
+        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border border-rule px-3 hover:bg-surface peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-shu"
+      >
+        <Upload size={16} strokeWidth={1.5} aria-hidden="true" />
         Import supplier price list (CSV)
       </label>
-      <input id={inputId} type="file" accept=".csv,text/csv" onChange={choose} className="text-s-xs file:mr-2 file:h-8 file:rounded-sm file:border file:border-rule file:bg-paper file:px-3" />
-      <p role="status" className="w-full text-s-xs text-muted">
+      <span className={`min-w-0 truncate text-s-xs ${fileName ? '' : 'text-muted'}`}>{fileName ?? 'No file chosen'}</span>
+      <p id={hintId} className="w-full text-s-xs text-muted">
+        Columns: name, price_per_unit, effective_from.
+      </p>
+      <p role="status" className="w-full text-s-xs text-muted empty:hidden">
         {upload.isPending ? 'Importing…' : summary}
       </p>
     </div>

@@ -52,6 +52,7 @@ describe('settings', () => {
 
     const vat = screen.getByRole('table', { name: 'VAT categories' })
     const alcohol = within(vat).getByLabelText('Alcohol rate (%)')
+    expect(within(within(vat).getByRole('row', { name: /Alcohol/ })).getByText('%')).toBeInTheDocument()
     await user.clear(alcohol)
     await user.type(alcohol, '21.5')
     await user.click(within(vat).getByRole('button', { name: 'Save Alcohol' }))

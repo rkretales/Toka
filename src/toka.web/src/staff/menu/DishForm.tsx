@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { ApiProblem, fieldErrorsOf } from '../../app/api'
 import { SelectField, TextField } from '../ui/fields'
+import { allergenLabel } from './allergenLabels'
 import { useArchiveDish, useSaveDish, useVatCategories, type AdminDish, type DishInput, type MenuSection } from './menuAdminApi'
 
 type Props = {
@@ -76,7 +77,7 @@ export function DishForm({ dish, sections, allergenCodes, onDone }: Props) {
           {allergenCodes.map((code) => (
             <label key={code} className="flex min-h-6 items-center gap-2">
               <input type="checkbox" checked={input.allergens.includes(code)} onChange={() => setInput({ ...input, allergens: toggleIn(input.allergens, code) })} />
-              {code}
+              {allergenLabel(code)}
             </label>
           ))}
         </div>

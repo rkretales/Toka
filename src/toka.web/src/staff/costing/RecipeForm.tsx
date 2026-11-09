@@ -51,10 +51,12 @@ function RecipeEditor({ dish, initial, onDone }: { dish: DishCostRow; initial: R
         Recipe: {dish.name.en}
       </h3>
       <p className="text-s-xs text-muted">Quantities are for one portion, in each item&apos;s unit. A glass is a fraction of a bottle: 1/7 of 720 ml is 0.143.</p>
-      <ul className="space-y-2">
+      <ul className="divide-y divide-rule border-y border-rule">
         {rows.map((row, index) => (
-          <li key={row.key} className="grid grid-cols-[1fr_6rem_2rem] items-end gap-2">
-            <label className="block">
+          // One row when the panel is wide enough; otherwise the quantity wraps under the item, whose
+          // name stays readable in full (a 720 ml bottle and a 1.8 l one differ only at the end).
+          <li key={row.key} className="flex flex-wrap items-end gap-2 py-2">
+            <label className="block min-w-0 flex-[1_1_13rem]">
               <span className="block text-s-xs font-medium">Item</span>
               <select
                 value={row.item}
@@ -78,17 +80,18 @@ function RecipeEditor({ dish, initial, onDone }: { dish: DishCostRow; initial: R
                 </optgroup>
               </select>
             </label>
-            <div className="flex items-end gap-1">
-              <label className="block min-w-0">
+            {/* Wide enough for a fraction of a bottle in full (0.142857), with the unit beside it. */}
+            <div className="flex items-end gap-1.5">
+              <label className="block">
                 <span className="block text-s-xs font-medium">Quantity</span>
                 <input
                   inputMode="decimal"
                   value={row.quantity}
                   onChange={(e) => setRows(rows.map((r, i) => (i === index ? { ...r, quantity: e.target.value } : r)))}
-                  className="tabular mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2 text-right"
+                  className="tabular mt-1 h-8 w-[6.5rem] rounded-sm border border-rule bg-paper px-2 text-right"
                 />
               </label>
-              <span className="pb-2 text-s-xs text-muted">{unitOf(row.item) ?? ''}</span>
+              <span className="w-11 truncate pb-2 text-s-xs text-muted">{unitOf(row.item) ?? ''}</span>
             </div>
             <button
               type="button"

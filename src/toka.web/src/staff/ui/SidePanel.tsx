@@ -2,9 +2,32 @@ import { X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 /**
- * A sheet at the right edge of the screen for editing one row of a long table, so the table keeps
- * its full width while nothing is being edited (full width on a phone). It is not modal: the table
- * stays usable beside it, and choosing another row swaps what the sheet shows.
+ * A page that can show a SidePanel beside it. From lg up an open panel takes a column of its own
+ * and the page narrows beside it, so every column of the table and the next row stay in reach;
+ * the table frames scroll sideways when they no longer fit (see `TableFrame`). Below lg there is no
+ * room for both, and the panel slides over the page instead.
+ *
+ * The page's own content keeps its place in the tree whether or not the panel is open, so opening
+ * one never remounts the table (and the button that opened it can take focus back).
+ */
+export function SidePanelLayout({ panel, children }: { panel: ReactNode; children: ReactNode }) {
+  const open = Boolean(panel)
+  return (
+    <div
+      data-panel={open ? 'open' : 'closed'}
+      className={`group/panel ${open ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-4 2xl:grid-cols-[minmax(0,1fr)_28rem]' : ''}`}
+    >
+      <div className="min-w-0">{children}</div>
+      {panel}
+    </div>
+  )
+}
+
+/**
+ * The editor for one row of a long table (DESIGN.md: a side panel, not a sheet). It is not modal:
+ * the table stays usable beside it, and choosing another row swaps what the panel shows. Inside a
+ * SidePanelLayout it is a sticky column from lg up; below lg it slides in over the right edge, full
+ * width on a phone.
  *
  * Opening it moves focus into it; Escape or the close button shuts it and focus returns to the
  * button that opened it. A popover inside (a calendar) handles its own Escape first.
@@ -15,7 +38,8 @@ export function SidePanel({ label, onClose, children }: { label: string; onClose
   const [opener] = useState(() => document.activeElement as HTMLElement | null)
 
   useEffect(() => {
-    panel.current?.focus()
+    // It is already in view (fixed, or sticky beside the page), so focusing it must not scroll the page.
+    panel.current?.focus({ preventScroll: true })
     return () => {
       if (opener?.isConnected) opener.focus()
     }
@@ -29,7 +53,7 @@ export function SidePanel({ label, onClose, children }: { label: string; onClose
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) onClose()
       }}
-      className="fixed inset-y-0 right-0 z-30 w-full max-w-md overflow-y-auto bg-paper px-4 pb-6 shadow-[var(--overlay-shadow)] outline-none"
+      className="fixed inset-y-0 right-0 z-30 w-full max-w-md overflow-y-auto bg-paper px-4 pb-6 shadow-[var(--overlay-shadow)] outline-none lg:sticky lg:inset-auto lg:top-0 lg:z-auto lg:max-h-dvh lg:w-auto lg:max-w-none lg:border-l lg:border-rule lg:shadow-none"
     >
       <div className="sticky top-0 z-10 -mx-4 mb-2 flex justify-end bg-paper px-2 pt-2">
         <button type="button" aria-label="Close" onClick={onClose} className="grid size-8 place-items-center rounded-sm text-muted hover:bg-surface hover:text-ink">

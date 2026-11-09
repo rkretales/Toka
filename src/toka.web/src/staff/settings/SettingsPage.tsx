@@ -92,7 +92,7 @@ function VatRow({ category }: { category: StaffSettings['vatCategories'][number]
   return (
     <tr className="border-b border-rule">
       <td className="py-1">{category.name}</td>
-      <td className="py-1 pl-3 text-right">
+      <td className="py-1 pl-3 text-right whitespace-nowrap">
         <input
           aria-label={`${category.name} rate (%)`}
           type="number"
@@ -101,12 +101,18 @@ function VatRow({ category }: { category: StaffSettings['vatCategories'][number]
           step="0.1"
           value={rate}
           onChange={(e) => setRate(e.target.value)}
-          className="h-8 w-20 rounded-sm border border-rule bg-paper px-2 text-right"
+          className="tabular h-8 w-20 rounded-sm border border-rule bg-paper px-2 text-right"
         />
+        {/* The unit, shown; the field's name already says it. */}
+        <span aria-hidden="true" className="ml-1.5 text-muted">
+          %
+        </span>
       </td>
-      <td className="py-1 pl-3 text-right">
-        <button type="button" onClick={() => save.mutate({ name: category.name, ratePercent: Number(rate) })} disabled={save.isPending} className="h-8 rounded-sm border border-rule px-2 text-s-xs">
-          Save {category.name}
+      <td className="py-1 pl-3 text-right whitespace-nowrap">
+        {/* The row names the category, so the button only needs to say Save; its full name keeps the category for screen readers. */}
+        <button type="button" onClick={() => save.mutate({ name: category.name, ratePercent: Number(rate) })} disabled={save.isPending} className="h-8 rounded-sm border border-rule px-2 text-s-xs hover:bg-surface disabled:opacity-60">
+          Save{' '}
+          <span className="sr-only">{category.name}</span>
         </button>
         {save.isError && (
           <span role="alert" className="ml-2 text-s-xs text-error">
@@ -164,15 +170,18 @@ function Closures() {
       </table>
       {closures.data?.length === 0 && <p className="text-muted">No closures planned.</p>}
 
-      <form onSubmit={submit} aria-label="Add a closure" className="grid grid-cols-[9rem_9rem_1fr_auto] items-end gap-2">
+      {/* One row from sm up; on a phone the date and service share a row, then the reason, then the button. */}
+      <form onSubmit={submit} aria-label="Add a closure" className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[9rem_9rem_minmax(0,1fr)_auto]">
         <DateInput label="Date" value={form.date} onChange={(date) => setForm({ ...form, date })} errors={errors.date} />
         <SelectField label="Closed for" value={form.service} onChange={(e) => setForm({ ...form, service: e.target.value })}>
           <option value="">All day</option>
           <option value="Lunch">Lunch</option>
           <option value="Dinner">Dinner</option>
         </SelectField>
-        <TextField label="Reason" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
-        <button type="submit" disabled={add.isPending || !form.date} className="h-8 rounded-sm bg-ink px-3 text-s-xs font-medium text-paper disabled:opacity-60">
+        <div className="col-span-2 sm:col-span-1">
+          <TextField label="Reason" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+        </div>
+        <button type="submit" disabled={add.isPending || !form.date} className="h-8 justify-self-start rounded-sm bg-ink px-3 text-s-xs font-medium text-paper disabled:opacity-60">
           Add closure
         </button>
       </form>

@@ -6,10 +6,12 @@ import type { ReactNode } from 'react'
  * From xl up the page scrolls and the header row sticks to the top of the window. Below xl a wide
  * table would push the whole page sideways, so the frame scrolls itself instead, both ways and at
  * most 80% of the screen tall: the header still sticks (inside the frame), and `firstCell` keeps
- * the first column in view while the others slide under it.
+ * the first column in view while the others slide under it. Beside an open side panel (see
+ * `SidePanelLayout`) the table is narrower than it would be on its own, so it scrolls the same way
+ * at any width.
  */
 export function TableFrame({ children }: { children: ReactNode }) {
-  return <div className="max-xl:max-h-[80dvh] max-xl:overflow-auto">{children}</div>
+  return <div className="max-xl:max-h-[80dvh] max-xl:overflow-auto group-data-[panel=open]/panel:max-h-[80dvh] group-data-[panel=open]/panel:overflow-auto">{children}</div>
 }
 
 /**
@@ -25,8 +27,10 @@ export const cell = 'px-3 py-1.5'
 export const figure = 'text-right whitespace-nowrap'
 
 /**
- * The first cell of a row (or the header), held in place when the frame scrolls sideways on a
- * narrow screen. It takes the row's background, so rows set one (bg-paper unless highlighted).
+ * The first cell of a row (or the header), held in place when the frame scrolls sideways: below
+ * xl, or beside an open side panel. It takes the row's background, so rows set one (bg-paper
+ * unless highlighted).
  */
-export const firstCell = 'max-xl:sticky max-xl:left-0 max-xl:z-[1] max-xl:bg-inherit'
-export const firstHeadCell = 'max-xl:left-0 max-xl:z-20'
+export const firstCell =
+  'max-xl:sticky max-xl:left-0 max-xl:z-[1] max-xl:bg-inherit group-data-[panel=open]/panel:sticky group-data-[panel=open]/panel:left-0 group-data-[panel=open]/panel:z-[1] group-data-[panel=open]/panel:bg-inherit'
+export const firstHeadCell = 'max-xl:left-0 max-xl:z-20 group-data-[panel=open]/panel:left-0 group-data-[panel=open]/panel:z-20'

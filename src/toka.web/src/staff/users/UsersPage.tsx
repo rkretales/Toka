@@ -8,6 +8,9 @@ type StaffUser = { id: string; name: string; email: string; role: StaffRole; dis
 
 const roles: StaffRole[] = ['Manager', 'Host', 'Kitchen']
 
+/** Below sm a row is a small grid: name and status, then the email, then the role and what can be done. */
+const stackedRow = "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1 max-sm:py-2 max-sm:[grid-template-areas:'name_status'_'email_email'_'role_actions']"
+
 /** The Manager's staff list: who can sign in, as what, and inviting someone new. */
 export function UsersPage() {
   const queryClient = useQueryClient()
@@ -34,26 +37,31 @@ export function UsersPage() {
             {failed instanceof ApiProblem ? failed.title : 'That change did not go through.'}
           </p>
         )}
-        <table aria-label="Staff users" className="w-full border-collapse text-left">
-          <thead className="border-b border-rule text-s-xs text-muted">
-            <tr>
-              <th scope="col" className="py-1 font-medium">Name</th>
-              <th scope="col" className="py-1 font-medium">Email</th>
-              <th scope="col" className="py-1 font-medium">Role</th>
-              <th scope="col" className="py-1 font-medium">Status</th>
-              <th scope="col" className="py-1">
+        {/*
+          * On a phone each row stacks into three lines (name and status, email, role and actions)
+          * instead of five columns. The roles are spelled out because some browsers drop a table's
+          * meaning once its rows are laid out as a grid.
+          */}
+        <table role="table" aria-label="Staff users" className="w-full border-collapse text-left">
+          <thead role="rowgroup" className="border-b border-rule text-s-xs text-muted max-sm:sr-only">
+            <tr role="row">
+              <th role="columnheader" scope="col" className="py-1 font-medium">Name</th>
+              <th role="columnheader" scope="col" className="py-1 font-medium">Email</th>
+              <th role="columnheader" scope="col" className="py-1 font-medium">Role</th>
+              <th role="columnheader" scope="col" className="py-1 font-medium">Status</th>
+              <th role="columnheader" scope="col" className="py-1">
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup" className="max-sm:border-t max-sm:border-rule">
             {(users.data ?? []).map((u) => {
               const own = u.email === me?.email
               return (
-                <tr key={u.id} className={`h-10 border-b border-rule ${u.disabled ? 'text-muted' : ''}`}>
-                  <td className="py-1 font-medium">{u.name}</td>
-                  <td className="py-1">{u.email}</td>
-                  <td className="py-1">
+                <tr key={u.id} role="row" className={`${stackedRow} border-b border-rule sm:h-10 ${u.disabled ? 'text-muted' : ''}`}>
+                  <td role="cell" className="py-1 font-medium max-sm:[grid-area:name] max-sm:py-0">{u.name}</td>
+                  <td role="cell" className="py-1 [overflow-wrap:anywhere] max-sm:[grid-area:email] max-sm:py-0">{u.email}</td>
+                  <td role="cell" className="py-1 max-sm:[grid-area:role] max-sm:py-0">
                     {own ? (
                       u.role
                     ) : (
@@ -71,8 +79,10 @@ export function UsersPage() {
                       </select>
                     )}
                   </td>
-                  <td className="py-1">{own ? 'You' : u.disabled ? 'Disabled' : u.invited ? 'Invited' : 'Active'}</td>
-                  <td className="py-1 text-right">
+                  <td role="cell" className="py-1 max-sm:[grid-area:status] max-sm:py-0 max-sm:text-right">
+                    {own ? 'You' : u.disabled ? 'Disabled' : u.invited ? 'Invited' : 'Active'}
+                  </td>
+                  <td role="cell" className="py-1 text-right max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:justify-end max-sm:gap-y-1 max-sm:[grid-area:actions] max-sm:py-0">
                     {!own && u.invited && !u.disabled && (
                       <button type="button" onClick={() => resend.mutate(u.id)} className="mr-2 h-8 rounded-sm border border-rule px-2 text-s-xs">
                         Resend invitation to {u.name}
@@ -115,7 +125,7 @@ function InviteForm({ onInvited }: { onInvited: () => void }) {
     <form onSubmit={submit} aria-label="Invite a user" className="max-w-4xl space-y-3">
       <h2 className="text-s-base font-semibold">Invite a user</h2>
       <p className="text-s-xs text-muted">They get an email with a link to choose their own password; the link works once.</p>
-      <div className="grid grid-cols-[1fr_1fr_9rem_auto] items-end gap-2">
+      <div className="grid items-end gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_9rem_auto]">
         <TextField label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} errors={errors.name} autoComplete="off" />
         <TextField label="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} errors={errors.email} autoComplete="off" />
         <SelectField label="Role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as StaffRole })}>
@@ -125,7 +135,7 @@ function InviteForm({ onInvited }: { onInvited: () => void }) {
             </option>
           ))}
         </SelectField>
-        <button type="submit" disabled={invite.isPending} className="h-8 rounded-sm bg-ink px-3 text-s-xs font-medium text-paper disabled:opacity-60">
+        <button type="submit" disabled={invite.isPending} className="h-8 justify-self-start rounded-sm bg-ink px-3 text-s-xs font-medium text-paper disabled:opacity-60">
           Send invitation
         </button>
       </div>
