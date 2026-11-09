@@ -29,7 +29,10 @@
     "hoursTitle": "Hours",
     "lunch": "Lunch, Thursday to Sunday, 12:00–14:30",
     "dinner": "Dinner, Tuesday to Sunday, 18:00–22:00",
-    "closed": "Closed on Mondays"
+    "closed": "Closed on Mondays",
+    "findTitle": "Find us",
+    "address": "Lantern Lane 1, 1001 Harbour City",
+    "directions": "Five minutes on foot from Old Harbour station. Look for the paper lantern by the door."
   },
   "footer": {
     "contact": "Reservations: reservations@toka.test",
@@ -170,7 +173,11 @@
     "refunding": "We are refunding {{amount}}.",
     "notFound": "This booking link is not valid. Check the link in your confirmation email.",
     "back": "Back",
-    "statusLabel": "Status"
+    "statusLabel": "Status",
+    "nextTitle": "Before you come",
+    "emailed": "We have emailed you these details with this link, so you can change or cancel later.",
+    "hold": "We hold the table for 30 minutes after the booked time.",
+    "calendar": "Add to calendar"
   },
   "order": {
     "title": "Delivery and takeaway",

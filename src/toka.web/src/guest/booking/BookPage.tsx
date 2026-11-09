@@ -298,7 +298,7 @@ export function BookPage() {
             <button
               type="submit"
               disabled={counterConflict || create.isPending}
-              className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:bg-rule disabled:text-muted"
             >
               {create.isPending ? t('book.booking') : deposit > 0 ? t('book.submitWithDeposit') : t('book.submit')}
             </button>

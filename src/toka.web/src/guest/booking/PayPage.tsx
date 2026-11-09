@@ -64,7 +64,7 @@ export function PayPage({ paymentId, returnTo }: { paymentId: string; returnTo?:
           )}
 
           <div className="flex flex-wrap items-center gap-4">
-            <button type="submit" disabled={method === '' || approve.isPending || expired} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="submit" disabled={method === '' || approve.isPending || expired} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:bg-rule disabled:text-muted">
               {t('pay.pay', { amount })}
             </button>
             <button type="button" onClick={() => decline.mutate()} disabled={expired} className="py-3 text-muted underline underline-offset-4 hover:text-ink">

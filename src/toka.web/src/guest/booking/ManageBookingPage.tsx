@@ -3,11 +3,38 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatMoney } from '../../app/format'
 import { ApiProblem } from '../../app/api'
+import { problemMessage } from '../forms'
 import { partySizes, rememberPaymentFor, useAvailability, useCancelBooking, useChangeBooking, useManagedBooking, useOpenDays, type ManagedBooking } from './bookingApi'
 import { DateField } from '../../app/DateField'
 import { GuestField, guestControl } from './GuestField'
 
 const changeable = ['confirmed', 'pending-payment']
+
+/** A dinner or lunch is put in the guest's calendar at two and a half hours. */
+const sittingMinutes = 150
+
+/** An iCalendar file for the booking, as a data link the guest's calendar app opens. */
+function calendarFile(b: ManagedBooking, title: string, location: string) {
+  const stamp = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+  const start = new Date(b.startsAt)
+  const end = new Date(start.getTime() + sittingMinutes * 60_000)
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Toka//Booking//EN',
+    'BEGIN:VEVENT',
+    `UID:${b.reference}@toka.test`,
+    `DTSTAMP:${stamp(new Date())}`,
+    `DTSTART:${stamp(start)}`,
+    `DTEND:${stamp(end)}`,
+    `SUMMARY:${title}`,
+    `LOCATION:${location.replace(/,/g, '\\,')}`,
+    `DESCRIPTION:${b.reference}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ]
+  return `data:text/calendar;charset=utf-8,${encodeURIComponent(lines.join('\r\n'))}`
+}
 
 /** What the Manage Link opens: the booking, and the two things a guest can do with it. */
 export function ManageBookingPage({ token }: { token: string }) {
@@ -17,7 +44,12 @@ export function ManageBookingPage({ token }: { token: string }) {
   const [mode, setMode] = useState<'view' | 'change' | 'cancel'>('view')
   const [openedAt] = useState(() => Date.now())
 
-  if (booking.isPending) return <p className="border-t border-rule pt-12 text-muted">…</p>
+  if (booking.isPending)
+    return (
+      <p className="border-t border-rule pt-12 text-muted" aria-busy="true">
+        {t('menu.loading')}
+      </p>
+    )
   if (booking.isError) return <p role="alert" className="border-t border-rule pt-12">{t('manage.notFound')}</p>
 
   const b = booking.data
@@ -64,7 +96,7 @@ export function ManageBookingPage({ token }: { token: string }) {
 
         {cancel.isError && (
           <p role="alert" className="mt-6 text-error">
-            {cancel.error instanceof ApiProblem ? cancel.error.title : t('menu.error')}
+            {problemMessage(cancel.error, t)}
           </p>
         )}
 
@@ -104,6 +136,27 @@ export function ManageBookingPage({ token }: { token: string }) {
 
         {mode === 'change' && <ChangeForm token={token} booking={b} onDone={() => setMode('view')} />}
       </div>
+
+      {changeable.includes(b.status) && !cancel.isSuccess && (
+        <aside aria-labelledby="next-title" className="col-span-12 mt-12 md:col-span-3 md:mt-0">
+          <h2 id="next-title" className="font-serif text-g-lg">
+            {t('manage.nextTitle')}
+          </h2>
+          <p className="mt-3 text-g-sm leading-relaxed text-muted">{t('manage.emailed')}</p>
+          <p className="mt-3 text-g-sm leading-relaxed text-muted">{t('manage.hold')}</p>
+          <address className="mt-4 text-g-sm leading-relaxed not-italic">
+            {t('home.address')}
+            <span className="block text-muted">{t('home.directions')}</span>
+          </address>
+          <a
+            href={calendarFile(b, `Tōka 灯花 · ${t(`book.areas.${b.area}.name`)}`, t('home.address'))}
+            download={`toka-${b.reference}.ics`}
+            className="mt-4 inline-block rounded-sm border border-ink px-4 py-2 text-g-sm hover:bg-surface"
+          >
+            {t('manage.calendar')}
+          </a>
+        </aside>
+      )}
     </section>
   )
 }

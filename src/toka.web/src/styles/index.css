@@ -162,6 +162,17 @@
     letter-spacing: 0;
   }
 
+  /* Headings break where a reader would: balanced lines, and in Japanese at phrase boundaries. */
+  :is(h1, h2, h3) {
+    text-wrap: balance;
+  }
+
+  /* Japanese body text is airy at 1.9; display lines are set tighter so a two-line heading reads as one. */
+  :lang(ja) :is(h1, h2, h3) {
+    line-height: 1.35;
+    word-break: auto-phrase;
+  }
+
   :focus-visible {
     outline: 2px solid var(--shu);
     outline-offset: 2px;

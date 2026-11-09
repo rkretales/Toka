@@ -162,7 +162,7 @@ export function CateringPage() {
           </GuestField>
           {refusal && <FormAlert>{refusal}</FormAlert>}
           <div>
-            <button type="submit" disabled={send.isPending} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="submit" disabled={send.isPending} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:bg-rule disabled:text-muted">
               {t('catering.send')}
             </button>
           </div>

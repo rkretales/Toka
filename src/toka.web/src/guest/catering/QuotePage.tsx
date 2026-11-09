@@ -130,7 +130,7 @@ export function QuotePage({ token }: { token: string }) {
                   {accept.error instanceof ApiProblem ? accept.error.title : t('menu.error')}
                 </p>
               )}
-              <button type="button" disabled={accept.isPending} onClick={() => accept.mutate(v.number, { onSuccess: pay })} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:opacity-50">
+              <button type="button" disabled={accept.isPending} onClick={() => accept.mutate(v.number, { onSuccess: pay })} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:bg-rule disabled:text-muted">
                 {t('quote.accept', { amount: money(q.deposit) })}
               </button>
             </>
@@ -143,7 +143,7 @@ export function QuotePage({ token }: { token: string }) {
                   {balance.error instanceof ApiProblem ? balance.error.title : t('menu.error')}
                 </p>
               )}
-              <button type="button" disabled={balance.isPending} onClick={() => balance.mutate(undefined, { onSuccess: pay })} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:opacity-50">
+              <button type="button" disabled={balance.isPending} onClick={() => balance.mutate(undefined, { onSuccess: pay })} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:bg-rule disabled:text-muted">
                 {t('quote.payBalance', { amount: money(q.balance) })}
               </button>
             </>

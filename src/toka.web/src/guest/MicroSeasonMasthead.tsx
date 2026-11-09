@@ -21,7 +21,7 @@ export function MicroSeasonMasthead({ today }: { today: Date }) {
   return (
     <section aria-labelledby="season-label" className="grid grid-cols-12 gap-x-6 border-t border-rule pt-12 md:pt-20">
       <h1 id="season-label" className="sr-only">
-        {t('home.seasonLabel')}: {season.english}
+        {t('home.seasonLabel')}: {i18n.language === 'ja' ? `${season.name}（${season.kana}）` : season.english}
       </h1>
       <p
         lang="ja"
@@ -34,10 +34,19 @@ export function MicroSeasonMasthead({ today }: { today: Date }) {
         <p className="text-g-sm tracking-wide text-muted" aria-hidden="true">
           {t('home.seasonLabel')}
         </p>
-        <p lang="en" className="mt-3 font-serif text-g-2xl font-light leading-tight">
-          {season.english}
-        </p>
-        <p className="mt-2 text-muted italic">{season.reading}</p>
+        {i18n.language === 'ja' ? (
+          // The Japanese site reads the name aloud in kana; the English gloss would only translate it back.
+          <p lang="ja" className="mt-3 font-serif text-g-xl leading-snug break-keep">
+            {season.kana}
+          </p>
+        ) : (
+          <>
+            <p lang="en" className="mt-3 font-serif text-g-2xl font-light leading-tight">
+              {season.english}
+            </p>
+            <p className="mt-2 text-muted italic">{season.reading}</p>
+          </>
+        )}
         <p className="tabular mt-6 text-g-sm text-muted">{formatRange(season.start, season.end, i18n.language)}</p>
       </div>
       <div className="col-span-12 mt-12 md:col-span-4 md:mt-0">

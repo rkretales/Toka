@@ -48,7 +48,7 @@ export function GuestLayout() {
           </div>
         </div>
         <nav id="site-nav" aria-label={t('nav.label')} className={`${open ? 'block' : 'hidden'} mt-3 border-t border-rule md:col-span-8 md:mt-0 md:block md:border-0`}>
-          <ul className="flex flex-col text-g-base md:flex-row md:flex-wrap md:items-baseline md:justify-end md:gap-x-6 md:gap-y-2 md:text-g-sm md:tracking-wide">
+          <ul className="flex flex-col text-g-base md:flex-row md:flex-wrap md:items-baseline md:justify-end md:gap-x-4 md:gap-y-2 md:text-g-sm md:tracking-wide lg:gap-x-6">
             {navItems.map((item) => (
               <li key={item.to} className="border-b border-rule md:border-0">
                 <Link
@@ -82,13 +82,18 @@ export function GuestLayout() {
         <Outlet />
       </main>
 
-      <footer className="mx-auto mt-24 max-w-6xl border-t border-rule px-6 py-10 text-g-sm text-muted md:px-10">
-        <div className="grid grid-cols-12 gap-x-6 gap-y-3">
-          <p className="col-span-12 md:col-span-5">{t('footer.contact')}</p>
+      <footer className="mx-auto mt-24 max-w-6xl px-6 text-g-sm text-muted md:px-10">
+        {/* The rule spans the content, as every rule above it does, not the padding. */}
+        <div className="grid grid-cols-12 gap-x-6 gap-y-3 border-t border-rule py-10">
+          <p className="col-span-12 md:col-span-5">
+            {t('footer.contact')}
+            <br />
+            {t('home.address')}
+          </p>
           <p className="col-span-12 md:col-span-5">{t('footer.fiction')}</p>
           <p className="col-span-12 flex items-center gap-4 md:col-span-2 md:justify-end">
             <ThemeToggle labels={{ toLight: t('theme.toLight'), toDark: t('theme.toDark') }} />
-            <Link to="/staff/sign-in" className="underline underline-offset-4 hover:text-ink">
+            <Link to="/staff/sign-in" className="whitespace-nowrap underline underline-offset-4 hover:text-ink">
               {t('footer.staff')}
             </Link>
           </p>

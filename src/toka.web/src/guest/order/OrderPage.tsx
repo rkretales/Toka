@@ -273,7 +273,7 @@ export function OrderPage() {
                 </div>
               )
             )}
-            <button type="submit" disabled={submit.isPending || closed} aria-describedby={closed ? 'closed-title' : undefined} className="w-full rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="submit" disabled={submit.isPending || closed} aria-describedby={closed ? 'closed-title' : undefined} className="w-full rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:bg-rule disabled:text-muted">
               {t('order.submit', { amount: basket ? formatMoney(basket.total, language) : money(0) })}
             </button>
           </div>

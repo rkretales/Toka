@@ -29,7 +29,10 @@
     "hoursTitle": "営業時間",
     "lunch": "昼　木曜〜日曜　12:00–14:30",
     "dinner": "夜　火曜〜日曜　18:00–22:00",
-    "closed": "月曜定休"
+    "closed": "月曜定休",
+    "findTitle": "アクセス",
+    "address": "〒1001 ハーバーシティ ランタン通り1",
+    "directions": "オールドハーバー駅から徒歩5分。入口の提灯が目印です。"
   },
   "footer": {
     "contact": "ご予約：reservations@toka.test",
@@ -170,7 +173,11 @@
     "refunding": "{{amount}} を返金いたします。",
     "notFound": "このリンクは無効です。確認メールのリンクをご確認ください。",
     "back": "戻る",
-    "statusLabel": "状況"
+    "statusLabel": "状況",
+    "nextTitle": "ご来店の前に",
+    "emailed": "この内容とリンクをメールでお送りしました。変更やキャンセルはこのリンクから承ります。",
+    "hold": "ご予約の時間から30分はお席をお取りしております。",
+    "calendar": "カレンダーに追加"
   },
   "order": {
     "title": "配達・お持ち帰り",
