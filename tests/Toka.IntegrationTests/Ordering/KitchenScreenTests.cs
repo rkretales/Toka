@@ -86,6 +86,21 @@ public sealed class KitchenScreenTests(TokaApiFactory api) : IClassFixture<TokaA
     }
 
     [Fact]
+    public async Task Tracking_says_how_the_order_comes_and_where_with_each_dish_named_in_both_languages()
+    {
+        var order = await PlacedOrderAsync("delivery");
+
+        var tracked = await api.CreateClient().GetFromJsonAsync<TrackedBody>($"/api/orders/track/{order.TrackingToken}", Ct);
+
+        tracked!.Method.ShouldBe("delivery");
+        tracked.Address.ShouldBe("Lantern Lane 3, 1002");
+        var dish = tracked.Lines.Single(l => l.Kind == "dish");
+        dish.Names!.Ja.ShouldBe("弁当");
+        dish.Names.En.ShouldStartWith("Kitchen bento");
+        tracked.Lines.Single(l => l.Kind == "delivery-fee").Names.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task Hosts_do_not_run_the_kitchen()
     {
         var host = await api.CreateStaffClientAsync(StaffRole.Host);
@@ -133,6 +148,12 @@ public sealed class KitchenScreenTests(TokaApiFactory api) : IClassFixture<TokaA
     private sealed record KitchenOrder(Guid Id, string Reference, string Status, string Method, string SlotTime, List<KitchenLine> Lines);
 
     private sealed record TrackBody(string Status);
+
+    private sealed record NamesBody(string En, string Ja);
+
+    private sealed record TrackedLineBody(string Kind, string Name, NamesBody? Names, int Quantity);
+
+    private sealed record TrackedBody(string Method, string? Address, List<TrackedLineBody> Lines);
 
     private sealed record PaymentBody(MoneyBody Refunded);
 }

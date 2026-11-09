@@ -3,6 +3,8 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Toka.Api.Common;
 using Toka.Api.Features.Bookings;
+using Toka.Api.Features.Menu;
+using Toka.Api.Features.Sales;
 using Toka.Api.Features.Settings;
 using Toka.Api.Platform.Data;
 using Toka.Api.Platform.Errors;
@@ -28,9 +30,10 @@ public static class OrderEndpoints
 
     public sealed record OrderResponse(Guid Id, string Reference, OrderStatus Status, FulfilmentMethod Method, string SlotTime, Money Total, Guid? PaymentId, string? TrackingToken);
 
-    public sealed record TrackedLine(string Name, int Quantity, Money Gross);
+    /// <summary>A line as sold, with the dish's names today so the Japanese page can name it; fees have none and are named by their kind.</summary>
+    public sealed record TrackedLine(SaleLineKind Kind, string Name, LocalizedText? Names, int Quantity, Money Gross);
 
-    public sealed record TrackedOrder(string Reference, OrderStatus Status, FulfilmentMethod Method, DateOnly Date, string SlotTime, IReadOnlyList<TrackedLine> Lines, Money Total, Guid? PaymentId);
+    public sealed record TrackedOrder(string Reference, OrderStatus Status, FulfilmentMethod Method, DateOnly Date, string SlotTime, IReadOnlyList<TrackedLine> Lines, Money Total, Guid? PaymentId, string? Address = null);
 
     public sealed record SlotOffer(string Time, bool Available, int OrdersLeft);
 
@@ -91,10 +94,14 @@ public static class OrderEndpoints
 
         var currency = await settings.CurrencyAsync(ct);
         var local = await clock.LocalAsync(order.SlotStartsAt, ct);
+        var dishIds = order.Lines.Where(l => l.Kind == SaleLineKind.Dish && l.ItemId != null).Select(l => l.ItemId!.Value).ToList();
+        var names = await db.Dishes.AsNoTracking().Where(d => dishIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.Name, ct);
         return TypedResults.Ok(new TrackedOrder(
             order.Reference, order.Status, order.Method, DateOnly.FromDateTime(local), local.ToString("HH:mm", CultureInfo.InvariantCulture),
-            [.. order.Lines.Select(l => new TrackedLine(l.Name, l.Quantity, new Money(l.Gross, currency)))], new Money(order.Gross, currency),
-            order.Status == OrderStatus.PendingPayment ? order.PaymentId : null));
+            [.. order.Lines.Select(l => new TrackedLine(l.Kind, l.Name, l.ItemId is { } id && names.TryGetValue(id, out var name) ? name : null, l.Quantity, new Money(l.Gross, currency)))],
+            new Money(order.Gross, currency),
+            order.Status == OrderStatus.PendingPayment ? order.PaymentId : null,
+            order.Method == FulfilmentMethod.Delivery ? $"{order.Street}, {order.Postcode}" : null));
     }
 
     private static async Task<IResult> SlotsAsync(DateOnly date, string method, TokaDbContext db, RestaurantClock clock, TimeProvider time, CancellationToken ct)

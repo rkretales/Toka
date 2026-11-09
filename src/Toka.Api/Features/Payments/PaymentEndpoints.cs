@@ -1,6 +1,10 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Toka.Api.Common;
+using Toka.Api.Features.Bookings;
+using Toka.Api.Features.Ordering;
+using Toka.Api.Features.Settings;
 using Toka.Api.Platform.Data;
 using Toka.Api.Platform.Errors;
 
@@ -9,7 +13,13 @@ namespace Toka.Api.Features.Payments;
 /// <summary>The simulated provider's pay page API. A real provider would call back with a signed webhook instead.</summary>
 public static class PaymentEndpoints
 {
-    public sealed record PaymentView(Guid Id, PaymentPurpose Purpose, Money Amount, Money Refunded, string Description, PaymentStatus Status, string? Method);
+    public sealed record PaymentView(Guid Id, PaymentPurpose Purpose, Money Amount, Money Refunded, string Description, PaymentStatus Status, string? Method, PaymentFor? For = null);
+
+    /// <summary>
+    /// What a payment is for, in the restaurant's local date and time: enough for the pay page to say
+    /// it wherever it is opened, without handing out the guest's manage or tracking link.
+    /// </summary>
+    public sealed record PaymentFor(string Reference, DateOnly Date, string Time, Area? Area, int? PartySize, FulfilmentMethod? Method);
 
     public sealed record ApproveRequest([property: Required, RegularExpression("^(card|pay-by-bank)$")] string Method);
 
@@ -22,10 +32,39 @@ public static class PaymentEndpoints
         return routes;
     }
 
-    private static async Task<IResult> GetAsync(Guid id, TokaDbContext db, CancellationToken ct) =>
+    private static async Task<IResult> GetAsync(Guid id, TokaDbContext db, RestaurantClock clock, CancellationToken ct) =>
         await db.Payments.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, ct) is { } payment
-            ? TypedResults.Ok(ToView(payment))
+            ? TypedResults.Ok(ToView(payment) with { For = await ForAsync(payment, db, clock, ct) })
             : NotFound();
+
+    private static async Task<PaymentFor?> ForAsync(Payment payment, TokaDbContext db, RestaurantClock clock, CancellationToken ct)
+    {
+        var zone = await clock.TimeZoneAsync(ct);
+        (DateOnly Date, string Time) Local(DateTimeOffset instant)
+        {
+            var local = TimeZoneInfo.ConvertTime(instant, zone);
+            return (DateOnly.FromDateTime(local.DateTime), local.ToString("HH:mm", CultureInfo.InvariantCulture));
+        }
+
+        switch (payment.Purpose)
+        {
+            case PaymentPurpose.BookingDeposit:
+                var booking = await db.Bookings.AsNoTracking().SingleOrDefaultAsync(b => b.Id == payment.SubjectId, ct);
+                if (booking is null) return null;
+                var (bookedOn, bookedAt) = Local(booking.StartsAt);
+                return new PaymentFor(booking.Reference, bookedOn, bookedAt, booking.Area, booking.PartySize, null);
+            case PaymentPurpose.Order:
+                var order = await db.Orders.AsNoTracking().SingleOrDefaultAsync(o => o.Id == payment.SubjectId, ct);
+                if (order is null) return null;
+                var (orderedFor, slot) = Local(order.SlotStartsAt);
+                return new PaymentFor(order.Reference, orderedFor, slot, null, null, order.Method);
+            default:
+                var cateringEvent = await db.CateringEvents.AsNoTracking().SingleOrDefaultAsync(e => e.Id == payment.SubjectId, ct);
+                return cateringEvent is null
+                    ? null
+                    : new PaymentFor(cateringEvent.Reference, cateringEvent.EventDate, cateringEvent.StartTime.ToString("HH:mm", CultureInfo.InvariantCulture), null, cateringEvent.Guests, null);
+        }
+    }
 
     private static async Task<IResult> ApproveAsync(Guid id, ApproveRequest request, TokaDbContext db, IEnumerable<IPaymentHandler> handlers, TimeProvider time, CancellationToken ct)
     {

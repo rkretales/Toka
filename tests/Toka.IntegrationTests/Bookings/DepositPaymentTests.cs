@@ -16,6 +16,8 @@ public sealed class DepositPaymentTests(TokaApiFactory api) : IClassFixture<Toka
         payment!.Amount.ShouldBe(new MoneyBody(100m, "EUR"));
         payment.Status.ShouldBe("pending");
         payment.Description.ShouldContain(booking.Reference);
+        // What the guest is paying for, so the pay page can say it wherever it is opened from.
+        payment.For.ShouldBe(new PaymentForBody(booking.Reference, new DateOnly(2026, 11, 20), "18:00", "counter", 2, null));
 
         (await client.PostAsJsonAsync($"/api/payments/{booking.PaymentId}/approve", new { method = "card" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
@@ -83,7 +85,9 @@ public sealed class DepositPaymentTests(TokaApiFactory api) : IClassFixture<Toka
 
     private sealed record TimeBody(string Time, int? SeatsLeft);
 
-    private sealed record PaymentBody(Guid Id, MoneyBody Amount, string Description, string Status);
+    private sealed record PaymentForBody(string Reference, DateOnly Date, string Time, string? Area, int? PartySize, string? Method);
+
+    private sealed record PaymentBody(Guid Id, MoneyBody Amount, string Description, string Status, PaymentForBody? For);
 
     private sealed record ManagedBody(string Reference, string Status, MoneyBody DepositDue, MoneyBody DepositPaid);
 }
