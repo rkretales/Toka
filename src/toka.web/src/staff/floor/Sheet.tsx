@@ -10,6 +10,9 @@ import { useEffect, useRef, type ReactNode } from 'react'
  */
 export function Sheet({ label, open, onClose, children }: { label: string; open: boolean; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  // A close the page asks for (another sheet opening) must not report back as the user closing it,
+  // or the page would close the sheet that is opening in its place.
+  const closingForPage = useRef(false)
 
   useEffect(() => {
     const element = dialog.current
@@ -18,6 +21,7 @@ export function Sheet({ label, open, onClose, children }: { label: string; open:
       if (typeof element.showModal === 'function') element.showModal()
       else element.setAttribute('open', '')
     } else if (!open && element.open) {
+      closingForPage.current = true
       if (typeof element.close === 'function') element.close()
       else element.removeAttribute('open')
     }
@@ -27,7 +31,10 @@ export function Sheet({ label, open, onClose, children }: { label: string; open:
     <dialog
       ref={dialog}
       aria-label={label}
-      onClose={onClose}
+      onClose={() => {
+        if (closingForPage.current) closingForPage.current = false
+        else onClose()
+      }}
       className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-md overflow-y-auto border-0 bg-paper p-0 text-ink shadow-[var(--overlay-shadow)] backdrop:bg-[oklch(0.2_0.01_250/0.35)]"
     >
       <div className="sticky top-0 z-10 flex justify-end bg-paper px-2 pt-2">

@@ -6,6 +6,19 @@ import { server } from './server'
 // SignalR is a live-update layer over normal fetching; component tests cover the fetched state.
 vi.mock('../app/live', () => ({ subscribe: () => () => undefined, subscribeOrder: () => () => undefined }))
 
+// jsdom has no modal dialogs. Browsers open with showModal() and, on close(), fire 'close' a task
+// later; tests get the same, so a sheet that reacts to its close event is tested as it runs.
+if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    if (!this.hasAttribute('open')) return
+    this.removeAttribute('open')
+    setTimeout(() => this.dispatchEvent(new Event('close')))
+  }
+}
+
 // A full parallel run slows the first render of lazy routes; findBy waits up to 3s rather than 1s.
 configure({ asyncUtilTimeout: 3000 })
 
