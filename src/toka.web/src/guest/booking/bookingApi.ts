@@ -104,6 +104,8 @@ export type PaymentView = {
   id: string
   purpose?: 'booking-deposit' | 'order' | 'catering-deposit' | 'catering-balance'
   amount: Money
+  /** What it pays for, in the restaurant's local date and time. */
+  for?: { reference: string; date: string; time: string; area: Area | null; partySize: number | null; method: 'delivery' | 'takeaway' | null } | null
   description: string
   status: 'pending' | 'approved' | 'declined' | 'expired'
 }

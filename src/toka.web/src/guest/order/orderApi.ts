@@ -41,9 +41,11 @@ export type TrackedOrder = {
   method: Method
   date: string
   slotTime: string
-  lines: { name: string; quantity: number; gross: Money }[]
+  lines: { kind: string; name: string; names: { en: string; ja: string } | null; quantity: number; gross: Money }[]
   total: Money
   paymentId: string | null
+  /** The delivery address, for a delivery. */
+  address: string | null
 }
 
 /** The server prices every basket (R35); the page only shows what it says. */

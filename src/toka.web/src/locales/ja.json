@@ -147,7 +147,24 @@
       "catering-deposit": "ケータリング {{reference}} の内金",
       "catering-balance": "ケータリング {{reference}} の残金"
     },
-    "refundRule": "ご来店の48時間前までのキャンセルは全額返金いたします。それ以降は返金いたしかねます。"
+    "refundRule": "ご来店の48時間前までのキャンセルは全額返金いたします。それ以降は返金いたしかねます。",
+    "paidTitle": "お支払いが完了しました",
+    "paidLinkInEmail": "ご予約・ご注文のリンクはお送りしたメールにございます。",
+    "back": {
+      "booking": "ご予約内容に戻る",
+      "order": "ご注文の状況を見る",
+      "catering": "お見積もりに戻る"
+    },
+    "expiredTitle": "このお支払いリンクは期限切れです",
+    "startAgain": {
+      "booking-deposit": "もう一度予約する",
+      "order": "もう一度注文する",
+      "catering-deposit": "ご連絡ください",
+      "catering-balance": "ご連絡ください"
+    },
+    "notFound": "このお支払いリンクは無効です。メールのリンクをご確認いただくか、reservations@toka.test までご連絡ください。",
+    "forOrder": "{{date}} {{time}}・{{method}}",
+    "forEvent": "{{date}} {{time}}・{{guests}}名様"
   },
   "manage": {
     "title": "ご予約内容",
@@ -248,7 +265,11 @@
       "tomorrow": "明日",
       "on": "{{day}}"
     },
-    "feeByPostcode": "郵便番号で決まります"
+    "feeByPostcode": "郵便番号で決まります",
+    "notFound": "このご注文リンクは無効です。メールのリンクをご確認いただくか、reservations@toka.test までご連絡ください。",
+    "deliveryTo": "配達先：{{address}}",
+    "pickup": "お持ち帰り（灯花 ランタン通り1にて）",
+    "now": "ただいま"
   },
   "catering": {
     "title": "ケータリング",

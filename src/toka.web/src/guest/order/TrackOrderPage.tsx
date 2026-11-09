@@ -17,8 +17,18 @@ export function TrackOrderPage({ token }: { token: string }) {
   const order = useTrackedOrder(token)
   useEffect(() => subscribeOrder(token, () => void queryClient.invalidateQueries({ queryKey: ['order', token] })), [token, queryClient])
 
-  if (order.isPending) return <p className="border-t border-rule pt-12 text-muted">…</p>
-  if (order.isError) return <p role="alert" className="border-t border-rule pt-12">{t('manage.notFound')}</p>
+  if (order.isPending)
+    return (
+      <p className="border-t border-rule pt-12 text-muted" aria-busy="true">
+        {t('menu.loading')}
+      </p>
+    )
+  if (order.isError)
+    return (
+      <p role="alert" className="border-t border-rule pt-12">
+        {t('order.notFound')}
+      </p>
+    )
 
   const o = order.data
   const shownSteps = steps.filter((s) => o.method === 'delivery' || s !== 'out-for-delivery')
@@ -32,6 +42,7 @@ export function TrackOrderPage({ token }: { token: string }) {
         </h1>
         <p className="mt-2 text-muted">{t('order.trackIntro')}</p>
         <p className="tabular mt-6">{t('order.readyFor', { time: o.slotTime })}</p>
+        <p className="mt-1 text-muted">{o.method === 'delivery' && o.address ? t('order.deliveryTo', { address: o.address }) : t('order.pickup')}</p>
       </div>
       <div className="col-span-12 mt-8 md:col-span-6 md:mt-0">
         <p role="status" className="font-serif text-g-xl">
@@ -40,10 +51,10 @@ export function TrackOrderPage({ token }: { token: string }) {
         {reached >= 0 && (
           <ol className="mt-6 space-y-2 border-l border-rule pl-4">
             {shownSteps.map((s, i) => (
-              <li key={s} className={i <= reached ? 'text-ink' : 'text-muted'}>
-                <span aria-hidden="true" className="mr-2 inline-block size-2 align-middle" style={{ background: i <= reached ? 'var(--ink)' : 'var(--rule)' }} />
+              <li key={s} aria-current={i === reached ? 'step' : undefined} className={i === reached ? 'font-medium text-ink' : i < reached ? 'text-ink' : 'text-muted'}>
+                <span aria-hidden="true" className={`mr-2 inline-block align-middle ${i === reached ? 'size-2.5' : 'size-2'}`} style={{ background: i <= reached ? 'var(--ink)' : 'var(--rule)' }} />
                 {t(`order.status.${s}`)}
-                {i === reached && <span className="sr-only"> (now)</span>}
+                {i === reached && <span className="ml-2 text-g-sm text-muted">{`(${t('order.now')})`}</span>}
               </li>
             ))}
           </ol>
@@ -57,10 +68,9 @@ export function TrackOrderPage({ token }: { token: string }) {
         )}
         <dl className="tabular mt-8 divide-y divide-rule border-y border-rule">
           {o.lines.map((l) => (
-            <div key={l.name} className="flex justify-between py-2">
-              <dt>
-                {l.quantity} × {l.name}
-              </dt>
+            <div key={`${l.kind}-${l.name}`} className={`flex justify-between py-2 ${l.kind === 'dish' ? '' : 'text-muted'}`}>
+              {/* A fee is a plain row; a dish shows its count and its name in the guest's language. */}
+              <dt>{l.kind === 'dish' ? `${l.quantity} × ${l.names ? (i18n.language === 'ja' ? l.names.ja : l.names.en) : l.name}` : l.kind === 'delivery-fee' ? t('order.deliveryFee') : l.name}</dt>
               <dd>{formatMoney(l.gross, i18n.language)}</dd>
             </div>
           ))}

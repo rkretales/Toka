@@ -147,7 +147,24 @@
       "catering-deposit": "Deposit for catering {{reference}}",
       "catering-balance": "Balance for catering {{reference}}"
     },
-    "refundRule": "Cancel at least 48 hours before and the deposit is refunded in full; after that it is kept."
+    "refundRule": "Cancel at least 48 hours before and the deposit is refunded in full; after that it is kept.",
+    "paidTitle": "Paid. Thank you",
+    "paidLinkInEmail": "The link to your booking or order is in the email we sent.",
+    "back": {
+      "booking": "Back to your booking",
+      "order": "Follow your order",
+      "catering": "Back to your quote"
+    },
+    "expiredTitle": "This payment link has expired",
+    "startAgain": {
+      "booking-deposit": "Book again",
+      "order": "Order again",
+      "catering-deposit": "Write to us",
+      "catering-balance": "Write to us"
+    },
+    "notFound": "This payment link is not valid. Check the link in your email, or write to reservations@toka.test.",
+    "forOrder": "{{method}} on {{date}}, {{time}}",
+    "forEvent": "{{date}}, {{time}}, {{guests}} guests"
   },
   "manage": {
     "title": "Your booking",
@@ -248,7 +265,11 @@
       "tomorrow": "tomorrow",
       "on": "on {{day}}"
     },
-    "feeByPostcode": "Set by your postcode"
+    "feeByPostcode": "Set by your postcode",
+    "notFound": "This order link is not valid. Check the link in your email, or write to reservations@toka.test.",
+    "deliveryTo": "Delivery to {{address}}",
+    "pickup": "Takeaway, collected from Tōka, Lantern Lane 1",
+    "now": "now"
   },
   "catering": {
     "title": "Catering",
