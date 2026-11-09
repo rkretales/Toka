@@ -125,16 +125,19 @@
   --font-serif: 'Spectral', 'Shippori Mincho', 'Yu Mincho', 'Hiragino Mincho ProN', serif;
   --font-sans: 'IBM Plex Sans', 'IBM Plex Sans JP', 'Yu Gothic', 'Hiragino Sans', sans-serif;
 
-  /* Guest scale: 17px base, ratio 1.333. */
-  --text-g-sm: 0.75rem;
+  /*
+   * Guest scale: 17px base, ratio 1.333. The small step is held at 14px rather than the scale's
+   * 12.75px: it carries deposits, minimum spends and allergens, which must be easy to read.
+   */
+  --text-g-sm: 0.875rem;
   --text-g-base: 1.0625rem;
   --text-g-lg: 1.417rem;
   --text-g-xl: 1.889rem;
   --text-g-2xl: 2.518rem;
   --text-g-3xl: 3.357rem;
 
-  /* Staff scale: 14px base, ratio 1.2. */
-  --text-s-xs: 0.75rem;
+  /* Staff scale: 14px base, ratio 1.2; the small step is 13px, for meta lines read at arm's length. */
+  --text-s-xs: 0.8125rem;
   --text-s-base: 0.875rem;
   --text-s-lg: 1.05rem;
   --text-s-xl: 1.26rem;

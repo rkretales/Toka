@@ -101,7 +101,7 @@ describe('floor', () => {
     expect(within(legend).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Seated', 'Arrived', 'Booked next', 'Free'])
   })
 
-  it('lists tables in number order, T2 before T10', async () => {
+  it('lists tables in number order, T2 before T10, then the tatami rooms', async () => {
     server.use(
       http.get('/api/staff/floor', () =>
         HttpResponse.json({
@@ -111,6 +111,7 @@ describe('floor', () => {
             { id: 'r10', code: 'T10', area: 'dining-room', seats: 4, x: 40, y: 6, width: 8, height: 8 },
             { id: 'r2', code: 'T2', area: 'dining-room', seats: 2, x: 6, y: 20, width: 8, height: 8 },
             { id: 'r1', code: 'T1', area: 'dining-room', seats: 2, x: 6, y: 6, width: 8, height: 8 },
+            { id: 'r9', code: 'Ume', area: 'tatami-room', seats: 8, x: 60, y: 6, width: 20, height: 20 },
           ],
         }),
       ),
@@ -118,7 +119,7 @@ describe('floor', () => {
     await renderApp('/staff/floor?date=2026-11-10')
 
     const tables = await screen.findByRole('list', { name: 'Tables' })
-    expect(within(tables).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['T1: free', 'T2: free', 'T10: free'])
+    expect(within(tables).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['T1: free', 'T2: free', 'T10: free', 'Ume: free'])
   })
 
   it('tells an arrived party apart from a seated one', async () => {

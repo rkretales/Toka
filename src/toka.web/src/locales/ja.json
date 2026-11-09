@@ -7,7 +7,8 @@
     "order": "お持ち帰り・配達",
     "catering": "ケータリング",
     "switchLanguage": "English",
-    "skip": "本文へ移動"
+    "skip": "本文へ移動",
+    "toggle": "ナビゲーション"
   },
   "home": {
     "seasonLabel": "ただいまの候",
@@ -52,7 +53,8 @@
     "loading": "お品書きを読み込んでいます…",
     "error": "お品書きを読み込めませんでした。しばらくしてからお試しください。",
     "allergenNote": "すべての料理にアレルゲンを表示しています。アレルギーはご予約時にお知らせください。可能な限り対応いたします。",
-    "soldOut": "本日終了"
+    "soldOut": "本日終了",
+    "filterToggle": "アレルゲンで絞り込む"
   },
   "allergen": {
     "gluten": "小麦",
@@ -118,7 +120,8 @@
     "service": {
       "Lunch": "ランチ",
       "Dinner": "ディナー"
-    }
+    },
+    "loadingTimes": "時間を読み込んでいます…"
   },
   "pay": {
     "title": "{{amount}} のお支払い",
@@ -214,7 +217,10 @@
       "rejected": "店舗都合によりキャンセル・返金済み",
       "lapsed": "お支払いが完了せず期限切れ"
     },
-    "pay": "今すぐ支払う"
+    "pay": "今すぐ支払う",
+    "items_one": "{{count}}点",
+    "items_other": "{{count}}点",
+    "review": "注文を確認"
   },
   "catering": {
     "title": "ケータリング",
@@ -282,6 +288,7 @@
     "previousMonth": "前の月",
     "nextMonth": "次の月",
     "choose": "日付を選択",
-    "error": "営業日を読み込めませんでした。しばらくしてからもう一度お試しください。"
+    "error": "営業日を読み込めませんでした。しばらくしてからもう一度お試しください。",
+    "loading": "日付を読み込んでいます…"
   }
 }

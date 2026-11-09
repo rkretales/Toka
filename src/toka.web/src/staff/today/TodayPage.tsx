@@ -29,10 +29,7 @@ export function TodayPage() {
 
   return (
     <div className="max-w-6xl space-y-8">
-      <header>
-        <h1 className="text-s-xl font-semibold">Today</h1>
-        <p className="text-muted">{formatDate(today, 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-      </header>
+      <h1 className="text-s-xl font-semibold">Today</h1>
       {can('Manager', 'Host') && <FrontOfHouse date={today} now={nowIn(timeZone)} />}
       <div className="grid gap-8 lg:grid-cols-2">
         {can('Manager', 'Kitchen') && <Orders date={today} />}

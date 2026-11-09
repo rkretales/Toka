@@ -56,6 +56,13 @@ describe('calendar', () => {
     expect(day('Tuesday 15 December 2026').closest('td')).toHaveAttribute('aria-selected', 'true')
   })
 
+  it('marks today, whether or not it can be chosen', () => {
+    render(<Calendar value="" onChange={() => {}} min="2026-11-03" max="2027-01-02" today="2026-11-09" isAvailable={notMonday} />)
+
+    expect(day('Monday 9 November 2026')).toHaveAttribute('aria-current', 'date')
+    expect(day('Tuesday 10 November 2026')).not.toHaveAttribute('aria-current')
+  })
+
   it('keeps closed days and days outside the window focusable but not choosable', async () => {
     const user = userEvent.setup()
     render(<Chooser />)

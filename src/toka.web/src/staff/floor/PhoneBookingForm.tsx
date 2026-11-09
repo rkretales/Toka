@@ -3,6 +3,7 @@ import { Phone } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { api, ApiProblem } from '../../app/api'
 import { useAvailability, useCreateBooking, type Area, type NewBooking } from '../../guest/booking/bookingApi'
+import { formatDate } from '../../app/dates'
 import { tagLabels } from '../guests/guestsApi'
 
 /**
@@ -60,7 +61,7 @@ export function PhoneBookingForm({ date, onBooked }: { date: string; onBooked: (
     <form aria-label="Phone booking" onSubmit={submit} className="space-y-2 border border-rule p-3">
       <h2 className="flex items-center gap-2 font-semibold">
         <Phone size={16} strokeWidth={1.5} aria-hidden="true" />
-        Phone booking for {date}
+        Phone booking for {formatDate(date, 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
       </h2>
       <div className="grid grid-cols-[1fr_4rem_5rem] gap-2 text-s-xs">
         <label>

@@ -1,7 +1,9 @@
 import { Link, Navigate, Outlet, useNavigate } from '@tanstack/react-router'
-import { LogOut } from 'lucide-react'
-import { useState } from 'react'
+import { LogOut, Menu, X } from 'lucide-react'
+import { formatDate } from '../app/dates'
+import { todayIn } from '../app/format'
 import { ThemeToggle } from '../app/ThemeToggle'
+import { useDisclosure } from '../app/useDisclosure'
 import { useRestaurant } from '../guest/booking/bookingApi'
 import { useSignOut, useStaffMember, type StaffRole } from './auth'
 
@@ -29,7 +31,9 @@ export function StaffLayout() {
   const restaurant = useRestaurant()
   const signOut = useSignOut()
   const navigate = useNavigate()
-  const [today] = useState(() => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()))
+  const { open, buttonProps } = useDisclosure('staff-screens')
+  // The restaurant's date, not the browser's: a manager abroad still sees the service day.
+  const today = restaurant.data ? formatDate(todayIn(restaurant.data.timeZone), 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : ''
 
   if (me.isPending) {
     return (
@@ -49,12 +53,18 @@ export function StaffLayout() {
   const { role } = me.data
 
   return (
-    <div data-region="staff" className="grid min-h-dvh grid-cols-[13rem_1fr] bg-paper text-s-base text-ink">
-      <nav aria-label="Staff" className="border-r border-rule bg-surface px-3 py-4">
-        <Link to="/staff" className="block px-2 text-s-lg font-semibold">
-          Tōka <span lang="ja">灯花</span>
-        </Link>
-        <ul className="mt-6 space-y-1">
+    <div data-region="staff" className="min-h-dvh bg-paper text-s-base text-ink lg:grid lg:grid-cols-[13rem_1fr]">
+      {/* A sidebar from lg up; below that a bar whose button unfolds the screens. */}
+      <nav aria-label="Staff" className="border-b border-rule bg-surface px-3 py-1 lg:border-r lg:border-b-0 lg:py-4">
+        <div className="flex items-center justify-between">
+          <Link to="/staff" className="block px-2 py-2 text-s-lg font-semibold lg:py-0">
+            Tōka <span lang="ja">灯花</span>
+          </Link>
+          <button {...buttonProps} aria-label="Staff screens" className="grid size-10 place-items-center rounded-sm hover:bg-paper lg:hidden">
+            {open ? <X size={18} strokeWidth={1.5} aria-hidden="true" /> : <Menu size={18} strokeWidth={1.5} aria-hidden="true" />}
+          </button>
+        </div>
+        <ul id="staff-screens" className={`${open ? 'grid' : 'hidden'} grid-cols-2 gap-1 pb-2 sm:grid-cols-4 lg:mt-6 lg:block lg:space-y-1 lg:pb-0`}>
           {[...staffNavigation, ...(restaurant.data?.scenarios ? [testingItem] : [])]
             .filter((item) => item.roles.includes(role))
             .map((item) => (

@@ -51,6 +51,19 @@ describe('guest menu page', () => {
     expect(screen.getByRole('status')).toHaveTextContent('2 items hidden')
   })
 
+  it('folds the allergen filter behind a button that counts what is left out', async () => {
+    const user = userEvent.setup()
+    await renderApp('/menu')
+
+    const toggle = await screen.findByRole('button', { name: 'Leave out allergens' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await user.click(screen.getByRole('checkbox', { name: 'Fish' }))
+
+    expect(toggle).toHaveTextContent('Leave out allergens (1)')
+  })
+
   it('shows Japanese names first when the site is in Japanese', async () => {
     await i18n.changeLanguage('ja')
     await renderApp('/menu')

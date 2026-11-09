@@ -18,6 +18,14 @@ type CalendarProps = {
   autoFocus?: boolean
   /** The staff app's denser size: smaller cells, the UI face for the month. */
   compact?: boolean
+  /** Today (yyyy-mm-dd), marked with a dot; by default the browser's own date. */
+  today?: string
+}
+
+/** The browser's date (yyyy-mm-dd), for a caller that does not know the restaurant's. */
+const localToday = () => {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
 
 /**
@@ -26,7 +34,7 @@ type CalendarProps = {
  * chosen stay focusable, so a keyboard or screen reader user hears that they exist and are closed;
  * the month buttons at the ends of the window likewise stay focusable rather than drop focus.
  */
-export function Calendar({ value, onChange, min, max, isAvailable = () => true, start, autoFocus = false, compact = false }: CalendarProps) {
+export function Calendar({ value, onChange, min, max, isAvailable = () => true, start, autoFocus = false, compact = false, today = localToday() }: CalendarProps) {
   const { t, i18n } = useTranslation()
   const locale = localeFor(i18n.language)
   const firstChoosable = () => {
@@ -132,12 +140,15 @@ export function Calendar({ value, onChange, min, max, isAvailable = () => true, 
                       tabIndex={date === (activeInView ? active : month) ? 0 : -1}
                       aria-label={formatDate(date, locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                       aria-disabled={choosable(date) ? undefined : true}
+                      aria-current={date === today ? 'date' : undefined}
                       onClick={() => {
                         setActive(date)
                         if (choosable(date)) onChange(date)
                       }}
                       onKeyDown={(event) => onKeyDown(event, date)}
-                      className={`${cell} rounded-sm ${
+                      className={`${cell} relative rounded-sm ${
+                        date === today ? "after:absolute after:bottom-1 after:left-1/2 after:size-1 after:-translate-x-1/2 after:rounded-full after:bg-shu after:content-['']" : ''
+                      } ${
                         date === value
                           ? 'bg-ink text-paper'
                           : choosable(date)
@@ -156,6 +167,28 @@ export function Calendar({ value, onChange, min, max, isAvailable = () => true, 
           ))}
         </tbody>
       </table>
+    </div>
+  )
+}
+
+/** The calendar's shape while its open days load, so the page does not jump when they arrive. */
+export function CalendarSkeleton({ label, compact = false }: { label: string; compact?: boolean }) {
+  const cell = compact ? 'size-8' : 'size-10'
+  return (
+    <div role="status" aria-busy="true" className="w-fit">
+      <span className="sr-only">{label}</span>
+      <div aria-hidden="true">
+        <div className={`flex items-center justify-between ${compact ? 'h-8' : 'h-10'}`}>
+          <span className="h-4 w-32 rounded-sm bg-surface" />
+        </div>
+        <div className="mt-2 grid grid-cols-7">
+          {Array.from({ length: 35 }, (_, i) => (
+            <span key={i} className={`${cell} grid place-items-center`}>
+              <span className="size-5 rounded-sm bg-surface" />
+            </span>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }

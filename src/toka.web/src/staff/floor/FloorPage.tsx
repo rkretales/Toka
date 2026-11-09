@@ -19,8 +19,8 @@ const actionsFor: Record<string, { status: FloorStatus; label: string }[]> = {
 }
 
 const rowAction = {
-  primary: 'ml-1 h-7 rounded-sm border border-ink px-2 text-s-xs font-medium hover:bg-surface',
-  secondary: 'ml-1 h-7 rounded-sm px-2 text-s-xs text-muted underline underline-offset-2 hover:text-ink',
+  primary: 'ml-1 h-8 rounded-sm border border-ink px-2 text-s-xs font-medium hover:bg-surface',
+  secondary: 'ml-1 h-8 rounded-sm px-2 text-s-xs text-muted underline underline-offset-2 hover:text-ink',
 }
 
 /** The host stand: who is coming, where they sit, what is happening on each table. */
@@ -65,27 +65,27 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
         <table aria-label="Bookings" className="tabular w-full border-collapse text-left">
           <thead className="border-b border-rule text-s-xs text-muted">
             <tr>
-              <th scope="col" className="py-1 font-medium">Time</th>
-              <th scope="col" className="py-1 font-medium">Guest</th>
-              <th scope="col" className="py-1 text-right font-medium">Party</th>
-              <th scope="col" className="py-1 pl-3 font-medium">Table</th>
-              <th scope="col" className="py-1 font-medium">Notes</th>
-              <th scope="col" className="py-1 font-medium">Status</th>
+              <th scope="col" className="py-1 pr-3 font-medium">Time</th>
+              <th scope="col" className="py-1 pr-3 font-medium">Guest</th>
+              <th scope="col" className="py-1 pr-3 text-right font-medium">Party</th>
+              <th scope="col" className="py-1 pr-3 font-medium">Table</th>
+              <th scope="col" className="py-1 pr-3 font-medium">Notes</th>
+              <th scope="col" className="py-1 pr-3 font-medium">Status</th>
               <th scope="col" className="py-1"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
             {bookings.map((b) => (
               <tr key={b.id} aria-label={`${b.localTime} ${b.guestName}`} className="border-b border-rule align-top">
-                <td className="py-2">{b.localTime}</td>
-                <td className="py-2">
+                <td className="py-2 pr-3">{b.localTime}</td>
+                <td className="py-2 pr-3">
                   <span className="font-medium">{b.guestName}</span>
                   {b.isWalkIn && <span className="ml-2 text-s-xs text-muted">walk-in</span>}
                   <span className="block text-s-xs text-muted">{b.reference}</span>
                 </td>
-                <td className="py-2 text-right">{b.partySize}</td>
-                <td className="py-2 pl-3">{b.tables.join(' + ') || (b.area === 'counter' ? 'Counter' : '—')}</td>
-                <td className="py-2 text-s-xs">
+                <td className="py-2 pr-3 text-right">{b.partySize}</td>
+                <td className="py-2 pr-3">{b.tables.join(' + ') || (b.area === 'counter' ? 'Counter' : '—')}</td>
+                <td className="py-2 pr-3 text-s-xs">
                   {b.allergies.length > 0 && (
                     <span className="flex items-center gap-1 font-medium">
                       <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" className="text-error" />
@@ -99,7 +99,7 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
                   ))}
                   {!b.depositSettled && <span className="block text-muted">Deposit not paid</span>}
                 </td>
-                <td className="py-2">{statusLabel[b.status]}</td>
+                <td className="py-2 pr-3">{statusLabel[b.status]}</td>
                 <td className="py-2 text-right whitespace-nowrap">
                   {(actionsFor[b.status] ?? []).map((a, i) => (
                     <button
@@ -213,10 +213,10 @@ function Waitlist({ entries }: { entries: { id: string; name: string; service: s
                 {e.service}, {e.area.replace('-', ' ')}, {e.partySize} guests · {e.phone || e.email} · {e.status}
               </p>
               <div className="mt-1 flex gap-1">
-                <button type="button" onClick={() => update.mutate({ id: e.id, status: 'contacted' })} className="h-7 rounded-sm border border-rule px-2 text-s-xs">
+                <button type="button" onClick={() => update.mutate({ id: e.id, status: 'contacted' })} className="h-8 rounded-sm border border-rule px-2 text-s-xs">
                   Contacted
                 </button>
-                <button type="button" onClick={() => update.mutate({ id: e.id, status: 'removed' })} className="h-7 rounded-sm px-2 text-s-xs text-muted underline">
+                <button type="button" onClick={() => update.mutate({ id: e.id, status: 'removed' })} className="h-8 rounded-sm px-2 text-s-xs text-muted underline">
                   Remove
                 </button>
               </div>

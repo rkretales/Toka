@@ -61,17 +61,35 @@ export function MenuPage() {
   )
 }
 
+/** On a phone the fourteen allergens fold behind one button, which counts how many are left out. */
 function AllergenFilter({ excluded, onToggle, hiddenCount }: { excluded: Set<Allergen>; onToggle: (a: Allergen) => void; hiddenCount: number }) {
   const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const panelId = useId()
   return (
-    <fieldset className="mt-12 grid grid-cols-12 gap-x-6 border-y border-rule py-6">
+    <fieldset className="mt-12 grid grid-cols-12 gap-x-6 border-y border-rule py-4 md:py-6">
       <legend className="sr-only">{t('menu.filterLegend')}</legend>
-      <p aria-hidden="true" className="col-span-12 text-g-sm text-muted md:col-span-3">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((now) => !now)}
+        className="col-span-12 flex min-h-11 items-center justify-between text-left md:hidden"
+      >
+        <span>
+          {t('menu.filterToggle')}
+          {excluded.size > 0 && <span className="tabular">{` (${excluded.size})`}</span>}
+        </span>
+        <svg aria-hidden="true" viewBox="0 0 16 16" className={`size-4 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path d="M3 6l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      <p aria-hidden="true" className="col-span-12 hidden text-g-sm text-muted md:col-span-3 md:block">
         {t('menu.filterLegend')}
       </p>
-      <div className="col-span-12 mt-3 flex flex-wrap gap-x-5 gap-y-2 text-g-sm md:col-span-9 md:mt-0">
+      <div id={panelId} className={`${open ? 'grid' : 'hidden'} col-span-12 mt-3 grid-cols-2 gap-x-5 gap-y-1 text-g-sm sm:grid-cols-3 md:col-span-9 md:mt-0 md:flex md:flex-wrap md:gap-y-2`}>
         {allAllergens.map((allergen) => (
-          <label key={allergen} className="inline-flex min-h-6 cursor-pointer items-center gap-2">
+          <label key={allergen} className="inline-flex min-h-10 cursor-pointer items-center gap-2 md:min-h-6">
             <input type="checkbox" checked={excluded.has(allergen)} onChange={() => onToggle(allergen)} className="size-4" />
             {t(`allergen.${allergen}`)}
           </label>

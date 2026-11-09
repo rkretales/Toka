@@ -7,7 +7,8 @@
     "order": "Order",
     "catering": "Catering",
     "switchLanguage": "日本語",
-    "skip": "Skip to content"
+    "skip": "Skip to content",
+    "toggle": "Navigation"
   },
   "home": {
     "seasonLabel": "Current micro-season",
@@ -52,7 +53,8 @@
     "loading": "Loading the menu…",
     "error": "The menu could not be loaded. Please try again shortly.",
     "allergenNote": "Allergens are declared for every dish. Tell us about allergies when you book; the kitchen will adapt what it can.",
-    "soldOut": "Sold out today"
+    "soldOut": "Sold out today",
+    "filterToggle": "Leave out allergens"
   },
   "allergen": {
     "gluten": "Gluten",
@@ -118,7 +120,8 @@
     "service": {
       "Lunch": "lunch",
       "Dinner": "dinner"
-    }
+    },
+    "loadingTimes": "Loading times…"
   },
   "pay": {
     "title": "Pay {{amount}}",
@@ -214,7 +217,10 @@
       "rejected": "Cancelled by the restaurant and refunded",
       "lapsed": "Expired: the payment was not completed"
     },
-    "pay": "Pay now"
+    "pay": "Pay now",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "review": "Review order"
   },
   "catering": {
     "title": "Catering",
@@ -282,6 +288,7 @@
     "previousMonth": "Previous month",
     "nextMonth": "Next month",
     "choose": "Choose a date",
-    "error": "Open days could not be loaded. Please try again shortly."
+    "error": "Open days could not be loaded. Please try again shortly.",
+    "loading": "Loading dates…"
   }
 }

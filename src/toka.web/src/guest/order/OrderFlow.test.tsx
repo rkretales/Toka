@@ -56,6 +56,18 @@ describe('online ordering', () => {
     await user.type(screen.getByLabelText('Phone'), '+00 600')
   }
 
+  it('keeps the running total in reach while the guest is still choosing', async () => {
+    const user = userEvent.setup()
+    await renderApp('/order')
+    expect(screen.queryByRole('link', { name: /Review order/ })).not.toBeInTheDocument()
+
+    await user.click(await screen.findByRole('button', { name: 'Add Salmon and roe bento' }))
+
+    const review = await screen.findByRole('link', { name: /Review order/ })
+    expect(review).toHaveAttribute('href', '#basket')
+    expect(review).toHaveTextContent('1 item · €52.00')
+  })
+
   it('orders a takeaway with an idempotency key and the total the guest saw', async () => {
     server.use(
       http.post('/api/orders', async ({ request }) => {

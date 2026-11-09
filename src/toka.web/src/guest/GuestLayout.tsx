@@ -1,6 +1,8 @@
 import { Link, Outlet } from '@tanstack/react-router'
+import { Menu, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ThemeToggle } from '../app/ThemeToggle'
+import { useDisclosure } from '../app/useDisclosure'
 
 const navItems = [
   { to: '/menu', key: 'nav.menu' },
@@ -8,39 +10,57 @@ const navItems = [
   { to: '/catering', key: 'nav.catering' },
 ] as const
 
+const bookButton = 'rounded-sm bg-shu px-3 py-1.5 text-shu-fg transition-opacity duration-150 ease-[var(--ease-out)] hover:opacity-90'
+
 export function GuestLayout() {
   const { t, i18n } = useTranslation()
   const otherLanguage = i18n.language === 'ja' ? 'en' : 'ja'
+  const { open, buttonProps } = useDisclosure('site-nav')
 
   return (
     <div data-region="guest" className="min-h-dvh bg-paper text-ink">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:bg-paper focus:px-3 focus:py-2">
         {t('nav.skip')}
       </a>
-      <header className="mx-auto grid max-w-6xl grid-cols-12 items-baseline gap-x-6 px-6 pt-8 pb-6 md:px-10">
-        <Link to="/" aria-label={t('nav.home')} className="col-span-12 flex items-baseline gap-3 md:col-span-4">
-          <span className="font-serif text-g-xl tracking-tight">Tōka</span>
-          <span lang="ja" className="font-serif text-g-lg text-muted">
-            灯花
-          </span>
-        </Link>
-        <nav aria-label={t('nav.label')} className="col-span-12 mt-4 md:col-span-8 md:mt-0">
-          <ul className="flex flex-wrap items-baseline justify-start gap-x-6 gap-y-2 text-g-sm tracking-wide md:justify-end">
+      {/*
+        On a phone: the wordmark, Book a table and one button that unfolds the other pages, all on
+        one row. From md up: the wordmark on the left, every page on the right.
+      */}
+      <header className="mx-auto max-w-6xl px-6 pt-5 pb-4 md:grid md:grid-cols-12 md:items-baseline md:gap-x-6 md:px-10 md:pt-8 md:pb-6">
+        <div className="flex items-center justify-between gap-3 md:contents">
+          <Link to="/" aria-label={t('nav.home')} className="flex items-baseline gap-3 md:col-span-4">
+            <span className="font-serif text-g-xl tracking-tight">Tōka</span>
+            <span lang="ja" className="font-serif text-g-lg text-muted">
+              灯花
+            </span>
+          </Link>
+          <div className="flex items-center gap-1 md:hidden">
+            <Link to="/book" className={`${bookButton} text-g-sm`}>
+              {t('nav.book')}
+            </Link>
+            <button
+              {...buttonProps}
+              aria-label={t('nav.toggle')}
+              className="-mr-2 grid size-11 place-items-center rounded-sm hover:bg-surface"
+            >
+              {open ? <X size={20} strokeWidth={1.5} aria-hidden="true" /> : <Menu size={20} strokeWidth={1.5} aria-hidden="true" />}
+            </button>
+          </div>
+        </div>
+        <nav id="site-nav" aria-label={t('nav.label')} className={`${open ? 'block' : 'hidden'} mt-3 border-t border-rule md:col-span-8 md:mt-0 md:block md:border-0`}>
+          <ul className="flex flex-col text-g-base md:flex-row md:flex-wrap md:items-baseline md:justify-end md:gap-x-6 md:gap-y-2 md:text-g-sm md:tracking-wide">
             {navItems.map((item) => (
-              <li key={item.to}>
+              <li key={item.to} className="border-b border-rule md:border-0">
                 <Link
                   to={item.to}
-                  className="py-1 text-muted underline-offset-4 hover:text-ink hover:underline [&.active]:text-ink"
+                  className="block py-3 text-muted underline-offset-4 hover:text-ink hover:underline md:py-1 [&.active]:text-ink"
                 >
                   {t(item.key)}
                 </Link>
               </li>
             ))}
-            <li>
-              <Link
-                to="/book"
-                className="rounded-sm bg-shu px-3 py-1.5 text-shu-fg transition-opacity duration-150 ease-[var(--ease-out)] hover:opacity-90"
-              >
+            <li className="hidden md:list-item">
+              <Link to="/book" className={bookButton}>
                 {t('nav.book')}
               </Link>
             </li>
@@ -49,7 +69,7 @@ export function GuestLayout() {
                 type="button"
                 lang={otherLanguage}
                 onClick={() => void i18n.changeLanguage(otherLanguage)}
-                className="py-1 text-muted underline-offset-4 hover:text-ink hover:underline"
+                className="block w-full py-3 text-left text-muted underline-offset-4 hover:text-ink hover:underline md:w-auto md:py-1"
               >
                 {t('nav.switchLanguage')}
               </button>

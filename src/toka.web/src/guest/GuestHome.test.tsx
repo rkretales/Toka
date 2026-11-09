@@ -25,6 +25,21 @@ describe('guest home', () => {
     expect(screen.getAllByRole('link', { name: 'Book a table' }).length).toBeGreaterThan(0)
   })
 
+  it('folds the pages behind one button on a small screen, and Escape folds them away', async () => {
+    const user = userEvent.setup()
+    await renderApp('/')
+
+    const toggle = screen.getByRole('button', { name: 'Navigation' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('navigation', { name: 'Main' })).toContainElement(screen.getByRole('link', { name: 'Order' }))
+
+    await user.keyboard('{Escape}')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveFocus()
+  })
+
   it('switches the site to Japanese and marks the page language', async () => {
     const user = userEvent.setup()
     await renderApp('/')

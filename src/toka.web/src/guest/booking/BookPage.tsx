@@ -2,8 +2,8 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiProblem } from '../../app/api'
-import { Calendar } from '../../app/Calendar'
-import { formatMoney } from '../../app/format'
+import { Calendar, CalendarSkeleton } from '../../app/Calendar'
+import { formatMoney, todayIn } from '../../app/format'
 import { allergens, type Allergen } from '../menu/allergens'
 import { counterCannotServe, depositPerGuest, partySizes, rememberPaymentFor, useAvailability, useCreateBooking, useJoinWaitlist, useOpenDays, useRestaurant, type Area } from './bookingApi'
 import { GuestField, guestControl } from './GuestField'
@@ -140,25 +140,33 @@ export function BookPage() {
                     min={days.data.from}
                     max={days.data.to}
                     isAvailable={days.data.isOpen}
+                    today={restaurant.data ? todayIn(restaurant.data.timeZone) : undefined}
                     onChange={(next) => {
                       setDate(next)
                       setTime('')
                     }}
                   />
                 </div>
-              ) : (
-                <p className="mt-2 text-muted" aria-busy={days.isPending}>
-                  {days.isError ? t('calendar.error') : '…'}
+              ) : days.isError ? (
+                <p role="alert" className="mt-2 text-error">
+                  {t('calendar.error')}
                 </p>
+              ) : (
+                <div className="mt-2">
+                  <CalendarSkeleton label={t('calendar.loading')} />
+                </div>
               )}
             </div>
 
             {date === '' ? (
               <p className="text-muted">{t('book.chooseDate')}</p>
             ) : times.isPending ? (
-              <p className="text-muted" aria-busy="true">
-                …
-              </p>
+              <div role="status" aria-busy="true" className="flex flex-wrap gap-2">
+                <span className="sr-only">{t('book.loadingTimes')}</span>
+                {[0, 1, 2, 3].map((i) => (
+                  <span key={i} aria-hidden="true" className="h-11 w-20 rounded-sm bg-surface" />
+                ))}
+              </div>
             ) : times.data?.length ? (
               <div role="radiogroup" aria-labelledby={timeLegendId}>
                 <p id={timeLegendId} className="sr-only">

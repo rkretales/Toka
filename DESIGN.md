@@ -42,8 +42,9 @@ This file is the single source of truth for how Tōka looks. If CSS or component
 | UI text on both regions (labels, forms, buttons, all staff screens) | IBM Plex Sans and IBM Plex Sans JP | Neutral and technical, with real tabular numerals. Weights 400, 500 and 600. |
 
 - **Self-hosting:** all fonts are self-hosted through Fontsource and split by unicode range. No requests go to Google, which keeps the site GDPR-clean.
-- **Guest scale:** base 17px with a ratio of 1.333 (perfect fourth). The six steps are 12.75, 17, 22.7, 30.2, 40.3 and 53.7px.
-- **Staff scale:** base 14px with a ratio of 1.2 (minor third), chosen on purpose for density. The six steps are 12, 14, 16.8, 20.2, 24.2 and 29px.
+- **Guest scale:** base 17px with a ratio of 1.333 (perfect fourth). The six steps are 14, 17, 22.7, 30.2, 40.3 and 53.7px. The small step is held at 14px, above the scale's 12.75px, because it carries the facts that decide a booking: deposits, minimum spends and allergens.
+- **Staff scale:** base 14px with a ratio of 1.2 (minor third), chosen on purpose for density. The six steps are 13, 14, 16.8, 20.2, 24.2 and 29px; the small step is 13px for meta lines read at arm's length on a pass.
+- **Small labels:** one style on the staff app, sentence case at the small step in medium weight (`muted` for column headers and figure labels, `ink` for kitchen columns). No uppercase tracking.
 - **Display tracking:** −0.01em, never tighter.
 - **Japanese text:** never letter-spaced. Line height is 1.9 for Japanese body text and 1.6 for Latin.
 - **Numerals:** always `font-variant-numeric: tabular-nums` for figures, prices in tables, times and covers.
@@ -91,20 +92,25 @@ This file is the single source of truth for how Tōka looks. If CSS or component
   - Menus are laid out as menu cards: a course number in Japanese numerals, then the dish, then a quiet description and a right-aligned price.
   - The booking flow is a single column, with no cards: just rules and fields.
 - **Staff layout:**
-  - A left navigation rail, a top bar showing the date and Service, and content using the full width.
+  - A left navigation rail from `lg` up; below that the rail folds into a bar whose button unfolds the screens. A top bar shows the restaurant's date (its time zone, not the browser's), and content uses the full width.
+  - Today is the landing screen: the day in figures (covers by service, the waitlist, orders by stage, catering to quote or overdue) and the few lists that need someone (who is coming next, allergies, events in the next seven days), each panel with a link to the screen that deals with it. A Role sees only the panels it may open.
   - Tables:
     - Text is left-aligned and numbers right-aligned, with tabular numerals and separators at border colour.
     - Sticky headers.
-  - The floor plan is an SVG of the room with Table shapes.
+  - The floor plan is an SVG of the room with Table shapes and a key beneath. Each state has its own shape, never colour alone: seated is solid ink, arrived a heavy outline with the word inside, booked next a dashed outline with the time inside, free a light outline. Tables sort dining room first in number order (T2 before T10), then the tatami rooms. A screen-reader list says the same as the drawing.
+  - The Kitchen Screen is one row of stage columns in the order a ticket moves; it scrolls sideways rather than wrap.
 - **Components:**
   - Buttons are ranked by importance:
-    - *primary* is solid ink, and on the guest site the booking call to action is shu;
+    - *primary* is solid ink on the staff app and shu on the guest site, where it is kept for the call to action (Book a table, Place order). The split is deliberate: shu is the brand's voice to guests, while a tool's primary is neutral so it never competes with state colours;
     - *secondary* is outlined;
-    - *quiet* is text only.
+    - *quiet* is text only, underlined.
+  - Row actions in a staff table rank the same way: the likely next step is the one outlined button, the alternatives are quiet text (Arrived, then Seated and No-show). A screen never stacks a filled button on every row.
   - Every component has default, hover, active, focus-visible, disabled and loading states.
   - Labels always sit above fields, and validation messages appear inline below them.
   - Form controls are drawn in the system's colours but stay native elements: radios and checkboxes in muted ink that fill with shu when checked, and selects with a thin drawn chevron over the browser's own option list.
-  - Dates are never the browser's date box, whose format follows the browser rather than the site. The guest booking page shows a month calendar inline; other date fields are a button that opens the same calendar in a popover (the staff app uses its compact size). The calendar follows the WAI-ARIA date picker pattern, starts weeks on Monday, and strikes through closed days, which stay focusable.
+  - Loading content keeps its shape: the calendar and time slots show a skeleton, not an ellipsis.
+  - On a phone the guest header is one row: the wordmark, Book a table and a button that unfolds the other pages (Escape folds them away). The menu's allergen filter folds behind a button that counts what is left out. The order page keeps a bar at the bottom with the item count, the total and a link to the basket while the basket is off screen.
+  - Dates are never the browser's date box, whose format follows the browser rather than the site. The guest booking page shows a month calendar inline; other date fields are a button that opens the same calendar in a popover (the staff app uses its compact size). The calendar follows the WAI-ARIA date picker pattern, starts weeks on Monday, and strikes through closed days, which stay focusable. Today carries a small shu dot and `aria-current="date"`.
 - **Icons:** Lucide at 1.5px stroke and 20px size. Use them sparingly on the guest site; on the staff app, use them for state and actions. Icon-only buttons always have an `aria-label`.
 - **Imagery:** none. The only graphic device is a hairline rule. A red square stands in for a seal, and is used once per page at most.
 - **Dark mode:** follows the system setting, with a manual toggle. Elevation is shown by lightness steps; the accent is lighter and less saturated.
@@ -132,5 +138,6 @@ These were checked against the brief at design time, and are re-checked after ea
 
 ## Changelog
 
+- 2026-11-09: design critique fixes: a Today landing page; floor plan key and per-state shapes; ranked row actions; one-row kitchen; collapsible staff rail below lg; one-row phone header; sticky order bar; folded allergen filter; today in the calendar and loading skeletons; small text raised to 14px (guest) and 13px (staff).
 - 2026-11-09: own-drawn radios, checkboxes and select chevrons; a shared calendar replaces native date inputs on both regions.
 - 2026-11-03: initial system (guest editorial on paper with a shu accent, staff dense neutral; Spectral + Shippori Mincho + IBM Plex Sans/JP; signature Micro-season masthead).

@@ -30,7 +30,8 @@ export function OverviewPage() {
   const [revenueAsTable, setRevenueAsTable] = useState(false)
   const [hoursAsTable, setHoursAsTable] = useState(false)
 
-  const days = from && to ? Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1 : 0
+  // A preset knows its length before today is known; a custom range counts its own days.
+  const days = 'days' in range ? range.days : from && to ? Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1 : 0
   const currency = overview.data?.currency ?? 'EUR'
   const money = (amount: number) => formatMoney({ amount, currency }, 'en')
 

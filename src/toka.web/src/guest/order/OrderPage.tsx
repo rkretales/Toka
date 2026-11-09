@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
 import { Minus, Plus } from 'lucide-react'
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiProblem } from '../../app/api'
 import { formatMoney, todayIn } from '../../app/format'
@@ -37,6 +37,8 @@ export function OrderPage() {
   const change = (dishId: string, by: number) => setQuantities((current) => ({ ...current, [dishId]: Math.max(0, (current[dishId] ?? 0) + by) }))
 
   const basket = quote.data
+  const count = items.reduce((sum, item) => sum + item.quantity, 0)
+  const basketInView = useInView('basket')
   const available = (slots.data ?? []).filter((s) => s.available)
   const changed = submit.error instanceof ApiProblem && submit.error.code === 'order.basket_changed' ? (submit.error.extensions.basket as PricedBasket | undefined) : undefined
   const blocking = basket?.problems ?? []
@@ -75,7 +77,7 @@ export function OrderPage() {
   }
 
   return (
-    <div className="border-t border-rule pt-12 md:pt-16">
+    <div className={`border-t border-rule pt-12 md:pt-16 ${count > 0 ? 'pb-20 lg:pb-0' : ''}`}>
       <header className="grid grid-cols-12 gap-x-6">
         <h1 className="col-span-12 font-serif text-g-3xl font-light md:col-span-5">{t('order.title')}</h1>
         <p className="col-span-12 mt-4 max-w-prose leading-relaxed text-muted md:col-span-6 md:mt-3">{t('order.intro')}</p>
@@ -92,7 +94,7 @@ export function OrderPage() {
                     <span className="min-w-0 flex-1">
                       <span className="block font-serif">{primary(dish.name)}</span>
                       {dish.allergens.length > 0 && (
-                        <span className="block text-g-sm text-muted">{t('menu.contains', { list: dish.allergens.map((a) => t(`allergen.${a}`)).join(language === 'ja' ? '、' : ', ') })}</span>
+                        <span className="block text-g-sm text-muted">{t('menu.contains', { list: dish.allergens.map((a) => (language === 'ja' ? t(`allergen.${a}`) : t(`allergen.${a}`).toLowerCase())).join(language === 'ja' ? '、' : ', ') })}</span>
                       )}
                     </span>
                     <span className="tabular">{formatMoney(dish.grossPrice, language)}</span>
@@ -116,7 +118,7 @@ export function OrderPage() {
           ))}
         </section>
 
-        <form onSubmit={placeOrder} noValidate aria-labelledby="basket-title" className="col-span-12 space-y-6 lg:sticky lg:top-8 lg:col-span-5 lg:self-start">
+        <form id="basket" onSubmit={placeOrder} noValidate aria-labelledby="basket-title" className="col-span-12 scroll-mt-6 space-y-6 lg:sticky lg:top-8 lg:col-span-5 lg:self-start">
           <h2 id="basket-title" className="font-serif text-g-xl">
             {t('order.basket')}
           </h2>
@@ -214,6 +216,32 @@ export function OrderPage() {
           </button>
         </form>
       </div>
+
+      {/* Below lg the basket sits under the whole menu: keep the total, and the way to it, in reach. */}
+      {count > 0 && !basketInView && (
+        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-rule bg-paper/95 px-6 py-3 backdrop-blur-sm lg:hidden">
+          <a href="#basket" className="mx-auto flex max-w-6xl items-center justify-between gap-4 rounded-sm bg-shu px-4 py-3 text-shu-fg hover:opacity-90">
+            <span className="tabular">
+              {t('order.items', { count })}
+              {basket && ` · ${formatMoney(basket.total, language)}`}
+            </span>
+            <span className="font-medium">{t('order.review')}</span>
+          </a>
+        </div>
+      )}
     </div>
   )
+}
+
+/** Whether the element with this id is on screen; false where the browser cannot tell. */
+function useInView(id: string) {
+  const [inView, setInView] = useState(false)
+  useEffect(() => {
+    const element = document.getElementById(id)
+    if (!element || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.1 })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [id])
+  return inView
 }
