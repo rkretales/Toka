@@ -94,7 +94,57 @@ describe('guest booking flow', () => {
     await fillBooking(user, /dining room/i)
     await user.click(screen.getByRole('button', { name: 'Book' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('That time has just been taken. Please choose another.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('That time was just taken. Please choose another.')
+  })
+
+  it('names what is missing before asking the server, marks each field and moves focus to the first', async () => {
+    let posts = 0
+    server.use(
+      http.get('/api/availability', () => HttpResponse.json(times)),
+      http.post('/api/bookings', () => {
+        posts++
+        return problem(500, 'server.error', 'An error occurred while processing your request.')
+      }),
+    )
+    const user = userEvent.setup()
+    await renderApp('/book')
+    await screen.findByRole('button', { name: 'Tuesday 10 November 2026' })
+
+    await user.click(screen.getByRole('button', { name: 'Book' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Please check the highlighted fields.')
+    expect(screen.getByRole('group', { name: 'Date' })).toHaveAccessibleDescription('Choose a date.')
+    expect(screen.getByLabelText('Name')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Name')).toHaveAccessibleDescription('Enter your name.')
+    expect(screen.getByRole('grid')).toContainElement(document.activeElement as HTMLElement)
+
+    await user.click(screen.getByRole('button', { name: 'Tuesday 10 November 2026' }))
+    await user.click(await screen.findByRole('radio', { name: /^18:30/ }))
+    await user.type(screen.getByLabelText('Email'), 'mika@')
+    await user.click(screen.getByRole('button', { name: 'Book' }))
+
+    expect(screen.getByLabelText('Name')).toHaveFocus()
+    expect(screen.getByLabelText('Email')).toHaveAccessibleDescription('Enter an email address like name@example.com.')
+    expect(posts).toBe(0)
+
+    // Fixed as they type: the message goes as soon as the field is right.
+    await user.type(screen.getByLabelText('Name'), 'Mika Tanaka')
+    expect(screen.getByLabelText('Name')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('never shows a server fault in English on the Japanese site', async () => {
+    server.use(
+      http.get('/api/availability', () => HttpResponse.json(times)),
+      http.post('/api/bookings', () => problem(500, 'server.error', 'An error occurred while processing your request.')),
+    )
+    const user = userEvent.setup()
+    await renderApp('/book')
+    await fillBooking(user, /dining room/i)
+    await i18n.changeLanguage('ja')
+
+    await user.click(screen.getByRole('button', { name: '予約する' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('エラーが発生しました。しばらくしてからもう一度お試しください。')
   })
 
   it('takes a deposit on the simulated pay page, then shows the confirmed booking', async () => {

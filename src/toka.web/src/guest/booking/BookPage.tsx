@@ -1,12 +1,13 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useId, useState, type FormEvent } from 'react'
+import { CircleAlert } from 'lucide-react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApiProblem } from '../../app/api'
+import { checkContact, focusFirstError, problemMessage, serverFieldErrors, type FieldErrors } from '../forms'
 import { Calendar, CalendarSkeleton } from '../../app/Calendar'
 import { formatMoney, todayIn } from '../../app/format'
 import { allergens, type Allergen } from '../menu/allergens'
 import { counterCannotServe, depositPerGuest, partySizes, rememberPaymentFor, useAvailability, useCreateBooking, useJoinWaitlist, useOpenDays, useRestaurant, type Area } from './bookingApi'
-import { GuestField, guestControl } from './GuestField'
+import { FormAlert, GuestField, guestControl } from './GuestField'
 
 const areas: Area[] = ['dining-room', 'counter', 'tatami-room']
 
@@ -46,8 +47,25 @@ export function BookPage() {
     if (!sizes.includes(partySize)) setPartySize(sizes[0] === 1 ? 2 : sizes[0])
   }
 
+  const form = useRef<HTMLFormElement>(null)
+  // Errors appear once the guest has tried to book, then update as they type.
+  const [tried, setTried] = useState(false)
+  const check = (): FieldErrors => {
+    const errors: FieldErrors = {}
+    if (date === '') errors.date = t('form.date')
+    else if (time === '') errors.time = t('form.time')
+    return { ...errors, ...checkContact(guest, t, { phone: false }) }
+  }
+  const clientErrors = tried ? check() : {}
+
   const submit = (event: FormEvent) => {
     event.preventDefault()
+    setTried(true)
+    const errors = check()
+    if (Object.keys(errors).length > 0) {
+      focusFirstError(form.current, errors)
+      return
+    }
     create.mutate(
       { area, date, time, partySize, guest, language, occasion, allergies: chosenAllergies, dietaryNotes, seatingPreference, notes: '' },
       {
@@ -63,8 +81,10 @@ export function BookPage() {
     )
   }
 
-  const errors = create.error instanceof ApiProblem ? create.error.errors : {}
-  const refusal = create.error instanceof ApiProblem ? create.error.title : create.error ? t('menu.error') : null
+  const errors: FieldErrors = { ...serverFieldErrors(create.error, t), ...clientErrors }
+  const invalid = Object.keys(clientErrors).length > 0
+  const refusal = invalid ? t('form.check') : problemMessage(create.error, t)
+  const timesByService = [...new Set((times.data ?? []).map((o) => o.service))].map((service) => ({ service, offers: (times.data ?? []).filter((o) => o.service === service) }))
 
   return (
     <div className="border-t border-rule pt-12 md:pt-16">
@@ -81,7 +101,7 @@ export function BookPage() {
         </div>
       </header>
 
-      <form onSubmit={submit} noValidate className="mt-12 grid grid-cols-12 gap-x-6 gap-y-12">
+      <form ref={form} onSubmit={submit} noValidate className="mt-12 grid grid-cols-12 gap-x-6 gap-y-12">
         <fieldset className="col-span-12 grid grid-cols-12 gap-x-6">
           <legend className="sr-only">{t('book.area')}</legend>
           <p aria-hidden="true" className="col-span-12 font-serif text-g-xl md:col-span-3">
@@ -128,10 +148,11 @@ export function BookPage() {
               </GuestField>
             </div>
 
-            <div role="group" aria-labelledby={dateLabelId}>
+            <div role="group" aria-labelledby={dateLabelId} aria-describedby={errors.date ? `${dateLabelId}-error` : undefined} data-field="date">
               <p id={dateLabelId} className="font-medium">
                 {t('book.date')}
               </p>
+              {errors.date && <FieldError id={`${dateLabelId}-error`}>{errors.date}</FieldError>}
               {days.data ? (
                 <div className="mt-2">
                   <Calendar
@@ -168,12 +189,16 @@ export function BookPage() {
                 ))}
               </div>
             ) : times.data?.length ? (
-              <div role="radiogroup" aria-labelledby={timeLegendId}>
+              <div role="radiogroup" aria-labelledby={timeLegendId} aria-describedby={errors.time ? `${timeLegendId}-error` : undefined} data-field="time" className="space-y-4">
                 <p id={timeLegendId} className="sr-only">
                   {t('book.time')}
                 </p>
+                {errors.time && <FieldError id={`${timeLegendId}-error`}>{errors.time}</FieldError>}
+                {timesByService.map(({ service, offers }) => (
+                <div key={service}>
+                {timesByService.length > 1 && <p className="mb-2 text-g-sm text-muted">{t(`book.service.${service}`)}</p>}
                 <div className="flex flex-wrap gap-2">
-                  {times.data.map((offer) => (
+                  {offers.map((offer) => (
                     <label
                       key={offer.time}
                       className="tabular relative inline-flex min-h-11 min-w-20 cursor-pointer flex-col items-center justify-center rounded-sm border border-rule px-3 py-1.5 has-checked:border-ink has-checked:bg-ink has-checked:text-paper has-disabled:cursor-not-allowed has-disabled:text-muted has-disabled:line-through has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[var(--shu)]"
@@ -184,6 +209,8 @@ export function BookPage() {
                     </label>
                   ))}
                 </div>
+                </div>
+                ))}
               </div>
             ) : (
               <p className="text-muted">{t('book.noTimes')}</p>
@@ -209,11 +236,7 @@ export function BookPage() {
                     ))}
                   </div>
                 )}
-                {waitlist.isError && (
-                  <p role="alert" className="text-error">
-                    {waitlist.error instanceof ApiProblem ? waitlist.error.title : t('menu.error')}
-                  </p>
-                )}
+                {waitlist.isError && <FormAlert>{problemMessage(waitlist.error, t)}</FormAlert>}
               </div>
             )}
           </div>
@@ -225,17 +248,17 @@ export function BookPage() {
             {t('book.details')}
           </p>
           <div className="col-span-12 mt-4 grid max-w-xl gap-5 md:col-span-9 md:mt-0">
-            <GuestField label={t('book.name')} errors={errors['guest.name']}>
-              {(id, describedBy) => <input id={id} autoComplete="name" value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} aria-describedby={describedBy} className={guestControl} />}
+            <GuestField label={t('book.name')} name="guest.name" error={errors['guest.name']}>
+              {(id, describedBy, bad) => <input id={id} autoComplete="name" value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />}
             </GuestField>
-            <GuestField label={t('book.email')} errors={errors['guest.email']}>
-              {(id, describedBy) => (
-                <input id={id} type="email" autoComplete="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} aria-describedby={describedBy} className={guestControl} />
+            <GuestField label={t('book.email')} name="guest.email" error={errors['guest.email']}>
+              {(id, describedBy, bad) => (
+                <input id={id} type="email" autoComplete="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />
               )}
             </GuestField>
-            <GuestField label={t('book.phone')} hint={t('book.phoneHint')}>
-              {(id, describedBy) => (
-                <input id={id} type="tel" autoComplete="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} aria-describedby={describedBy} className={guestControl} />
+            <GuestField label={t('book.phone')} name="guest.phone" hint={t('book.phoneHint')} error={errors['guest.phone']}>
+              {(id, describedBy, bad) => (
+                <input id={id} type="tel" autoComplete="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />
               )}
             </GuestField>
             <GuestField label={t('book.occasion')} hint={t('book.occasionHint')}>
@@ -269,20 +292,12 @@ export function BookPage() {
 
         <div className="col-span-12 grid grid-cols-12 gap-x-6 border-t border-rule pt-8">
           <div className="col-span-12 space-y-4 md:col-span-9 md:col-start-4">
-            {counterConflict && (
-              <p role="alert" className="max-w-prose text-error">
-                {t('book.counterAllergy')}
-              </p>
-            )}
-            {!counterConflict && refusal && (
-              <p role="alert" className="max-w-prose text-error">
-                {refusal}
-              </p>
-            )}
+            {counterConflict && <FormAlert>{t('book.counterAllergy')}</FormAlert>}
+            {!counterConflict && refusal && <FormAlert>{refusal}</FormAlert>}
             {deposit > 0 && <p className="max-w-prose text-muted">{t('book.deposit', { amount: money(deposit) })}</p>}
             <button
               type="submit"
-              disabled={counterConflict || create.isPending || time === ''}
+              disabled={counterConflict || create.isPending}
               className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {create.isPending ? t('book.booking') : deposit > 0 ? t('book.submitWithDeposit') : t('book.submit')}
@@ -291,5 +306,15 @@ export function BookPage() {
         </div>
       </form>
     </div>
+  )
+}
+
+/** An error under a group of choices (the calendar, the times), with its icon. */
+function FieldError({ id, children }: { id: string; children: string }) {
+  return (
+    <p id={id} className="mt-1 flex items-start gap-1.5 text-g-sm text-error">
+      <CircleAlert size={16} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0" />
+      {children}
+    </p>
   )
 }

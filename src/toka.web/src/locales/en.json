@@ -220,7 +220,9 @@
     "pay": "Pay now",
     "items_one": "{{count}} item",
     "items_other": "{{count}} items",
-    "review": "Review order"
+    "review": "Review order",
+    "closedTitle": "We are not taking orders right now",
+    "closedBody": "Orders open Tuesday to Sunday from 17:00, for that evening. You can look at the menu now and order from 17:00."
   },
   "catering": {
     "title": "Catering",
@@ -290,5 +292,51 @@
     "choose": "Choose a date",
     "error": "Open days could not be loaded. Please try again shortly.",
     "loading": "Loading dates…"
+  },
+  "form": {
+    "check": "Please check the highlighted fields.",
+    "failed": "Something went wrong on our side. Please try again in a moment.",
+    "name": "Enter your name.",
+    "email": "Enter your email address.",
+    "emailFormat": "Enter an email address like name@example.com.",
+    "phone": "Enter a phone number.",
+    "date": "Choose a date.",
+    "time": "Choose a time.",
+    "address": "Enter the address.",
+    "street": "Enter the street and number.",
+    "postcode": "Enter the postcode.",
+    "guests": "Enter the number of guests.",
+    "basket": "Add something from the menu first.",
+    "age": "Confirm that you are 18 or older.",
+    "field": "Please check this field."
+  },
+  "problem": {
+    "booking": {
+      "capacity_taken": "That time was just taken. Please choose another.",
+      "in_the_past": "That time has already passed. Please choose another.",
+      "too_far_ahead": "We take bookings up to 60 days ahead.",
+      "too_late": "That time is too soon to book online. Please call us.",
+      "party_size": "That party size cannot sit there. Please choose another room.",
+      "not_a_start_time": "Please choose one of the times shown.",
+      "counter_allergy": "The counter serves a fixed omakase that cannot avoid that allergen. Please book the dining room.",
+      "not_changeable": "This booking can no longer be changed online. Please call us."
+    },
+    "catering": {
+      "too_soon": "Catering needs at least 5 days’ notice. Please choose a later date.",
+      "too_few_guests": "Catering starts at 10 guests.",
+      "too_many_guests": "For more than 300 guests, please call us."
+    },
+    "order": {
+      "slot_full": "That time is now full. Please choose another.",
+      "no_such_slot": "Please choose one of the times shown.",
+      "age_check_required": "Confirm that you are 18 or older.",
+      "unknown_postcode": "We could not find that postcode.",
+      "out_of_area": "We do not deliver that far. Takeaway is always possible.",
+      "not_available_online": "A dish in your order is not on the delivery menu.",
+      "empty": "Add something from the menu first.",
+      "basket_changed": "Your basket has changed since you saw it. Please check it and order again.",
+      "below_minimum": "Delivery to this address has a minimum order.",
+      "sold_out": "Something in your basket has just sold out."
+    }
   }
 }

@@ -1,12 +1,13 @@
 import { useNavigate } from '@tanstack/react-router'
-import { Minus, Plus } from 'lucide-react'
+import { Clock, Minus, Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiProblem } from '../../app/api'
+import { checkContact, focusFirstError, problemMessage, serverFieldErrors, type FieldErrors } from '../forms'
 import { formatMoney, todayIn } from '../../app/format'
 import { useLocalized } from '../../app/useLocalized'
 import { rememberPaymentFor, useRestaurant } from '../booking/bookingApi'
-import { GuestField, guestControl } from '../booking/GuestField'
+import { FormAlert, GuestField, guestControl } from '../booking/GuestField'
 import { usePublicMenu } from '../menu/menuApi'
 import { useBasketQuote, useSlots, useSubmitOrder, type Method, type PricedBasket } from './orderApi'
 
@@ -41,12 +42,39 @@ export function OrderPage() {
   const basketInView = useInView('basket')
   const available = (slots.data ?? []).filter((s) => s.available)
   const changed = submit.error instanceof ApiProblem && submit.error.code === 'order.basket_changed' ? (submit.error.extensions.basket as PricedBasket | undefined) : undefined
-  const blocking = basket?.problems ?? []
-  const canSubmit = items.length > 0 && !!basket && blocking.length === 0 && (!basket.requiresAgeCheck || ageConfirmed) && (slot === 'asap' ? available.length > 0 : true)
+  // Problems about the address wait until there is an address to judge.
+  const addressProblems = ['order.unknown_postcode', 'order.out_of_area', 'order.below_minimum']
+  const blocking = (basket?.problems ?? []).filter((p) => address.postcode.trim() !== '' || !addressProblems.includes(p.code))
+  // Ordering is for the same evening: before opening, after the last slot and on closed days there is nothing to choose.
+  const closed = slots.isSuccess && available.length === 0
+
+  const form = useRef<HTMLFormElement>(null)
+  const [tried, setTried] = useState(false)
+  const check = (): FieldErrors => {
+    const errors: FieldErrors = {}
+    if (items.length === 0) errors.items = t('form.basket')
+    if (method === 'delivery') {
+      if (address.street.trim() === '') errors.street = t('form.street')
+      if (address.postcode.trim() === '') errors.postcode = t('form.postcode')
+    }
+    Object.assign(errors, checkContact(guest, t, { phone: true }))
+    if (basket?.requiresAgeCheck && !ageConfirmed) errors.ageConfirmed = t('form.age')
+    return errors
+  }
+  const clientErrors = tried ? check() : {}
+  const errors: FieldErrors = { ...serverFieldErrors(submit.error, t), ...clientErrors }
+
+  const basketProblem = (p: { code: string; message: string }) => (language === 'en' || !i18n.exists(`problem.${p.code}`) ? p.message : t(`problem.${p.code}`))
 
   const placeOrder = (event: FormEvent) => {
     event.preventDefault()
-    if (!basket) return
+    setTried(true)
+    const problems = check()
+    if (Object.keys(problems).length > 0) {
+      focusFirstError(form.current, problems)
+      return
+    }
+    if (!basket || blocking.length > 0 || closed) return
     const order = {
       method,
       date,
@@ -83,6 +111,18 @@ export function OrderPage() {
         <p className="col-span-12 mt-4 max-w-prose leading-relaxed text-muted md:col-span-6 md:mt-3">{t('order.intro')}</p>
       </header>
 
+      {closed && (
+        <section aria-labelledby="closed-title" className="mt-10 flex items-start gap-3 border-y border-rule py-5">
+          <Clock size={20} strokeWidth={1.5} aria-hidden="true" className="mt-1 shrink-0 text-shu" />
+          <div>
+            <h2 id="closed-title" className="font-serif text-g-lg">
+              {t('order.closedTitle')}
+            </h2>
+            <p className="mt-1 max-w-prose text-muted">{t('order.closedBody')}</p>
+          </div>
+        </section>
+      )}
+
       <div className="mt-12 grid grid-cols-12 gap-x-6 gap-y-12">
         <section aria-label={t('menu.title')} className="col-span-12 space-y-10 lg:col-span-7">
           {(menu.data?.sections ?? []).map((section) => (
@@ -106,7 +146,7 @@ export function OrderPage() {
                           <Minus size={16} strokeWidth={1.5} aria-hidden="true" />
                         </button>
                         <span className="tabular w-5 text-center">{quantities[dish.id] ?? 0}</span>
-                        <button type="button" aria-label={t('order.add', { name: primary(dish.name) })} onClick={() => change(dish.id, 1)} className="grid size-9 place-items-center rounded-sm border border-ink">
+                        <button type="button" aria-label={t('order.add', { name: primary(dish.name) })} disabled={closed} onClick={() => change(dish.id, 1)} className="grid size-9 place-items-center rounded-sm border border-ink disabled:border-rule disabled:opacity-40">
                           <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
                         </button>
                       </span>
@@ -118,12 +158,15 @@ export function OrderPage() {
           ))}
         </section>
 
-        <form id="basket" onSubmit={placeOrder} noValidate aria-labelledby="basket-title" className="col-span-12 scroll-mt-6 space-y-6 lg:sticky lg:top-8 lg:col-span-5 lg:self-start">
+        {/* From lg the basket stays in view beside the menu; taller than the window, it scrolls inside with the button pinned at its foot. */}
+        <form ref={form} id="basket" onSubmit={placeOrder} noValidate aria-labelledby="basket-title" className="col-span-12 scroll-mt-6 space-y-6 lg:sticky lg:top-8 lg:col-span-5 lg:max-h-[calc(100dvh-4rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
           <h2 id="basket-title" className="font-serif text-g-xl">
             {t('order.basket')}
           </h2>
           {items.length === 0 || !basket ? (
-            <p className="text-muted">{t('order.empty')}</p>
+            <p data-field="items" className={errors.items ? 'text-error' : 'text-muted'}>
+              {errors.items ?? t('order.empty')}
+            </p>
           ) : (
             <dl className="tabular divide-y divide-rule border-y border-rule">
               {basket.lines.filter((l) => l.kind === 'Dish').map((l) => (
@@ -159,8 +202,12 @@ export function OrderPage() {
 
           {method === 'delivery' && (
             <div className="grid grid-cols-[1fr_8rem] gap-4">
-              <GuestField label={t('order.street')}>{(id) => <input id={id} autoComplete="street-address" value={address.street} onChange={(e) => setAddress({ ...address, street: e.target.value })} className={guestControl} />}</GuestField>
-              <GuestField label={t('order.postcode')}>{(id) => <input id={id} autoComplete="postal-code" value={address.postcode} onChange={(e) => setAddress({ ...address, postcode: e.target.value })} className={guestControl} />}</GuestField>
+              <GuestField label={t('order.street')} name="street" error={errors.street}>
+                {(id, describedBy, bad) => <input id={id} autoComplete="street-address" value={address.street} onChange={(e) => setAddress({ ...address, street: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />}
+              </GuestField>
+              <GuestField label={t('order.postcode')} name="postcode" error={errors.postcode}>
+                {(id, describedBy, bad) => <input id={id} autoComplete="postal-code" value={address.postcode} onChange={(e) => setAddress({ ...address, postcode: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />}
+              </GuestField>
             </div>
           )}
           {basket?.minimumOrder && <p className="text-g-sm text-muted">{t('order.minimum', { amount: formatMoney(basket.minimumOrder, language) })}</p>}
@@ -186,34 +233,50 @@ export function OrderPage() {
 
           <fieldset className="space-y-4">
             <legend className="font-medium">{t('order.details')}</legend>
-            <GuestField label={t('order.name')}>{(id) => <input id={id} autoComplete="name" value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} className={guestControl} />}</GuestField>
-            <GuestField label={t('order.email')}>{(id) => <input id={id} type="email" autoComplete="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} className={guestControl} />}</GuestField>
-            <GuestField label={t('order.phone')} hint={t('order.phoneHint')}>
-              {(id, describedBy) => <input id={id} type="tel" autoComplete="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} aria-describedby={describedBy} className={guestControl} />}
+            <GuestField label={t('order.name')} name="guest.name" error={errors['guest.name']}>
+              {(id, describedBy, bad) => <input id={id} autoComplete="name" value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />}
+            </GuestField>
+            <GuestField label={t('order.email')} name="guest.email" error={errors['guest.email']}>
+              {(id, describedBy, bad) => <input id={id} type="email" autoComplete="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />}
+            </GuestField>
+            <GuestField label={t('order.phone')} name="guest.phone" hint={t('order.phoneHint')} error={errors['guest.phone']}>
+              {(id, describedBy, bad) => <input id={id} type="tel" autoComplete="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />}
             </GuestField>
             <GuestField label={t('order.notes')}>{(id) => <input id={id} value={notes} onChange={(e) => setNotes(e.target.value)} className={guestControl} />}</GuestField>
           </fieldset>
 
           {basket?.requiresAgeCheck && (
-            <label className="flex items-start gap-3">
-              <input type="checkbox" checked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)} className="mt-1 size-4" />
-              <span>{t('order.age')}</span>
-            </label>
-          )}
-
-          {(blocking.length > 0 || submit.isError) && (
-            <div role="alert" className="space-y-1 text-error">
-              {blocking.map((p) => (
-                <p key={`${p.code}${p.dishId ?? ''}`}>{p.message}</p>
-              ))}
-              {submit.error instanceof ApiProblem && <p>{submit.error.title}</p>}
-              {changed && <p>{t('order.changed', { amount: money(changed.total.amount) })}</p>}
+            <div data-field="ageConfirmed">
+              <label className="flex items-start gap-3">
+                <input type="checkbox" checked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)} aria-invalid={errors.ageConfirmed ? true : undefined} aria-describedby={errors.ageConfirmed ? 'age-error' : undefined} className="mt-1 size-4" />
+                <span>{t('order.age')}</span>
+              </label>
+              {errors.ageConfirmed && (
+                <p id="age-error" className="mt-1 pl-7 text-g-sm text-error">
+                  {errors.ageConfirmed}
+                </p>
+              )}
             </div>
           )}
 
-          <button type="submit" disabled={!canSubmit || submit.isPending} className="w-full rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
-            {t('order.submit', { amount: basket ? formatMoney(basket.total, language) : money(0) })}
-          </button>
+          <div className="space-y-3 bg-paper pt-2 pb-1 lg:sticky lg:bottom-0">
+            {Object.keys(clientErrors).length > 0 ? (
+              <FormAlert>{t('form.check')}</FormAlert>
+            ) : (
+              (blocking.length > 0 || submit.isError) && (
+                <div role="alert" className="space-y-1 text-error">
+                  {blocking.map((p) => (
+                    <p key={`${p.code}${p.dishId ?? ''}`}>{basketProblem(p)}</p>
+                  ))}
+                  {submit.isError && <p>{problemMessage(submit.error, t)}</p>}
+                  {changed && <p>{t('order.changed', { amount: money(changed.total.amount) })}</p>}
+                </div>
+              )
+            )}
+            <button type="submit" disabled={submit.isPending || closed} aria-describedby={closed ? 'closed-title' : undefined} className="w-full rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
+              {t('order.submit', { amount: basket ? formatMoney(basket.total, language) : money(0) })}
+            </button>
+          </div>
         </form>
       </div>
 

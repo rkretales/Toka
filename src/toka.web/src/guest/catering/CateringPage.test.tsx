@@ -1,7 +1,8 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import i18n from '../../app/i18n'
 import { pinToday } from '../../test/clock'
 import { expectNoAxeViolations } from '../../test/axe'
 import { renderApp } from '../../test/renderApp'
@@ -12,8 +13,18 @@ const packages = [
   { id: 'p2', name: { en: 'Bento lunch', ja: '弁当' }, description: { en: 'One lacquered box each.', ja: '' }, pricePerGuest: { amount: 29, currency: 'EUR' }, minGuests: 10 },
 ]
 
+async function fillEnquiry(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: /^Date / }))
+  await user.click(screen.getByRole('button', { name: 'Friday 20 November 2026' }))
+  await user.type(screen.getByLabelText('Address'), 'Harbour Hall, Quay 4')
+  await user.type(screen.getByLabelText('Name'), 'Hana Ito')
+  await user.type(screen.getByLabelText('Email'), 'hana@example.com')
+  await user.type(screen.getByLabelText('Phone'), '+00 800')
+}
+
 describe('catering enquiries', () => {
   let sent: Record<string, unknown>[]
+  afterEach(() => i18n.changeLanguage('en'))
   beforeEach(() => {
     pinToday() // five days' notice then starts on Sunday 8 November
     sent = []
@@ -60,10 +71,38 @@ describe('catering enquiries', () => {
     const user = userEvent.setup()
     await renderApp('/catering')
     await screen.findByRole('heading', { name: 'Sushi platters' })
+    await fillEnquiry(user)
 
     await user.click(screen.getByRole('button', { name: 'Send enquiry' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent("5 days' notice")
+    expect(await screen.findByRole('alert')).toHaveTextContent('Catering needs at least 5 days’ notice')
+  })
+
+  it('names each missing detail before sending, and never shows a server fault in English on the Japanese site', async () => {
+    const user = userEvent.setup()
+    await renderApp('/catering')
+    await screen.findByRole('heading', { name: 'Sushi platters' })
+
+    await user.click(screen.getByRole('button', { name: 'Send enquiry' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Please check the highlighted fields.')
+    expect(screen.getByRole('button', { name: 'Date Choose a date' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Date Choose a date' })).toHaveAccessibleDescription('Choose a date.')
+    expect(screen.getByLabelText('Address')).toHaveAccessibleDescription('Enter the address.')
+    expect(screen.getByLabelText('Phone')).toHaveAttribute('aria-invalid', 'true')
+    await user.clear(screen.getByLabelText('Guests'))
+    await user.type(screen.getByLabelText('Guests'), '6')
+    expect(screen.getByLabelText('Guests')).toHaveAccessibleDescription('Catering starts at 10 guests.')
+    expect(sent).toEqual([])
+
+    server.use(http.post('/api/catering/enquiries', () => HttpResponse.json({ status: 500, code: 'server.error', title: 'An error occurred while processing your request.' }, { status: 500, headers: { 'Content-Type': 'application/problem+json' } })))
+    await user.clear(screen.getByLabelText('Guests'))
+    await user.type(screen.getByLabelText('Guests'), '24')
+    await fillEnquiry(user)
+    await i18n.changeLanguage('ja')
+    await user.click(screen.getByRole('button', { name: '送信する' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('エラーが発生しました。')
   })
 
   it('has no detectable accessibility violations', async () => {

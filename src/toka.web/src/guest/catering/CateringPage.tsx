@@ -1,15 +1,17 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApiProblem } from '../../app/api'
+import { checkContact, focusFirstError, problemMessage, serverFieldErrors, type FieldErrors } from '../forms'
 import { addDays } from '../../app/dates'
 import { formatMoney, todayIn } from '../../app/format'
 import { useLocalized } from '../../app/useLocalized'
 import { useRestaurant } from '../booking/bookingApi'
 import { DateField } from '../../app/DateField'
-import { GuestField, guestControl } from '../booking/GuestField'
+import { FormAlert, GuestField, guestControl } from '../booking/GuestField'
 import { usePackages, useSendEnquiry } from './cateringApi'
 
 const noticeDays = 5
+/** Catering starts at ten guests; a Package may ask for more, which the server checks. */
+const minimumGuests = 10
 const startTimes = Array.from({ length: (21 - 10) * 4 + 1 }, (_, i) => `${String(10 + Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`)
 
 /** Catering: the Packages as a short editorial list, then one enquiry form. A Quote follows by email. */
@@ -27,11 +29,29 @@ export function CateringPage() {
   // Catering needs five days' notice (the server has the final word) and is taken up to a year ahead.
   const earliest = restaurant.data ? addDays(todayIn(restaurant.data.timeZone), noticeDays) : null
 
-  const errors = send.error instanceof ApiProblem ? send.error.errors : {}
-  const refusal = send.error instanceof ApiProblem ? send.error.title : send.error ? t('menu.error') : null
+  const form = useRef<HTMLFormElement>(null)
+  // Errors appear once the guest has tried to send, then update as they type.
+  const [tried, setTried] = useState(false)
+  const check = (): FieldErrors => {
+    const errors: FieldErrors = {}
+    if (event.date === '') errors.eventDate = t('form.date')
+    if (event.guests.trim() === '') errors.guests = t('form.guests')
+    else if (Number(event.guests) < minimumGuests) errors.guests = t('problem.catering.too_few_guests')
+    if (event.address.trim() === '') errors.address = t('form.address')
+    return { ...errors, ...checkContact(guest, t, { phone: true }) }
+  }
+  const clientErrors = tried ? check() : {}
+  const errors: FieldErrors = { ...serverFieldErrors(send.error, t), ...clientErrors }
+  const refusal = Object.keys(clientErrors).length > 0 ? t('form.check') : problemMessage(send.error, t)
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
+    setTried(true)
+    const problems = check()
+    if (Object.keys(problems).length > 0) {
+      focusFirstError(form.current, problems)
+      return
+    }
     send.mutate({
       eventDate: event.date,
       startTime: event.startTime,
@@ -81,7 +101,7 @@ export function CateringPage() {
         </ul>
       </section>
 
-      <form onSubmit={submit} noValidate aria-labelledby="enquiry-title" className="mt-16 grid grid-cols-12 gap-x-6 gap-y-10">
+      <form ref={form} onSubmit={submit} noValidate aria-labelledby="enquiry-title" className="mt-16 grid grid-cols-12 gap-x-6 gap-y-10">
         <h2 id="enquiry-title" className="col-span-12 font-serif text-g-xl md:col-span-3">
           {t('catering.enquire')}
         </h2>
@@ -99,13 +119,14 @@ export function CateringPage() {
               </select>
             )}
           </GuestField>
-          <div className="grid grid-cols-3 gap-4">
-            <GuestField label={t('book.date')} errors={errors.eventDate}>
-              {(id, describedBy) =>
+          {/* Three across from sm up; stacked on a phone, where the date would otherwise be cut short. */}
+          <div className="grid gap-4 sm:grid-cols-[1.4fr_1fr_1fr]">
+            <GuestField label={t('book.date')} name="eventDate" error={errors.eventDate}>
+              {(id, describedBy, bad) =>
                 earliest ? (
-                  <DateField id={id} className={guestControl} describedBy={describedBy} value={event.date} onChange={(date) => setEvent({ ...event, date })} min={earliest} max={addDays(earliest, 365)} />
+                  <DateField id={id} className={guestControl} describedBy={describedBy} invalid={bad} value={event.date} onChange={(date) => setEvent({ ...event, date })} min={earliest} max={addDays(earliest, 365)} />
                 ) : (
-                  <p className={`${guestControl} text-muted`}>…</p>
+                  <p className={`${guestControl} animate-pulse bg-surface`} aria-busy="true" />
                 )
               }
             </GuestField>
@@ -120,30 +141,26 @@ export function CateringPage() {
                 </select>
               )}
             </GuestField>
-            <GuestField label={t('book.guests')} errors={errors.guests}>
-              {(id, describedBy) => <input id={id} type="number" inputMode="numeric" min={10} value={event.guests} onChange={(e) => setEvent({ ...event, guests: e.target.value })} aria-describedby={describedBy} className={guestControl} />}
+            <GuestField label={t('book.guests')} name="guests" error={errors.guests}>
+              {(id, describedBy, bad) => <input id={id} type="number" inputMode="numeric" min={minimumGuests} value={event.guests} onChange={(e) => setEvent({ ...event, guests: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />}
             </GuestField>
           </div>
-          <GuestField label={t('catering.address')} errors={errors.address}>
-            {(id, describedBy) => <input id={id} autoComplete="street-address" value={event.address} onChange={(e) => setEvent({ ...event, address: e.target.value })} aria-describedby={describedBy} className={guestControl} />}
+          <GuestField label={t('catering.address')} name="address" error={errors.address}>
+            {(id, describedBy, bad) => <input id={id} autoComplete="street-address" value={event.address} onChange={(e) => setEvent({ ...event, address: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />}
           </GuestField>
-          <GuestField label={t('book.name')} errors={errors['guest.name']}>
-            {(id, describedBy) => <input id={id} autoComplete="name" value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} aria-describedby={describedBy} className={guestControl} />}
+          <GuestField label={t('book.name')} name="guest.name" error={errors['guest.name']}>
+            {(id, describedBy, bad) => <input id={id} autoComplete="name" value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />}
           </GuestField>
-          <GuestField label={t('book.email')} errors={errors['guest.email']}>
-            {(id, describedBy) => <input id={id} type="email" autoComplete="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} aria-describedby={describedBy} className={guestControl} />}
+          <GuestField label={t('book.email')} name="guest.email" error={errors['guest.email']}>
+            {(id, describedBy, bad) => <input id={id} type="email" autoComplete="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />}
           </GuestField>
-          <GuestField label={t('book.phone')} errors={errors['guest.phone']}>
-            {(id, describedBy) => <input id={id} type="tel" autoComplete="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} aria-describedby={describedBy} className={guestControl} />}
+          <GuestField label={t('book.phone')} name="guest.phone" error={errors['guest.phone']}>
+            {(id, describedBy, bad) => <input id={id} type="tel" autoComplete="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />}
           </GuestField>
           <GuestField label={t('catering.message')} hint={t('catering.messageHint')}>
             {(id, describedBy) => <textarea id={id} rows={3} value={message} onChange={(e) => setMessage(e.target.value)} aria-describedby={describedBy} className={`${guestControl} h-auto py-2`} />}
           </GuestField>
-          {refusal && (
-            <p role="alert" className="max-w-prose text-error">
-              {refusal}
-            </p>
-          )}
+          {refusal && <FormAlert>{refusal}</FormAlert>}
           <div>
             <button type="submit" disabled={send.isPending} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
               {t('catering.send')}

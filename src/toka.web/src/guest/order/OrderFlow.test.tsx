@@ -109,6 +109,42 @@ describe('online ordering', () => {
     expect(within(alert).getByText(/€56.00/)).toBeInTheDocument()
   })
 
+  it('says at the top when ordering is closed, and keeps the menu to read', async () => {
+    server.use(http.get('/api/fulfilment-slots', () => HttpResponse.json([{ time: '21:15', available: false, ordersLeft: 0 }])))
+    await renderApp('/order')
+
+    expect(await screen.findByRole('heading', { name: 'We are not taking orders right now' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add Salmon and roe bento' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Order and pay/ })).toHaveAccessibleDescription(/We are not taking orders right now/)
+  })
+
+  it('names what is missing before ordering and moves focus to it', async () => {
+    const user = userEvent.setup()
+    await renderApp('/order')
+
+    await user.click(await screen.findByRole('button', { name: 'Add Salmon and roe bento' }))
+    await user.click(screen.getByRole('button', { name: /Order and pay/ }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Please check the highlighted fields.')
+    expect(screen.getByLabelText('Street and number')).toHaveFocus()
+    expect(screen.getByLabelText('Postcode')).toHaveAccessibleDescription('Enter the postcode.')
+    expect(screen.getByLabelText('Phone')).toHaveAttribute('aria-invalid', 'true')
+    expect(submitted).toEqual([])
+  })
+
+  it('waits for a postcode before saying it cannot be found', async () => {
+    server.use(http.post('/api/baskets/quote', () => HttpResponse.json(basket(52, { problems: [{ code: 'order.unknown_postcode', message: 'We could not find that postcode.' }] }))))
+    const user = userEvent.setup()
+    await renderApp('/order')
+
+    await user.click(await screen.findByRole('button', { name: 'Add Salmon and roe bento' }))
+    expect(await screen.findByText('€52.00', { selector: '[data-total]' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Postcode'), '9999')
+    expect(await screen.findByRole('alert')).toHaveTextContent('We could not find that postcode.')
+  })
+
   it('asks for the age confirmation when the basket has alcohol', async () => {
     server.use(http.post('/api/baskets/quote', () => HttpResponse.json(basket(98, { requiresAgeCheck: true }))))
     const user = userEvent.setup()
