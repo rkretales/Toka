@@ -34,13 +34,18 @@ export type Bill = { id: string; covers: number; gross: Money; net: Money }
 
 const floorKey = (date: string) => ['staff', 'floor', date] as const
 
+/** A day's floor and waitlist; shared with the floor route's loader, which starts them early. */
+export const floorQueries = (date: string) => ({
+  day: { queryKey: floorKey(date), queryFn: () => api<{ date: string; bookings: FloorBooking[]; resources: FloorResource[] }>(`/api/staff/floor?date=${date}`) },
+  waitlist: { queryKey: [...floorKey(date), 'waitlist'], queryFn: () => api<WaitlistEntry[]>(`/api/staff/waitlist?date=${date}`) },
+})
+
 /** The day on the floor, refreshed whenever the server says bookings changed. */
 export function useFloor(date: string) {
   const queryClient = useQueryClient()
   useEffect(() => subscribe('/hubs/floor', 'FloorChanged', () => void queryClient.invalidateQueries({ queryKey: ['staff', 'floor'] })), [queryClient])
-  const day = useQuery({ queryKey: floorKey(date), queryFn: () => api<{ date: string; bookings: FloorBooking[]; resources: FloorResource[] }>(`/api/staff/floor?date=${date}`) })
-  const waitlist = useQuery({ queryKey: [...floorKey(date), 'waitlist'], queryFn: () => api<WaitlistEntry[]>(`/api/staff/waitlist?date=${date}`) })
-  return { day, waitlist }
+  const queries = floorQueries(date)
+  return { day: useQuery(queries.day), waitlist: useQuery(queries.waitlist) }
 }
 
 function useFloorMutation<TVariables, TResult>(fn: (variables: TVariables) => Promise<TResult>) {

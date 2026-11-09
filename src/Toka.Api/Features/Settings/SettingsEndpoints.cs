@@ -60,7 +60,7 @@ public static class SettingsEndpoints
         return TypedResults.Ok(new SettingsResponse(restaurant.Name, restaurant.Currency, restaurant.TimeZone, restaurant.FoodTargetPercent, restaurant.DrinkTargetPercent, categories));
     }
 
-    private static async Task<IResult> UpdateAsync(UpdateSettingsRequest request, TokaDbContext db, CancellationToken ct)
+    private static async Task<IResult> UpdateAsync(UpdateSettingsRequest request, TokaDbContext db, RestaurantSettingsCache cache, CancellationToken ct)
     {
         if (!TimeZoneInfo.TryFindSystemTimeZoneById(request.TimeZone, out var zone) || !zone.HasIanaId)
         {
@@ -73,6 +73,7 @@ public static class SettingsEndpoints
         restaurant.FoodTargetPercent = request.FoodTargetPercent ?? restaurant.FoodTargetPercent;
         restaurant.DrinkTargetPercent = request.DrinkTargetPercent ?? restaurant.DrinkTargetPercent;
         await db.SaveChangesAsync(ct);
+        cache.Clear();
         return TypedResults.NoContent();
     }
 

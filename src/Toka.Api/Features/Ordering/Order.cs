@@ -110,6 +110,8 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.Method).HasConversion<string>().HasMaxLength(16);
         builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(16);
         builder.HasIndex(o => o.SlotStartsAt);
+        // The sweep looks for unpaid orders every minute; only a handful are ever pending.
+        builder.HasIndex(o => o.PaymentDueBy).HasFilter("status = 'PendingPayment'");
         builder.HasIndex(o => o.GuestId);
         builder.HasOne<Guests.GuestProfile>().WithMany().HasForeignKey(o => o.GuestId).OnDelete(DeleteBehavior.SetNull);
         builder.Property(o => o.GuestName).HasMaxLength(120);

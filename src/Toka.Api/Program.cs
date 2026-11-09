@@ -34,6 +34,7 @@ builder.Services.AddValidation();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower)));
 builder.Services.AddDataProtection().SetApplicationName("Toka").PersistKeysToDbContext<TokaDbContext>();
 builder.Services.AddStaffAuthentication(builder.Environment);
+builder.Services.AddSingleton<RestaurantSettingsCache>();
 builder.Services.AddScoped<RestaurantClock>();
 // SignalR speaks the same JSON as the API: enums as kebab-case strings.
 builder.Services.AddSingleton<HubSessions>();
@@ -63,6 +64,7 @@ builder.Services.AddTokaEmail(builder.Configuration);
 builder.Services.AddScoped<IPaymentProvider, SimulatedPaymentProvider>();
 builder.Services.AddScoped<IPaymentHandler, BookingDepositHandler>();
 builder.Services.AddHostedService<Sweeper>();
+builder.Services.AddHostedService<Warmup>();
 builder.Services.AddScoped<ISweep, BookingHolds>();
 builder.Services.AddScoped<ISweep, OrderLapses>();
 builder.Services.AddScoped<CateringEmails>();

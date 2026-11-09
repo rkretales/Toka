@@ -1,5 +1,6 @@
+import type { QueryClient } from '@tanstack/react-query'
 import {
-  createRootRoute,
+  createRootRouteWithContext,
   createRoute,
   createRouter,
   lazyRouteComponent,
@@ -7,27 +8,26 @@ import {
   type RouterHistory,
 } from '@tanstack/react-router'
 import { GuestHome } from '../guest/GuestHome'
-import { BookPage } from '../guest/booking/BookPage'
-import { ManageBookingRoute, PayRoute, TrackOrderRoute } from '../guest/booking/BookingRoutes'
-import { OrderPage } from '../guest/order/OrderPage'
 import { GuestLayout } from '../guest/GuestLayout'
 import { MenuPage } from '../guest/menu/MenuPage'
 
-const rootRoute = createRootRoute({ component: Outlet })
+const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: Outlet })
 
 // Guest site -----------------------------------------------------------------------------------
 const guestRoute = createRoute({ getParentRoute: () => rootRoute, id: 'guest', component: GuestLayout })
 const homeRoute = createRoute({ getParentRoute: () => guestRoute, path: '/', component: GuestHome })
 const menuRoute = createRoute({ getParentRoute: () => guestRoute, path: '/menu', component: MenuPage })
-const bookRoute = createRoute({ getParentRoute: () => guestRoute, path: '/book', component: BookPage })
+// The home page and menu are where most visits land; the flows behind them load on the way in
+// (hovering a link preloads them).
+const bookRoute = createRoute({ getParentRoute: () => guestRoute, path: '/book', component: lazyRouteComponent(() => import('../guest/booking/BookPage'), 'BookPage') })
 const payRoute = createRoute({
   getParentRoute: () => guestRoute,
   path: '/pay/$paymentId',
-  component: PayRoute,
+  component: lazyRouteComponent(() => import('../guest/booking/BookingRoutes'), 'PayRoute'),
 })
-const manageRoute = createRoute({ getParentRoute: () => guestRoute, path: '/booking/$token', component: ManageBookingRoute })
-const orderRoute = createRoute({ getParentRoute: () => guestRoute, path: '/order', component: OrderPage })
-const trackOrderRoute = createRoute({ getParentRoute: () => guestRoute, path: '/order/$token', component: TrackOrderRoute })
+const manageRoute = createRoute({ getParentRoute: () => guestRoute, path: '/booking/$token', component: lazyRouteComponent(() => import('../guest/booking/BookingRoutes'), 'ManageBookingRoute') })
+const orderRoute = createRoute({ getParentRoute: () => guestRoute, path: '/order', component: lazyRouteComponent(() => import('../guest/order/OrderPage'), 'OrderPage') })
+const trackOrderRoute = createRoute({ getParentRoute: () => guestRoute, path: '/order/$token', component: lazyRouteComponent(() => import('../guest/booking/BookingRoutes'), 'TrackOrderRoute') })
 const cateringRoute = createRoute({
   getParentRoute: () => guestRoute,
   path: '/catering',
@@ -43,6 +43,13 @@ const signInRoute = createRoute({
 const staffRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/staff',
+  // Who is signed in, and the restaurant's time zone, are asked for alongside the layout's code
+  // rather than after it. Prefetching never throws; the layout shows any failure.
+  loader: async ({ context: { queryClient } }) => {
+    const [{ staffMemberQuery }, { restaurantQuery }] = await Promise.all([import('../staff/auth'), import('../guest/booking/bookingApi')])
+    void queryClient.prefetchQuery(staffMemberQuery)
+    void queryClient.prefetchQuery(restaurantQuery)
+  },
   component: lazyRouteComponent(() => import('../staff/StaffLayout'), 'StaffLayout'),
 })
 const staffHomeRoute = createRoute({
@@ -73,6 +80,16 @@ const floorRoute = createRoute({
   getParentRoute: () => staffRoute,
   path: '/floor',
   validateSearch: (search: Record<string, unknown>): { date?: string } => ({ date: typeof search.date === 'string' ? search.date : undefined }),
+  loaderDeps: ({ search }) => ({ date: search.date }),
+  // The day's bookings and waitlist load with the page's code, and on hovering the nav link.
+  loader: async ({ context: { queryClient }, deps }) => {
+    const [{ floorQueries }, { restaurantQuery }, { todayIn }] = await Promise.all([import('../staff/floor/floorApi'), import('../guest/booking/bookingApi'), import('./format')])
+    const date = deps.date ?? (await queryClient.ensureQueryData(restaurantQuery).then((r) => todayIn(r.timeZone)).catch(() => undefined))
+    if (!date) return
+    const queries = floorQueries(date)
+    void queryClient.prefetchQuery(queries.day)
+    void queryClient.prefetchQuery(queries.waitlist)
+  },
   component: lazyRouteComponent(() => import('../staff/floor/FloorRoute'), 'FloorRoute'),
 })
 
@@ -138,6 +155,12 @@ const usersRoute = createRoute({
   path: '/users',
   component: lazyRouteComponent(() => import('../staff/users/UsersPage'), 'UsersPage'),
 })
+const testingRoute = createRoute({
+  getParentRoute: () => staffRoute,
+  path: '/testing',
+  component: lazyRouteComponent(() => import('../staff/testing/TestingPage'), 'TestingPage'),
+})
+
 const setPasswordRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/staff/set-password',
@@ -148,11 +171,19 @@ const routeTree = rootRoute.addChildren([
   guestRoute.addChildren([homeRoute, menuRoute, bookRoute, payRoute, manageRoute, orderRoute, trackOrderRoute, cateringRoute, quoteRoute]),
   signInRoute,
   setPasswordRoute,
-  staffRoute.addChildren([staffHomeRoute, floorRoute, guestsRoute, guestProfileRoute, kitchenRoute, cateringStaffRoute, cateringEventRoute, reportsRoute, menuEngineeringRoute, settingsRoute, ordersRoute, usersRoute, menuEditorRoute, costingRoute, soldOutRoute]),
+  staffRoute.addChildren([staffHomeRoute, floorRoute, guestsRoute, guestProfileRoute, kitchenRoute, cateringStaffRoute, cateringEventRoute, reportsRoute, menuEngineeringRoute, settingsRoute, ordersRoute, usersRoute, testingRoute, menuEditorRoute, costingRoute, soldOutRoute]),
 ])
 
-export function createAppRouter(options: { history?: RouterHistory } = {}) {
-  return createRouter({ routeTree, history: options.history, defaultPreload: 'intent', scrollRestoration: true })
+export function createAppRouter(options: { queryClient: QueryClient; history?: RouterHistory }) {
+  return createRouter({
+    routeTree,
+    history: options.history,
+    context: { queryClient: options.queryClient },
+    defaultPreload: 'intent',
+    // Loaders only prefetch into the query cache, which decides freshness; never hold them back.
+    defaultPreloadStaleTime: 0,
+    scrollRestoration: true,
+  })
 }
 
 export type AppRouter = ReturnType<typeof createAppRouter>

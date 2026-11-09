@@ -17,6 +17,18 @@ public sealed class HostingTests(TokaApiFactory api) : IClassFixture<TokaApiFact
     }
 
     [Fact]
+    public async Task Json_is_compressed_for_clients_that_accept_it()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/restaurant");
+        request.Headers.AcceptEncoding.ParseAdd("br");
+
+        var response = await api.CreateClient().SendAsync(request, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Content.Headers.ContentEncoding.ShouldBe(["br"]);
+    }
+
+    [Fact]
     public async Task An_unknown_api_path_is_a_problem_not_the_web_app()
     {
         var response = await api.CreateClient().GetAsync("/api/not-a-route", Ct);

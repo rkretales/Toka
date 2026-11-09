@@ -362,9 +362,16 @@ namespace Toka.Api.Platform.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_bookings_manage_token_hash");
 
+                    b.HasIndex("PaymentDueBy")
+                        .HasDatabaseName("ix_bookings_payment_due_by")
+                        .HasFilter("status = 'PendingPayment'");
+
                     b.HasIndex("Reference")
                         .IsUnique()
                         .HasDatabaseName("ix_bookings_reference");
+
+                    b.HasIndex("StartsAt")
+                        .HasDatabaseName("ix_bookings_starts_at");
 
                     b.HasIndex("Area", "StartsAt")
                         .HasDatabaseName("ix_bookings_area_starts_at");
@@ -1576,6 +1583,10 @@ namespace Toka.Api.Platform.Data.Migrations
                     b.HasIndex("IdempotencyKey")
                         .IsUnique()
                         .HasDatabaseName("ix_orders_idempotency_key");
+
+                    b.HasIndex("PaymentDueBy")
+                        .HasDatabaseName("ix_orders_payment_due_by")
+                        .HasFilter("status = 'PendingPayment'");
 
                     b.HasIndex("Reference")
                         .IsUnique()

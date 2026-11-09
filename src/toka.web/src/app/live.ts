@@ -1,12 +1,15 @@
-import { HubConnectionBuilder, LogLevel, type HubConnection } from '@microsoft/signalr'
+import type { HubConnection } from '@microsoft/signalr'
 
 const connections = new Map<string, Promise<HubConnection>>()
 
+/** SignalR loads with the first live screen, not with every page. */
 function connect(path: string) {
   let connection = connections.get(path)
   if (!connection) {
-    const hub = new HubConnectionBuilder().withUrl(path).withAutomaticReconnect().configureLogging(LogLevel.Warning).build()
-    connection = hub.start().then(() => hub)
+    connection = import('@microsoft/signalr').then(({ HubConnectionBuilder, LogLevel }) => {
+      const hub = new HubConnectionBuilder().withUrl(path).withAutomaticReconnect().configureLogging(LogLevel.Warning).build()
+      return hub.start().then(() => hub)
+    })
     // A failed start is not cached, so the next subscriber tries again.
     connection.catch(() => connections.delete(path))
     connections.set(path, connection)

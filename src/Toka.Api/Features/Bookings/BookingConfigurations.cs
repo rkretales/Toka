@@ -48,6 +48,10 @@ internal sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
         builder.Property(b => b.DepositDue).HasPrecision(10, 2);
         builder.Property(b => b.DepositPaid).HasPrecision(10, 2);
         builder.HasIndex(b => new { b.Area, b.StartsAt });
+        // The floor and the reports ask for a day or a period across every Area.
+        builder.HasIndex(b => b.StartsAt);
+        // The sweep looks for lapsed deposit holds every minute; only a handful are ever pending.
+        builder.HasIndex(b => b.PaymentDueBy).HasFilter("status = 'PendingPayment'");
         builder.HasIndex(b => b.GuestId);
         builder.HasOne<Guests.GuestProfile>().WithMany().HasForeignKey(b => b.GuestId).OnDelete(DeleteBehavior.SetNull);
         builder.Property(b => b.ManageTokenHash).HasMaxLength(64);

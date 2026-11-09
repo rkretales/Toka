@@ -20,6 +20,7 @@ Aspire starts PostgreSQL (`toka-postgres`), Mailpit (`toka-mailpit`), the migrat
 - The guest site and staff app are at <http://localhost:5174>. Staff sign in at `/staff/sign-in`, where the demo logins sign in as Manager, Host or Kitchen with one click.
 - Every email the app sends, from booking confirmations to catering quotes, lands in Mailpit; its address is on the Aspire dashboard.
 - Demo mode seeds six months of trading on first run: about 9,000 covers, 2,500 orders, 1,200 guests and 40 catering events, plus the next three weeks of bookings. The seed is deterministic, and it rolls forward when it goes stale: if the newest bill is more than two days old at start-up, the trading history is generated again up to today.
+- The staff **Testing** page lists ready-made scenarios with their guest links, and resets them. Every test reference contains TEST.
 - Payments are simulated (ADR 0009): the pay page approves or declines, and no real money moves.
 
 ## Test it
@@ -56,6 +57,7 @@ Configuration, as environment variables:
 | `Email__From` | optional | sender address |
 | `Delivery__Bands__0__FromKm` … `__ToKm`, `__MinimumOrder`, `__Fee`, `Delivery__FreeDeliveryFrom` | optional | delivery zones as distance bands. Without them, the demo bands apply |
 | `Demo__Enabled`, `Demo__StaffPassword` | demo only | seeded data and one-click staff logins. Leave off in production |
+| `Demo__Scenarios` | demo only | hand-testing data on top of the history: a live service today (even on a closed day), and a booking, order and catering event in every status, listed with their guest links on the staff Testing page |
 
 Behind a TLS-terminating proxy the API reads `X-Forwarded-For` and `X-Forwarded-Proto`. In production it sends HSTS. It rate-limits password sign-in per address, on top of Identity's lockout, and it does not publish its OpenAPI document. In development, Scalar serves that document at `/scalar`.
 

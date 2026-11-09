@@ -1,5 +1,7 @@
+using System.IO.Compression;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.ResponseCompression;
 
 namespace Toka.Api.Platform;
 
@@ -30,12 +32,26 @@ public static class Hosting
                 context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = TimeSpan.FromMinutes(1) }));
         });
+
+        // The web app's scripts and styles, and API JSON, shrink three to five times. Responses
+        // carry no secret beside reflected input (the session is a cookie, CSRF a fixed header),
+        // so compressing over HTTPS does not open a BREACH-style leak.
+        services.AddResponseCompression(options =>
+        {
+            options.EnableForHttps = true;
+            options.Providers.Add<BrotliCompressionProvider>();
+            options.Providers.Add<GzipCompressionProvider>();
+            options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Append("application/problem+json");
+        });
+        services.Configure<BrotliCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
+        services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
         return services;
     }
 
     public static WebApplication UseTokaHosting(this WebApplication app)
     {
         app.UseForwardedHeaders();
+        app.UseResponseCompression();
         if (app.Environment.IsProduction())
         {
             app.UseHsts();
@@ -55,12 +71,19 @@ public static class Hosting
 
     public static WebApplication MapWebApp(this WebApplication app)
     {
+        // Built assets have a content hash in their name, so a browser may keep them for good;
+        // index.html names the current ones, so it is checked on every visit.
+        var files = new StaticFileOptions
+        {
+            OnPrepareResponse = context => context.Context.Response.Headers.CacheControl =
+                context.Context.Request.Path.StartsWithSegments("/assets") ? "public, max-age=31536000, immutable" : "no-cache",
+        };
         app.UseDefaultFiles();
-        app.UseStaticFiles();
+        app.UseStaticFiles(files);
         // Unknown /api and /hubs paths stay 404 problems, for any method; anything else is a page the web app routes.
         app.MapFallback("api/{**path}", () => Results.NotFound());
         app.MapFallback("hubs/{**path}", () => Results.NotFound());
-        app.MapFallbackToFile("index.html");
+        app.MapFallbackToFile("index.html", files);
         return app;
     }
 }

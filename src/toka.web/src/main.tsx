@@ -1,13 +1,18 @@
-import '@fontsource/spectral/300.css'
-import '@fontsource/spectral/400.css'
-import '@fontsource/spectral/500.css'
-import '@fontsource/shippori-mincho/400.css'
-import '@fontsource/shippori-mincho/500.css'
-import '@fontsource/ibm-plex-sans/400.css'
-import '@fontsource/ibm-plex-sans/500.css'
-import '@fontsource/ibm-plex-sans/600.css'
-import '@fontsource/ibm-plex-sans-jp/400.css'
-import '@fontsource/ibm-plex-sans-jp/500.css'
+// Only the Latin faces block the first paint: Latin and Latin Extended (for ō) are a few small
+// @font-face rules. The Japanese faces are hundreds of unicode-range rules, so their CSS loads
+// after the first render (japaneseFonts below); until then the 灯花 mark uses a system face.
+import '@fontsource/spectral/latin-300.css'
+import '@fontsource/spectral/latin-ext-300.css'
+import '@fontsource/spectral/latin-400.css'
+import '@fontsource/spectral/latin-ext-400.css'
+import '@fontsource/spectral/latin-500.css'
+import '@fontsource/spectral/latin-ext-500.css'
+import '@fontsource/ibm-plex-sans/latin-400.css'
+import '@fontsource/ibm-plex-sans/latin-ext-400.css'
+import '@fontsource/ibm-plex-sans/latin-500.css'
+import '@fontsource/ibm-plex-sans/latin-ext-500.css'
+import '@fontsource/ibm-plex-sans/latin-600.css'
+import '@fontsource/ibm-plex-sans/latin-ext-600.css'
 import './styles/index.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -18,10 +23,13 @@ import { applyStoredTheme } from './app/theme'
 
 applyStoredTheme()
 
-const router = createAppRouter()
+const queryClient = createQueryClient()
+const router = createAppRouter({ queryClient })
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App router={router} queryClient={createQueryClient()} />
+    <App router={router} queryClient={queryClient} />
   </StrictMode>,
 )
+
+void import('./styles/japaneseFonts')

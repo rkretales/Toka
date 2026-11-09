@@ -7,20 +7,23 @@ export type StaffMember = { name: string; email: string; role: StaffRole }
 
 const meKey = ['staff', 'me'] as const
 
+/** The signed-in User, or null when nobody is signed in; shared with the staff route's loader. */
+export const staffMemberQuery = {
+  queryKey: meKey,
+  queryFn: async () => {
+    try {
+      return await api<StaffMember>('/api/staff/me')
+    } catch (error) {
+      if (error instanceof ApiProblem && error.status === 401) return null
+      throw error
+    }
+  },
+  staleTime: 5 * 60_000,
+}
+
 /** The signed-in User, or null when nobody is signed in. Other errors surface as errors. */
 export function useStaffMember() {
-  return useQuery({
-    queryKey: meKey,
-    queryFn: async () => {
-      try {
-        return await api<StaffMember>('/api/staff/me')
-      } catch (error) {
-        if (error instanceof ApiProblem && error.status === 401) return null
-        throw error
-      }
-    },
-    staleTime: 5 * 60_000,
-  })
+  return useQuery(staffMemberQuery)
 }
 
 export function useSignIn() {
