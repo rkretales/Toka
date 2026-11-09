@@ -44,6 +44,11 @@ export function QuotePage({ token }: { token: string }) {
   useEffect(() => {
     if (changedTo !== null) document.getElementById('guests-changed')?.focus()
   }, [changedTo])
+  // The server refused the count itself: focus goes to the field, as the check here does.
+  const countRefused = Boolean(serverFieldErrors(change.error, t).guests)
+  useEffect(() => {
+    if (countRefused) document.querySelector<HTMLInputElement>('input[inputmode="numeric"][min="10"]')?.focus()
+  }, [countRefused])
   const language = i18n.language === 'ja' ? 'ja' : 'en'
   const money = (m: { amount: number; currency: string }) => formatMoney(m, language)
 

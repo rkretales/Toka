@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { pinToday } from '../../test/clock'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
@@ -49,6 +49,24 @@ describe('pay page opened from an email', () => {
     await renderApp('/pay/p1')
 
     expect(await screen.findByText('Your table is held until 09:00 on Wed 4 Nov. Pay by then to confirm it.')).toBeInTheDocument()
+  })
+
+  it('turns into the expired page when paying is refused as too late, with focus on its heading', async () => {
+    server.use(
+      http.get('/api/payments/p1', () => HttpResponse.json(payment('pending'))),
+      http.post('/api/payments/p1/approve', () => HttpResponse.json({ title: 'This payment request has expired.', status: 409, code: 'payment.expired' }, { status: 409 })),
+    )
+    const user = userEvent.setup()
+    await renderApp('/pay/p1')
+
+    await user.click(await screen.findByRole('radio', { name: 'Card' }))
+    await user.click(screen.getByRole('button', { name: 'Pay €100.00' }))
+
+    const heading = await screen.findByRole('heading', { name: 'This payment link has expired' })
+    await vi.waitFor(() => expect(heading).toHaveFocus())
+    // Nothing is held any more, so nothing is said about refunds or holding.
+    expect(screen.queryByText(/refunded in full/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/held until/)).not.toBeInTheDocument()
   })
 
   it('does not offer to pay again for a payment already made', async () => {

@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, Phone } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import i18n from '../../app/i18n'
-import { api, fieldErrorsOf } from '../../app/api'
+import { api, ApiProblem, fieldErrorsOf } from '../../app/api'
 import { allergens, type Allergen } from '../../guest/menu/allergens'
 import { formatDate, weekdayOf } from '../../app/dates'
 import { useAvailability, useCreateBooking, useOpenDays, type Area } from '../../guest/booking/bookingApi'
@@ -10,6 +10,7 @@ import { tagLabels } from '../guests/guestsApi'
 import { useServesOn, type WaitlistEntry } from './floorApi'
 import { staffProblem } from '../ui/problems'
 import { DateInput, FormAlert, TextField } from '../ui/fields'
+import { PanelFoot } from '../ui/SidePanel'
 
 /** The staff app is in English whatever language the guest site was last left in. */
 const english = i18n.getFixedT('en')
@@ -71,8 +72,19 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
     return found
   }
   const clientErrors = tried ? check() : {}
-  const errors = { ...fieldErrorsOf(create.error), ...clientErrors }
+  // The time went to someone else while the caller was on the line: said at Time, with the times fetched afresh.
+  const timeTaken = create.error instanceof ApiProblem && create.error.code === 'booking.capacity_taken'
+  const errors: Record<string, string[] | undefined> = {
+    ...fieldErrorsOf(create.error),
+    ...(timeTaken ? { time: ['That time was just taken. Choose another.'] } : {}),
+    ...clientErrors,
+  }
   const noTime = Boolean(errors.time)
+  useEffect(() => {
+    if (!timeTaken) return
+    void queryClient.invalidateQueries({ queryKey: ['availability'] })
+    document.getElementById('phone-booking-time')?.focus()
+  }, [timeTaken, queryClient])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -109,7 +121,8 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
   const field = 'mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2'
   return (
     <form aria-label="Phone booking" onSubmit={submit} noValidate className="space-y-3 text-s-xs">
-      <h2 className="flex items-center gap-2 text-s-base font-semibold">
+      {/* The heading stays in view under the sheet's close bar, and Book at its foot, however long the form. */}
+      <h2 className="sticky top-11 z-[5] -mx-4 flex items-center gap-2 bg-paper px-4 py-1 text-s-base font-semibold">
         <Phone size={16} strokeWidth={1.5} aria-hidden="true" />
         {from ? `Book ${from.name} from the waitlist` : 'Phone booking'}
       </h2>
@@ -134,7 +147,10 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
           <select
             id="phone-booking-time"
             value={chosenTime}
-            onChange={(e) => setTime(e.target.value)}
+            onChange={(e) => {
+              setTime(e.target.value)
+              if (timeTaken) create.reset()
+            }}
             aria-invalid={noTime ? true : undefined}
             aria-describedby={noTime ? 'phone-booking-time-error' : undefined}
             className={`${field} aria-invalid:border-error`}
@@ -208,11 +224,13 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
       {Object.keys(clientErrors).length > 0 ? (
         <FormAlert>Check the highlighted fields.</FormAlert>
       ) : (
-        create.isError && <FormAlert>{staffProblem(create.error, 'Could not book.')}</FormAlert>
+        create.isError && !timeTaken && <FormAlert>{staffProblem(create.error, 'Could not book.')}</FormAlert>
       )}
-      <button type="submit" disabled={create.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:bg-rule disabled:text-muted">
-        Book
-      </button>
+      <PanelFoot>
+        <button type="submit" disabled={create.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:bg-rule disabled:text-muted">
+          Book
+        </button>
+      </PanelFoot>
     </form>
   )
 }

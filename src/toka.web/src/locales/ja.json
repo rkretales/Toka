@@ -157,7 +157,7 @@
       "order": "ご注文の状況を見る",
       "catering": "お見積もりに戻る"
     },
-    "expiredTitle": "このお支払いリンクは期限切れです",
+    "expiredTitle": "お支払いリンクの期限が切れています",
     "startAgain": {
       "booking-deposit": "もう一度予約する",
       "order": "もう一度注文する",

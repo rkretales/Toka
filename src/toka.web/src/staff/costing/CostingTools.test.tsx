@@ -166,5 +166,10 @@ describe('costing tools', () => {
     expect(within(form).getByText('Enter a price of €0 or more.')).toBeInTheDocument()
     expect(within(form).getByLabelText('Price per kg')).toHaveFocus()
     expect(previewed).toBe(false)
+
+    // Checked, focus goes to what it found (the button was busy meanwhile).
+    await user.type(within(form).getByLabelText('Price per kg'), '20')
+    await user.click(within(form).getByRole('button', { name: 'Check impact' }))
+    await vi.waitFor(() => expect(within(form).getByText('No recipe uses this ingredient.')).toHaveFocus())
   })
 })

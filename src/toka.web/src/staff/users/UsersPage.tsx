@@ -78,6 +78,7 @@ export function UsersPage() {
                       // Choosing a role is not yet changing it: arrow keys pass through the others on the way, so Save commits.
                       <span className="inline-flex flex-wrap items-center gap-2">
                         <select
+                          id={`role-${u.id}`}
                           aria-label={`Role for ${u.name}`}
                           value={drafts[u.id] ?? u.role}
                           onChange={(e) => setDrafts({ ...drafts, [u.id]: e.target.value as StaffRole })}
@@ -96,12 +97,13 @@ export function UsersPage() {
                             onClick={() => {
                               const role = drafts[u.id]
                               if (!role) return
+                              // Saved, the button goes and focus returns to the role; refused, the choice and Save stay to try again.
                               changeRole.mutate(
                                 { id: u.id, role },
                                 {
-                                  onSettled: () => {
-                                    const { [u.id]: _saved, ...rest } = drafts
-                                    setDrafts(rest)
+                                  onSuccess: () => {
+                                    setDrafts(({ [u.id]: _saved, ...rest }) => rest)
+                                    focusSoon(`role-${u.id}`)
                                   },
                                 },
                               )

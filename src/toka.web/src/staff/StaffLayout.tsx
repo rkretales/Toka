@@ -40,8 +40,11 @@ export function StaffLayout() {
   useFocusOnNavigate(pathname, '#staff-main')
   // A screen in the navigation names the tab; a page below one (a guest, an event) names itself.
   const screen = [...staffNavigation, testingItem].find((item) => pathname === item.to || pathname === `${item.to}/`)
+  // A page below a screen the role may not open (an event, as a host) is named for that screen, as its notice is.
+  const sectionOf = staffNavigation.find((item) => item.to !== '/staff' && pathname.startsWith(`${item.to}/`))
+  const closedBelow = sectionOf && me.data && !sectionOf.roles.includes(me.data.role) ? sectionOf : null
   // An address no screen answers to is named by the not-found page shown inside.
-  useDocumentTitle(screen ? `${screen.label} · Tōka staff` : null)
+  useDocumentTitle(screen ? `${screen.label} · Tōka staff` : closedBelow ? `${closedBelow.label} · Tōka staff` : null)
   // The restaurant's date, not the browser's: a manager abroad still sees the service day.
   const today = restaurant.data ? formatDate(todayIn(restaurant.data.timeZone), 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : ''
 

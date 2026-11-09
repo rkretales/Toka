@@ -1,5 +1,5 @@
 import { TriangleAlert } from 'lucide-react'
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { ApiProblem, fieldErrorsOf } from '../../app/api'
 import { DateInput, FormAlert, TextField } from '../ui/fields'
 import { staffProblem } from '../ui/problems'
@@ -22,6 +22,10 @@ export function NewPriceForm({ ingredient, today, onDone, onSaved }: { ingredien
   // The price is checked here before its impact is (the API would refuse it anyway).
   const [tried, setTried] = useState(false)
   const badPrice = tried ? priceProblem(price) : null
+  const impact = stillChecked && preview.data ? preview.data : null
+  useEffect(() => {
+    if (impact) document.getElementById(impactId)?.focus()
+  }, [impact, impactId])
   const errors: Record<string, string[] | undefined> = { ...fieldErrorsOf(preview.error), ...fieldErrorsOf(save.error), ...(badPrice ? { pricePerUnit: [badPrice] } : {}) }
   const failure = [preview.error, save.error].find((e) => e instanceof ApiProblem && Object.keys(e.errors).length === 0) as ApiProblem | undefined
 
@@ -48,7 +52,7 @@ export function NewPriceForm({ ingredient, today, onDone, onSaved }: { ingredien
 
       {stillChecked && preview.data && (
         <div>
-          <p id={impactId} className="font-medium">
+          <p id={impactId} tabIndex={-1} className="font-medium outline-none">
             {preview.data.affected.length === 0 ? 'No recipe uses this ingredient.' : 'Dishes affected'}
           </p>
           {preview.data.affected.length > 0 && (

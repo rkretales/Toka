@@ -69,7 +69,10 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
   if (day.isError) return <p role="alert">The floor could not be loaded. Refresh to try again.</p>
 
   const bookings = day.data.bookings.filter((b) => b.status !== 'cancelled')
-  const covers = bookings.filter((b) => b.status !== 'no-show').reduce((sum, b) => sum + b.partySize, 0)
+  // Counted as Today counts them: a no-show is neither a booking for the day nor its covers, so it is said apart.
+  const expected = bookings.filter((b) => b.status !== 'no-show')
+  const covers = expected.reduce((sum, b) => sum + b.partySize, 0)
+  const noShows = bookings.length - expected.length
   // A failed row action names the party and what was tried, pinned where the host is looking.
   const failedOn = setStatus.variables && bookings.find((b) => b.id === setStatus.variables.id)
   const failedAs = setStatus.variables && Object.values(actionsFor).flat().find((a) => a.status === setStatus.variables.status)
@@ -86,7 +89,7 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
             <DateInput label="Date" value={date} onChange={onDateChange} />
           </div>
           <p className="tabular ml-auto pb-1.5 text-muted">
-            {bookings.length} bookings, {covers} covers
+            {`${expected.length} ${expected.length === 1 ? 'booking' : 'bookings'}, ${covers} covers${noShows > 0 ? ` · ${noShows} no-show` : ''}`}
           </p>
           <div role="group" aria-label="Host tools" className="flex w-full flex-wrap gap-2 sm:w-auto">
             <button
@@ -178,7 +181,11 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
                   ))}
                   {!b.depositSettled && <span className="block text-muted">Deposit not paid</span>}
                 </td>
-                <td role="cell" className={`${bookingCell} max-sm:col-start-2 max-sm:-col-end-1 max-sm:row-start-3 max-sm:self-center max-sm:justify-self-start`}>
+                {/*
+                  On a phone one action sits beside the status, in columns of its own; several (Arrived, Seated,
+                  No-show) take a line of their own beneath it, so the status and lateness never run under them.
+                */}
+                <td role="cell" className={`${bookingCell} max-sm:col-start-2 max-sm:row-start-3 max-sm:self-center max-sm:justify-self-start ${(actionsFor[b.status] ?? []).length > 1 ? 'max-sm:-col-end-1' : 'max-sm:col-end-3'}`}>
                   {statusLabel[b.status]}
                   {lateBy(b) > 0 && (
                     <span className="flex items-center gap-1 text-s-xs font-medium">
@@ -187,7 +194,7 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
                     </span>
                   )}
                 </td>
-                <td role="cell" className="py-2 text-right whitespace-nowrap max-sm:col-start-2 max-sm:-col-end-1 max-sm:row-start-3 max-sm:justify-self-end max-sm:py-0">
+                <td role="cell" className={`py-2 text-right whitespace-nowrap max-sm:-col-end-1 max-sm:self-center max-sm:justify-self-end max-sm:py-0 ${(actionsFor[b.status] ?? []).length > 1 ? 'max-sm:col-start-2 max-sm:row-start-4' : 'max-sm:col-start-3 max-sm:row-start-3'}`}>
                   {(actionsFor[b.status] ?? []).map((a, i) => (
                     <button
                       key={a.status}

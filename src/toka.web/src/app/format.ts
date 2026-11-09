@@ -39,7 +39,8 @@ export function guestDate(date: string, language: string, length: 'long' | 'shor
   const when = new Date(`${date}T12:00:00Z`)
   if (japanese) return formatter.format(when)
   // Some engines write "Mon, 9 Nov"; the site writes "Mon 9 Nov", as its date fields do.
-  const part = (type: Intl.DateTimeFormatPartTypes) => formatter.formatToParts(when).find((p) => p.type === type)?.value ?? ''
+  // Irish English shortens September to "Sept"; kept to three letters, as the other months are.
+  const part = (type: Intl.DateTimeFormatPartTypes) => (formatter.formatToParts(when).find((p) => p.type === type)?.value ?? '').replace(/^Sept$/, 'Sep')
   return [part('weekday'), part('day'), part('month'), length === 'long' ? part('year') : ''].filter(Boolean).join(' ')
 }
 

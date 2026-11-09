@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiProblem } from '../../app/api'
 import { formatMoney, guestDate, todayIn } from '../../app/format'
@@ -21,6 +21,11 @@ export function PayPage({ paymentId, returnTo }: { paymentId: string; returnTo?:
   const payment = useQuery({ queryKey: ['payment', paymentId], queryFn: () => api<PaymentView>(`/api/payments/${paymentId}`) })
   const approve = useMutation({ mutationFn: () => api<PaymentView>(`/api/payments/${paymentId}/approve`, { method: 'POST', body: { method } }) })
   const decline = useMutation({ mutationFn: () => api<PaymentView>(`/api/payments/${paymentId}/decline`, { method: 'POST' }) })
+  // Refused because the hold ran out: the page turns into the expired page, so focus goes to its heading.
+  const refusedAsExpired = approve.error instanceof ApiProblem && approve.error.code === 'payment.expired'
+  useEffect(() => {
+    if (refusedAsExpired) document.getElementById('pay-title')?.focus()
+  }, [refusedAsExpired])
 
   if (payment.isPending)
     return (
@@ -75,7 +80,7 @@ export function PayPage({ paymentId, returnTo }: { paymentId: string; returnTo?:
           {description}
           {p.status === 'approved' && ` · ${amount}`}
         </p>
-        <Summary payment={p} showRefund={p.status === 'pending' || p.status === 'approved' || p.status === 'declined'} showHold={!expired && (p.status === 'pending' || p.status === 'declined')} />
+        <Summary payment={p} showRefund={!expired && (p.status === 'pending' || p.status === 'approved' || p.status === 'declined')} showHold={!expired && (p.status === 'pending' || p.status === 'declined')} />
 
         {p.status === 'approved' ? (
           <div className="mt-8">
@@ -122,7 +127,15 @@ export function PayPage({ paymentId, returnTo }: { paymentId: string; returnTo?:
                 <button type="submit" disabled={method === '' || approve.isPending} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:bg-rule disabled:text-muted">
                   {t('pay.pay', { amount })}
                 </button>
-                <button type="button" onClick={() => decline.mutate()} className="py-3 text-muted underline underline-offset-4 hover:text-ink">
+                <button
+                  type="button"
+                  onClick={() => {
+                    // A new attempt starts clean: no error left from paying.
+                    approve.reset()
+                    decline.mutate()
+                  }}
+                  className="py-3 text-muted underline underline-offset-4 hover:text-ink"
+                >
                   {t('pay.decline')}
                 </button>
               </div>

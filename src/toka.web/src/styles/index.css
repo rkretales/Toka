@@ -378,12 +378,16 @@ html:lang(ja) .text-g-3xl {
 html:lang(ja) .text-g-2xl {
   font-size: min(2.125rem, 9vw);
 }
-/* From md the heading sits in a column of the grid, about a third of the page wide. */
+/* From md the heading sits in a column of the grid, a quarter to a third of the page wide. */
 @media (min-width: 48rem) {
   html:lang(ja) .text-g-3xl {
     font-size: min(2.5rem, 4.4vw);
   }
   html:lang(ja) .text-g-2xl {
     font-size: min(2.125rem, 3.8vw);
+  }
+  /* Section names (ソフトドリンク, お問い合わせ) in the quarter-wide margin column. */
+  html:lang(ja) .text-g-xl {
+    font-size: min(1.889rem, 2.8vw);
   }
 }

@@ -43,6 +43,31 @@ describe('phone bookings on the floor', () => {
     expect(posted).toMatchObject({ area: 'dining-room', date: '2026-11-10', time: '19:00', partySize: 2, guest: { name: 'Mika Tanaka', email: 'mika@example.com' }, allergies: ['sesame'] })
   })
 
+  it('says a time taken meanwhile at Time, with focus there', async () => {
+    signInAs('Host')
+    server.use(
+      http.get('/api/staff/floor', () => HttpResponse.json({ date: '2026-11-10', bookings: [], resources: [] })),
+      http.get('/api/staff/waitlist', () => HttpResponse.json([])),
+      http.get('/api/availability', () => HttpResponse.json([{ time: '19:00', service: 'Dinner', available: true, seatsLeft: null }, { time: '20:00', service: 'Dinner', available: true, seatsLeft: null }])),
+      http.get('/api/staff/guests/lookup', () => new HttpResponse(null, { status: 404 })),
+      http.post('/api/bookings', () => HttpResponse.json({ title: 'That time has just been taken.', status: 409, code: 'booking.capacity_taken' }, { status: 409 })),
+    )
+    const user = userEvent.setup()
+    await renderApp('/staff/floor?date=2026-11-10')
+
+    await user.click(await screen.findByRole('button', { name: 'Phone booking' }))
+    const form = await screen.findByRole('form', { name: 'Phone booking' })
+    await user.type(within(form).getByLabelText('Name'), 'Ren Ito')
+    await user.type(within(form).getByLabelText('Email'), 'ren@example.com')
+    await user.selectOptions(await within(form).findByLabelText('Time'), '19:00')
+    await user.click(within(form).getByRole('button', { name: 'Book' }))
+
+    expect(await within(form).findByText('That time was just taken. Choose another.')).toBeInTheDocument()
+    await screen.findByLabelText('Time')
+    expect(within(form).getByLabelText('Time')).toHaveFocus()
+    expect(within(form).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('starts on the next open day when the floor is on a closed day, and says a closed day is closed', async () => {
     signInAs('Host')
     server.use(

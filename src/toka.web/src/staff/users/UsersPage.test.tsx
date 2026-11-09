@@ -74,6 +74,9 @@ describe('staff users', () => {
     await user.click(within(lena).getByRole('button', { name: 'Save role for Lena Fischer' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/Role for Lena Fischer/)
+    // Refused, the choice and Save stay, to try again.
+    expect(within(lena).getByLabelText('Role for Lena Fischer')).toHaveValue('Kitchen')
+    expect(within(lena).getByRole('button', { name: 'Save role for Lena Fischer' })).toHaveFocus()
   })
 
   it('sends an invitation again to someone who has not set a password', async () => {

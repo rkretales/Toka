@@ -14,6 +14,7 @@ import { FormAlert } from '../ui/fields'
 import { staffProblem } from '../ui/problems'
 import { ActionAlert } from '../ui/ActionAlert'
 import { focusSoon } from '../ui/focusSoon'
+import { firstCell, TableFrame } from '../ui/table'
 import { tagLabels, useAnonymiseGuest, useGuest, useGuestSearch, useMergeGuest, useUpdateGuest, type GuestProfile } from './guestsApi'
 
 /** One guest: what to remember when they arrive, their history, and (Managers) privacy requests. */
@@ -76,12 +77,12 @@ export function GuestProfilePage({ guestId }: { guestId: string }) {
           <dd>{g.marketingConsentAt ? `Consented ${formatDate(g.marketingConsentAt.slice(0, 10), 'en-IE', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'No consent'}</dd>
         </dl>
 
-        {/* On a phone the history scrolls sideways inside its frame rather than squeezing its columns together. */}
-        <div className="overflow-x-auto">
+        {/* On a phone the history scrolls sideways inside its frame, the date held at the left, rather than squeezing its columns together. */}
+        <TableFrame>
         <table aria-label="Visits" className="tabular w-full min-w-[34rem] border-collapse text-left">
           <thead className="border-b border-rule text-s-xs text-muted">
             <tr>
-              <th scope="col" className="py-1 pr-3 font-medium">Date</th>
+              <th scope="col" className={`bg-paper py-1 pr-3 font-medium ${firstCell}`}>Date</th>
               <th scope="col" className="py-1 pr-3 font-medium">Reference</th>
               <th scope="col" className="py-1 pr-3 font-medium">Where</th>
               <th scope="col" className="py-1 text-right font-medium">Party</th>
@@ -91,8 +92,8 @@ export function GuestProfilePage({ guestId }: { guestId: string }) {
           </thead>
           <tbody>
             {g.history.map((v) => (
-              <tr key={v.reference} aria-label={`${v.date} ${v.reference}`} className="h-9 border-b border-rule">
-                <td className="py-1 pr-3 whitespace-nowrap">{`${formatDate(v.date, 'en-IE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}, ${v.localTime}`}</td>
+              <tr key={v.reference} aria-label={`${v.date} ${v.reference}`} className="h-9 border-b border-rule bg-paper">
+                <td className={`py-1 pr-3 whitespace-nowrap ${firstCell}`}>{`${formatDate(v.date, 'en-IE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}, ${v.localTime}`}</td>
                 <td className="py-1 pr-3 whitespace-nowrap">{v.reference}</td>
                 <td className="py-1 pr-3 whitespace-nowrap">{areaNames[v.area] ?? v.area}</td>
                 <td className="py-1 text-right">{v.partySize}</td>
@@ -102,7 +103,7 @@ export function GuestProfilePage({ guestId }: { guestId: string }) {
             ))}
           </tbody>
         </table>
-        </div>
+        </TableFrame>
       </div>
 
       <aside className="space-y-6">
@@ -184,8 +185,8 @@ function MergeDuplicate({ guest }: { guest: GuestProfile }) {
       <ul className="text-s-xs">
         {others.map((m) => (
           <li key={m.id} className="py-1">
-            <div className="flex items-center justify-between gap-2">
-              <span>
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <span className="min-w-0 [overflow-wrap:anywhere]">
                 {m.name} <span className="text-muted">{m.email}</span>
               </span>
               {/* Named with the email: two profiles can share a name, and that is why they are merged. */}
@@ -198,7 +199,7 @@ function MergeDuplicate({ guest }: { guest: GuestProfile }) {
                   merge.reset()
                   focusSoon(`merge-question-${m.id}`)
                 }}
-                className="h-7 shrink-0 rounded-sm border border-rule px-2"
+                className="h-8 rounded-sm border border-rule px-2 max-sm:w-full"
               >
                 Merge into {m.name}
               </button>

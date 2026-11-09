@@ -68,6 +68,10 @@ function PinnedNote({ role, icon, onDismiss, children }: { role?: 'alert'; icon:
     window.addEventListener(shown, onShown)
     // Room at the foot of the page, so even its last row can scroll clear of the note; then lift the focused control.
     document.body.classList.add('has-action-alert')
+    // Tabbing on down the page while the note is up: the browser keeps each newly focused control clear of it.
+    const root = document.documentElement
+    const padding = root.style.scrollPaddingBottom
+    root.style.scrollPaddingBottom = `${(note.current?.getBoundingClientRect().height ?? 72) + 24}px`
     // How far the focused control reaches down behind the note (with a little air), if at all.
     const behind = () => {
       const box = note.current?.getBoundingClientRect()
@@ -95,6 +99,7 @@ function PinnedNote({ role, icon, onDismiss, children }: { role?: 'alert'; icon:
       document.removeEventListener('keydown', onKeyDown)
       cancelAnimationFrame(frame)
       document.body.classList.remove('has-action-alert')
+      root.style.scrollPaddingBottom = padding
     }
   }, [id])
 
