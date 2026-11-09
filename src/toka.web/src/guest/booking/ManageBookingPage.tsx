@@ -1,12 +1,11 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatMoney } from '../../app/format'
-import { ApiProblem } from '../../app/api'
+import { formatMoney, guestDate } from '../../app/format'
 import { problemMessage } from '../forms'
 import { partySizes, rememberPaymentFor, takeJustBooked, useAvailability, useCancelBooking, useChangeBooking, useManagedBooking, useOpenDays, type ManagedBooking } from './bookingApi'
 import { DateField } from '../../app/DateField'
-import { GuestField, guestControl } from './GuestField'
+import { FormAlert, GuestField, guestControl } from './GuestField'
 
 const changeable = ['confirmed', 'pending-payment']
 
@@ -44,6 +43,11 @@ export function ManageBookingPage({ token }: { token: string }) {
   const [mode, setMode] = useState<'view' | 'change' | 'cancel'>('view')
   const [openedAt] = useState(() => Date.now())
   const [justBooked] = useState(() => takeJustBooked(token))
+  const [changedNote, setChangedNote] = useState('')
+  // A saved change closes the form; focus goes to the line that says what changed.
+  useEffect(() => {
+    if (changedNote) document.getElementById('changed-note')?.focus()
+  }, [changedNote])
   // Opening the change form or the cancel question moves focus to it, so a keyboard or screen reader user lands there.
   // Arriving from the booking form, focus lands on the heading that says it is booked.
   useEffect(() => {
@@ -64,7 +68,7 @@ export function ManageBookingPage({ token }: { token: string }) {
 
   const b = booking.data
   const money = (amount: number) => formatMoney({ amount, currency: b.depositPaid.currency }, i18n.language)
-  const when = new Intl.DateTimeFormat(i18n.language === 'ja' ? 'ja-JP' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${b.localDate}T12:00:00`))
+  const when = guestDate(b.localDate, i18n.language, 'long')
   const refundable = openedAt < new Date(b.depositLockAt).getTime()
 
   return (
@@ -155,7 +159,22 @@ export function ManageBookingPage({ token }: { token: string }) {
           </div>
         )}
 
-        {mode === 'change' && <ChangeForm token={token} booking={b} onDone={() => setMode('view')} />}
+        {mode === 'change' && (
+          <ChangeForm
+            token={token}
+            booking={b}
+            onDone={() => setMode('view')}
+            onChanged={(message) => {
+              setChangedNote(message)
+              setMode('view')
+            }}
+          />
+        )}
+        {changedNote && mode === 'view' && (
+          <p id="changed-note" role="status" tabIndex={-1} className="mt-6 font-medium outline-none">
+            {changedNote}
+          </p>
+        )}
       </div>
 
       {changeable.includes(b.status) && !cancel.isSuccess && (
@@ -191,7 +210,7 @@ function Row({ term, children }: { term: string; children: ReactNode }) {
   )
 }
 
-function ChangeForm({ token, booking, onDone }: { token: string; booking: ManagedBooking; onDone: () => void }) {
+function ChangeForm({ token, booking, onDone, onChanged }: { token: string; booking: ManagedBooking; onDone: () => void; onChanged: (message: string) => void }) {
   const { t, i18n } = useTranslation()
   const change = useChangeBooking(token)
   const [date, setDate] = useState(booking.localDate)
@@ -202,9 +221,29 @@ function ChangeForm({ token, booking, onDone }: { token: string; booking: Manage
   const unchanged = date === booking.localDate && partySize === booking.partySize
   const money = (amount: number) => formatMoney({ amount, currency: booking.depositPaid.currency }, i18n.language)
 
+  const [nothing, setNothing] = useState(false)
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    change.mutate({ date, time, partySize })
+    // Saving what is already booked would only say "changed"; it says so instead and sends nothing.
+    if (date === booking.localDate && time === booking.localTime && partySize === booking.partySize) {
+      setNothing(true)
+      return
+    }
+    change.mutate(
+      { date, time, partySize },
+      {
+        onSuccess: (changed) =>
+          onChanged(
+            [
+              t('manage.changed'),
+              changed.depositChange.due.amount > 0 ? t('manage.topUp', { amount: money(changed.depositChange.due.amount) }) : '',
+              changed.depositChange.refund.amount > 0 ? t('manage.refundOnChange', { amount: money(changed.depositChange.refund.amount) }) : '',
+            ]
+              .filter(Boolean)
+              .join(' '),
+          ),
+      },
+    )
   }
 
   // The guest's own time stays on offer only on the original day and party size; otherwise a time
@@ -259,17 +298,8 @@ function ChangeForm({ token, booking, onDone }: { token: string; booking: Manage
           )}
         </GuestField>
       </div>
-      {change.isError && (
-        <p role="alert" className="text-error">
-          {change.error instanceof ApiProblem ? change.error.title : t('menu.error')}
-        </p>
-      )}
-      {change.isSuccess && (
-        <p className="text-muted">
-          {t('manage.changed')} {change.data.depositChange.due.amount > 0 && t('manage.topUp', { amount: money(change.data.depositChange.due.amount) })}
-          {change.data.depositChange.refund.amount > 0 && t('manage.refundOnChange', { amount: money(change.data.depositChange.refund.amount) })}
-        </p>
-      )}
+      {nothing && !change.isError && <p role="status">{t('manage.nothingChanged')}</p>}
+      {change.isError && <FormAlert>{problemMessage(change.error, t)}</FormAlert>}
       <div className="flex gap-4">
         <button type="submit" disabled={change.isPending || time === ''} className="rounded-sm bg-shu px-5 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:bg-rule disabled:text-muted">
           {t('manage.save')}

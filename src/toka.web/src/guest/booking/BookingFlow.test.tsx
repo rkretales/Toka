@@ -176,6 +176,32 @@ describe('guest booking flow', () => {
     expect(screen.getByText(/€100.00 deposit paid/)).toBeInTheDocument()
   })
 
+  it('changes a booking: says when nothing changed, then closes the form and says what did', async () => {
+    let patched: unknown
+    server.use(
+      http.get('/api/bookings/manage/tok', () => HttpResponse.json(managed({ localDate: '2026-11-10', localTime: '18:30', partySize: patched ? 3 : 2 }))),
+      http.get('/api/availability', () => HttpResponse.json(times)),
+      http.patch('/api/bookings/manage/tok', async ({ request }) => {
+        patched = await request.json()
+        return HttpResponse.json({ booking: managed({ partySize: 3 }), depositChange: { due: eur(0), refund: eur(0) } })
+      }),
+    )
+    const user = userEvent.setup()
+    await renderApp('/booking/tok')
+    await user.click(await screen.findByRole('button', { name: 'Change booking' }))
+
+    await user.click(await screen.findByRole('button', { name: 'Save changes' }))
+    expect(screen.getByText(/Nothing has changed yet/)).toHaveAttribute('role', 'status')
+    expect(patched).toBeUndefined()
+
+    await user.selectOptions(screen.getByLabelText('Guests'), '3')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByText('Your booking is changed.')).toHaveFocus()
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
+    expect(patched).toMatchObject({ partySize: 3 })
+  })
+
   it('cancels from the booking page and states the refund', async () => {
     let cancelled = false
     server.use(

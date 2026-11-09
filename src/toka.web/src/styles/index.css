@@ -188,6 +188,7 @@
   :lang(ja) :is(h1, h2, h3) {
     line-height: 1.35;
     word-break: auto-phrase;
+    font-feature-settings: 'palt';
   }
 
   :focus-visible {

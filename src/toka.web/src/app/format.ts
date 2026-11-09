@@ -19,3 +19,25 @@ export const nowIn = (timeZone: string) => new Intl.DateTimeFormat('en-GB', { ti
 
 /** Today's date (yyyy-mm-dd) in the restaurant's time zone, not the browser's. */
 export const todayIn = (timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+
+/**
+ * A date (yyyy-mm-dd) on the guest site, in one of two lengths so every page says it the same way:
+ * long "Friday 13 November 2026" / 2026年11月13日(金); short "Fri 13 Nov" / 11月13日(金).
+ * Irish English, as `localeFor` has it: day before month, and no comma after the weekday.
+ */
+export function guestDate(date: string, language: string, length: 'long' | 'short') {
+  const japanese = language === 'ja'
+  const options: Intl.DateTimeFormatOptions =
+    length === 'long'
+      ? japanese
+        ? { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }
+        : { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
+      : japanese
+        ? { month: 'long', day: 'numeric', weekday: 'short' }
+        : { weekday: 'short', day: 'numeric', month: 'short' }
+  return new Intl.DateTimeFormat(japanese ? 'ja-JP' : 'en-IE', { ...options, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
+}
+
+/** A date with a time: "Friday 13 November 2026, 12:30" / 2026年11月13日(金) 12:30. */
+export const guestDateTime = (date: string, time: string, language: string, length: 'long' | 'short') =>
+  `${guestDate(date, language, length)}${language === 'ja' ? ' ' : ', '}${time}`

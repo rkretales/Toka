@@ -26,7 +26,7 @@ describe('pay page opened from an email', () => {
     await renderApp('/pay/p1')
 
     expect(await screen.findByText('Deposit for booking TK-7KQ2')).toBeInTheDocument()
-    expect(screen.getByText('Thursday 12 November, 19:00')).toBeInTheDocument()
+    expect(screen.getByText('Thursday 12 November 2026, 19:00')).toBeInTheDocument()
     expect(screen.getByText('The counter, 2 guests')).toBeInTheDocument()
     expect(screen.getByText(/refunded in full/)).toBeInTheDocument()
 
@@ -34,7 +34,7 @@ describe('pay page opened from an email', () => {
     await user.click(screen.getByRole('button', { name: 'Pay €100.00' }))
 
     expect(await screen.findByRole('heading', { name: 'Paid. Thank you' })).toBeInTheDocument()
-    expect(screen.getByText('The link to your booking or order is in the email we sent.')).toBeInTheDocument()
+    expect(screen.getByText('Your booking TK-7KQ2 is confirmed. The link to it is in the email we sent.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Pay €100.00' })).not.toBeInTheDocument()
   })
 

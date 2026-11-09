@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatMoney } from '../../app/format'
+import { formatMoney, guestDate } from '../../app/format'
 import { subscribeOrder } from '../../app/live'
 import { rememberPaymentFor } from '../booking/bookingApi'
 import { WithReference } from '../Titled'
@@ -43,7 +43,7 @@ export function TrackOrderPage({ token }: { token: string }) {
         </h1>
         {!finished && <p className="mt-2 text-muted">{t('order.trackIntro')}</p>}
         <p className="tabular mt-6">
-          {t('order.readyOn', { date: new Intl.DateTimeFormat(i18n.language === 'ja' ? 'ja-JP' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${o.date}T12:00:00`)), time: o.slotTime })}
+          {t('order.readyOn', { date: guestDate(o.date, i18n.language, 'short'), time: o.slotTime })}
         </p>
         <p className="mt-1 text-muted">{o.method === 'delivery' && o.address ? t('order.deliveryTo', { address: o.address }) : t('order.pickup')}</p>
       </div>

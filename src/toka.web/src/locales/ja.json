@@ -173,7 +173,13 @@
       "catering-balance": "このお支払いリンクは期限切れです。ご連絡いただければ新しいものをお送りします。"
     },
     "refundUntil": "{{when}}までのキャンセルは予約金を全額返金いたします。それ以降は返金いたしかねます。",
-    "noRefund": "ご来店まで48時間を切っているため、予約金は返金いたしかねます。"
+    "noRefund": "ご来店まで48時間を切っているため、予約金は返金いたしかねます。",
+    "paidFor": {
+      "booking-deposit": "ご予約 {{reference}} が確定しました。ご予約のリンクはお送りしたメールにございます。",
+      "order": "ご注文 {{reference}} を厨房にお伝えしました。状況を確認するリンクはお送りしたメールにございます。",
+      "catering-deposit": "ケータリング {{reference}} が確定しました。お見積もりのリンクはお送りしたメールにございます。",
+      "catering-balance": "ケータリング {{reference}} の残金のお支払いを承りました。お見積もりのリンクはお送りしたメールにございます。"
+    }
   },
   "manage": {
     "title": "ご予約内容",
@@ -208,7 +214,7 @@
     "cancelNo": "予約を残す",
     "cancelled": "ご予約をキャンセルしました。",
     "refunding": "{{amount}} を返金いたします。",
-    "notFound": "このリンクは無効です。確認メールのリンクをご確認ください。",
+    "notFound": "このリンクは無効です。メールのリンクをご確認いただくか、reservations@toka.test までご連絡ください。",
     "back": "戻る",
     "statusLabel": "状況",
     "nextTitle": "ご来店の前に",
@@ -217,7 +223,8 @@
     "calendar": "カレンダーに追加",
     "booked": "ご予約を承りました",
     "bookAgain": "別の日を予約する",
-    "holdCounter": "おまかせは皆様ご一緒に始まります。十分前までにお越しください。"
+    "holdCounter": "おまかせは皆様ご一緒に始まります。十分前までにお越しください。",
+    "nothingChanged": "まだ変更がありません。日付、時間、人数をお選びください。"
   },
   "order": {
     "title": "配達・お持ち帰り",
@@ -355,7 +362,8 @@
       "Delivery and set-up": "配達と設営",
       "Service staff": "サービススタッフ",
       "Equipment hire": "機材のレンタル"
-    }
+    },
+    "guestsRange": "人数は10名様から300名様の間でご入力ください。"
   },
   "calendar": {
     "previousMonth": "前の月",

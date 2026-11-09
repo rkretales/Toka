@@ -1,10 +1,11 @@
 import { useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiProblem } from '../../app/api'
-import { formatMoney } from '../../app/format'
+import { formatMoney, guestDate } from '../../app/format'
 import { rememberPaymentFor } from '../booking/bookingApi'
-import { GuestField, guestControl } from '../booking/GuestField'
+import { FormAlert, GuestField, guestControl } from '../booking/GuestField'
+import { problemMessage, serverFieldErrors } from '../forms'
 import { WithReference } from '../Titled'
 import { useAcceptQuote, useCancelCatering, useChangeGuests, usePackages, useQuote, useRequestBalance, type PaymentDue } from './cateringApi'
 
@@ -25,6 +26,11 @@ export function QuotePage({ token }: { token: string }) {
   const cancel = useCancelCatering(token)
   const [guests, setGuests] = useState<string | null>(null)
   const [confirmingCancel, setConfirmingCancel] = useState(false)
+  const [guestsProblem, setGuestsProblem] = useState(false)
+  // Asking "cancel this event?" moves focus to the question, as the booking page does.
+  useEffect(() => {
+    if (confirmingCancel) document.getElementById('cancel-question')?.focus()
+  }, [confirmingCancel])
   const language = i18n.language === 'ja' ? 'ja' : 'en'
   const money = (m: { amount: number; currency: string }) => formatMoney(m, language)
 
@@ -44,8 +50,8 @@ export function QuotePage({ token }: { token: string }) {
 
   const q = quote.data
   const v = q.version
-  const when = new Intl.DateTimeFormat(language === 'ja' ? 'ja-JP' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${q.eventDate}T12:00:00`))
-  const dueOn = new Intl.DateTimeFormat(language === 'ja' ? 'ja-JP' : 'en-GB', { day: 'numeric', month: 'long' }).format(new Date(`${q.balanceDueOn}T12:00:00`))
+  const when = guestDate(q.eventDate, language, 'long')
+  const dueOn = guestDate(q.balanceDueOn, language, 'short')
 
   return (
     <article className="border-t border-rule pt-12 md:pt-16">
@@ -60,7 +66,7 @@ export function QuotePage({ token }: { token: string }) {
           <dt className="text-muted">{t('quote.where')}</dt>
           <dd>{q.address}</dd>
           <dt className="text-muted">{t('quote.guests')}</dt>
-          <dd className="tabular">{q.guests}</dd>
+          <dd className="tabular">{t('manage.party', { count: q.guests })}</dd>
         </dl>
       </header>
 
@@ -178,23 +184,40 @@ export function QuotePage({ token }: { token: string }) {
           <div className="col-span-12 mt-4 max-w-prose space-y-8 md:col-span-9 md:mt-0">
             {q.canChangeGuests && (
               <form
+                noValidate
                 onSubmit={(e) => {
                   e.preventDefault()
-                  change.mutate(Number(guests ?? q.guests), { onSuccess: () => setGuests(null) })
+                  const wanted = Number(guests ?? q.guests)
+                  // Catering serves ten to three hundred; said here, in the guest's language, before asking.
+                  if (!(Number.isInteger(wanted) && wanted >= 10 && wanted <= 300)) {
+                    setGuestsProblem(true)
+                    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('input[inputmode="numeric"][min="10"]')?.focus())
+                    return
+                  }
+                  setGuestsProblem(false)
+                  change.mutate(wanted, { onSuccess: () => setGuests(null) })
                 }}
                 className="space-y-3"
               >
                 <p className="text-muted">{t('quote.changeRule')}</p>
                 <div className="max-w-40">
-                  <GuestField label={t('quote.guests')} errors={change.error instanceof ApiProblem ? change.error.errors.guests : undefined}>
-                    {(id, describedBy) => <input id={id} type="number" inputMode="numeric" min={10} value={guests ?? String(q.guests)} onChange={(e) => setGuests(e.target.value)} aria-describedby={describedBy} className={guestControl} />}
+                  <GuestField label={t('quote.guests')} error={guestsProblem ? t('quote.guestsRange') : serverFieldErrors(change.error, t).guests}>
+                    {(id, describedBy, bad) => (
+                      <input
+                        id={id}
+                        type="number"
+                        inputMode="numeric"
+                        min={10}
+                        value={guests ?? String(q.guests)}
+                        onChange={(e) => setGuests(e.target.value)}
+                        aria-describedby={describedBy}
+                        aria-invalid={bad || undefined}
+                        className={guestControl}
+                      />
+                    )}
                   </GuestField>
                 </div>
-                {change.isError && !(change.error instanceof ApiProblem && change.error.errors.guests) && (
-                  <p role="alert" className="text-error">
-                    {change.error instanceof ApiProblem ? change.error.title : t('menu.error')}
-                  </p>
-                )}
+                {change.isError && !serverFieldErrors(change.error, t).guests && <FormAlert>{problemMessage(change.error, t)}</FormAlert>}
                 {change.isSuccess && <p role="status">{t('quote.changed', { number: change.data.version.number })}</p>}
                 <button type="submit" disabled={change.isPending} className="rounded-sm border border-ink px-5 py-3 hover:bg-surface disabled:opacity-60">
                   {t('quote.updateGuests')}
@@ -208,14 +231,14 @@ export function QuotePage({ token }: { token: string }) {
             )}
             {q.canCancel && confirmingCancel && (
               <div role="group" aria-labelledby="cancel-question" className="border-l-2 border-shu pl-4">
-                <p id="cancel-question" className="font-medium">
+                <p id="cancel-question" tabIndex={-1} className="font-medium outline-none">
                   {t('quote.cancelQuestion')}
                 </p>
                 {q.depositPaid.amount > 0 && <p className="mt-1 text-muted">{q.refundIfCancelled.amount > 0 ? t('quote.cancelRefund', { amount: money(q.refundIfCancelled) }) : t('quote.cancelForfeit', { amount: money(q.depositPaid) })}</p>}
                 {cancel.isError && (
-                  <p role="alert" className="mt-2 text-error">
-                    {cancel.error instanceof ApiProblem ? cancel.error.title : t('menu.error')}
-                  </p>
+                  <div className="mt-2">
+                    <FormAlert>{problemMessage(cancel.error, t)}</FormAlert>
+                  </div>
                 )}
                 <div className="mt-4 flex flex-wrap gap-4">
                   <button type="button" onClick={() => cancel.mutate(undefined, { onSuccess: () => setConfirmingCancel(false) })} disabled={cancel.isPending} className="rounded-sm bg-ink px-5 py-3 text-paper hover:opacity-90 disabled:opacity-60">

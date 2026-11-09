@@ -173,7 +173,13 @@
       "catering-balance": "This payment request has expired. Write to us and we will send a new one."
     },
     "refundUntil": "Cancel before {{when}} and the deposit is refunded in full; after that it is kept.",
-    "noRefund": "This booking is less than 48 hours away, so the deposit is not refundable."
+    "noRefund": "This booking is less than 48 hours away, so the deposit is not refundable.",
+    "paidFor": {
+      "booking-deposit": "Your booking {{reference}} is confirmed. The link to it is in the email we sent.",
+      "order": "Your order {{reference}} is with the kitchen. The link to follow it is in the email we sent.",
+      "catering-deposit": "Your event {{reference}} is confirmed. The link to your quote is in the email we sent.",
+      "catering-balance": "The balance for {{reference}} is paid. The link to your quote is in the email we sent."
+    }
   },
   "manage": {
     "title": "Your booking",
@@ -208,7 +214,7 @@
     "cancelNo": "Keep my booking",
     "cancelled": "Your booking is cancelled.",
     "refunding": "We are refunding {{amount}}.",
-    "notFound": "This booking link is not valid. Check the link in your confirmation email.",
+    "notFound": "This booking link is not valid. Check the link in your email, or write to reservations@toka.test.",
     "back": "Back",
     "statusLabel": "Status",
     "nextTitle": "Before you come",
@@ -217,7 +223,8 @@
     "calendar": "Add to calendar",
     "booked": "You are booked",
     "bookAgain": "Book another table",
-    "holdCounter": "The omakase begins for everyone together; please arrive ten minutes before."
+    "holdCounter": "The omakase begins for everyone together; please arrive ten minutes before.",
+    "nothingChanged": "Nothing has changed yet: choose another date, time or party size."
   },
   "order": {
     "title": "Delivery and takeaway",
@@ -350,7 +357,8 @@
     "cancelYes": "Yes, cancel",
     "cancelNo": "Keep the event",
     "expiredAsk": "Request a new quote",
-    "cancelledNote": "This event is cancelled. Any refund due goes back to the card you paid with."
+    "cancelledNote": "This event is cancelled. Any refund due goes back to the card you paid with.",
+    "guestsRange": "Enter a number of guests from 10 to 300."
   },
   "calendar": {
     "previousMonth": "Previous month",

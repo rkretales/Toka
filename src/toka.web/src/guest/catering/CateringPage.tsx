@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { checkContact, focusFirstError, problemMessage, serverFieldErrors, type FieldErrors } from '../forms'
 import { addDays } from '../../app/dates'
-import { formatMoney, todayIn } from '../../app/format'
+import { formatMoney, guestDate, todayIn } from '../../app/format'
 import { useLocalized } from '../../app/useLocalized'
 import { useRestaurant } from '../booking/bookingApi'
 import { DateField } from '../../app/DateField'
@@ -73,7 +73,7 @@ export function CateringPage() {
         <p className="mt-4 max-w-prose leading-relaxed text-muted">{t('catering.thanksBody', { reference: send.data.reference })}</p>
         <p className="mt-6 border-y border-rule py-4">
           {t('catering.summary', {
-            date: new Intl.DateTimeFormat(language === 'ja' ? 'ja-JP' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${event.date}T12:00:00`)),
+            date: guestDate(event.date, language, 'long'),
             guests: event.guests,
           })}
           {packageId && <span className="block text-muted">{primary((packages.data ?? []).find((p) => p.id === packageId)?.name ?? { en: '', ja: '' })}</span>}
