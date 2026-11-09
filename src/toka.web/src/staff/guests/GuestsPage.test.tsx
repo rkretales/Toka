@@ -44,7 +44,7 @@ describe('guest book', () => {
     await user.click(await screen.findByRole('link', { name: 'Mika Tanaka' }))
 
     const profileRegion = await screen.findByRole('region', { name: 'Mika Tanaka' })
-    expect(within(profileRegion).getByText('Allergy: sesame')).toBeInTheDocument()
+    expect(within(profileRegion).getByText('Allergy: Sesame')).toBeInTheDocument()
     const tags = within(profileRegion).getByRole('list', { name: 'Tags' })
     expect(within(tags).getByText('VIP')).toBeInTheDocument()
     expect(within(tags).getByText('Regular')).toBeInTheDocument()
@@ -60,7 +60,7 @@ describe('guest book', () => {
     expect(within(table).queryByRole('columnheader', { name: 'Spend' })).not.toBeInTheDocument()
   })
 
-  it('shows fifty guests at a time, A to Z, and says when that is everyone', async () => {
+  it('shows fifty guests at a time, latest visit first, and says when that is everyone', async () => {
     signInAs('Host')
     const everyone = Array.from({ length: 63 }, (_, i) => ({ id: `g${i}`, name: `Guest ${String(i).padStart(2, '0')}`, email: null, visits: 1, lastVisit: null, tags: [], spend: null }))
     const asked: string[] = []
@@ -84,7 +84,7 @@ describe('guest book', () => {
 
     await within(table).findByRole('link', { name: 'Guest 62' })
     expect(within(table).getAllByRole('link')).toHaveLength(63)
-    expect(asked.at(-1)).toBe('?search=&skip=50')
+    expect(asked.at(-1)).toBe('?search=&sort=recent&skip=50')
     expect(screen.getByRole('status')).toHaveTextContent('Showing all 63 guests')
     expect(screen.queryByRole('button', { name: /more/ })).not.toBeInTheDocument()
   })

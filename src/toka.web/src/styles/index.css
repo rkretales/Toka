@@ -165,6 +165,15 @@
     line-break: strict;
   }
 
+  /*
+   * Screen-reader-only text is absolutely placed; inside a sideways-scrolling frame it must be
+   * placed against that frame, or it escapes it and widens the page on a phone. Every such frame
+   * is therefore a containing block (a positioning utility on the element still wins).
+   */
+  .overflow-x-auto {
+    position: relative;
+  }
+
   /* A field focused for an error scrolls into view with its label, not flush to the top edge. */
   [data-field] {
     scroll-margin-top: 5rem;

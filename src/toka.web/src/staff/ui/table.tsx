@@ -11,7 +11,8 @@ import type { ReactNode } from 'react'
  * at any width.
  */
 export function TableFrame({ children }: { children: ReactNode }) {
-  return <div className="max-xl:max-h-[80dvh] max-xl:overflow-auto group-data-[panel=open]/panel:max-h-[80dvh] group-data-[panel=open]/panel:overflow-auto">{children}</div>
+  // relative: screen-reader-only text in the cells is placed against this frame, not the page.
+  return <div className="relative max-xl:max-h-[80dvh] max-xl:overflow-auto group-data-[panel=open]/panel:max-h-[80dvh] group-data-[panel=open]/panel:overflow-auto">{children}</div>
 }
 
 /**

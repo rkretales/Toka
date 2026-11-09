@@ -67,7 +67,9 @@ export function CostingPage() {
                   <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" className="text-warning" />
                   <span className="font-medium">{alert.name.en}</span>
                   {alert.kind === 'set-menu' && <span className="text-muted">set menu</span>}
+                  {/* Listed by how far over target; the overshoot is shown so the order reads. */}
                   <span className="tabular ml-auto whitespace-nowrap">{`${percent(alert.foodCostPercent)} (target ${alert.targetFoodCostPercent}%)`}</span>
+                  <span className="tabular w-20 text-right font-medium whitespace-nowrap">{`+${(alert.foodCostPercent - alert.targetFoodCostPercent).toFixed(1)} pts`}</span>
                 </li>
               ))}
             </ul>

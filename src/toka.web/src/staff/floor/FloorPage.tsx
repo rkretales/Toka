@@ -8,6 +8,7 @@ import { PhoneBookingForm } from './PhoneBookingForm'
 import { Sheet } from './Sheet'
 import { statusLabel, useFloor, useSetStatus, useWaitlistStatus, useWalkIn, type FloorBooking, type FloorStatus, type WaitlistEntry } from './floorApi'
 import { staffProblem } from '../ui/problems'
+import { useOpenDays } from '../../guest/booking/bookingApi'
 import { DateInput, FormAlert } from '../ui/fields'
 
 /** The likely next step first; it is the one outlined button, the others are quieter. */
@@ -40,6 +41,8 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
   const [notice, setNotice] = useState('')
   const [fromWaitlist, setFromWaitlist] = useState<WaitlistEntry | null>(null)
   const markWaitlist = useWaitlistStatus()
+  // Whether the dining room serves that day: on a closed day nobody waiting can be seated, and the sheet says why.
+  const days = useOpenDays('dining-room')
   const done = (message: string) => {
     setNotice(message)
     setSheet(null)
@@ -218,6 +221,7 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
       </Sheet>
       <Sheet label="Waitlist" open={sheet === 'waitlist'} onClose={() => setSheet(null)}>
         <Waitlist
+          closedToday={days.isSuccess && !days.data.isOpen(date)}
           entries={waiting}
           onBook={(entry) => {
             setFromWaitlist(entry)
@@ -274,7 +278,7 @@ function WalkInForm({ onSeated }: { onSeated: (name: string, tables: string[]) =
 }
 
 /** A waiting guest is first contacted, then booked or let go; each shows only its next step. */
-function Waitlist({ entries, onBook }: { entries: WaitlistEntry[]; onBook: (entry: WaitlistEntry) => void }) {
+function Waitlist({ entries, onBook, closedToday }: { entries: WaitlistEntry[]; onBook: (entry: WaitlistEntry) => void; closedToday: boolean }) {
   const update = useWaitlistStatus()
   return (
     <section aria-labelledby="waitlist-title">
@@ -290,7 +294,7 @@ function Waitlist({ entries, onBook }: { entries: WaitlistEntry[]; onBook: (entr
             <li key={e.id} className="py-2">
               <p className="flex items-center justify-between gap-2">
                 <span className="font-medium">{e.name}</span>
-                {e.canSeatNow ? <span className="text-s-xs font-semibold">Space now</span> : <span className="text-s-xs text-muted">Still full</span>}
+                {e.canSeatNow ? <span className="text-s-xs font-semibold">Space now</span> : <span className="text-s-xs text-muted">{closedToday ? 'Closed today' : 'Still full'}</span>}
               </p>
               <p className="text-s-xs text-muted">
                 {e.service}, {e.area.replace('-', ' ')}, {e.partySize} guests · {e.phone || e.email}

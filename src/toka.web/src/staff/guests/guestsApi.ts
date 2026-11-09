@@ -25,17 +25,19 @@ export type GuestProfile = {
 export const useGuestSearch = (search: string) =>
   useQuery({ queryKey: ['staff', 'guests', search], queryFn: () => api<GuestRow[]>(`/api/staff/guests?search=${encodeURIComponent(search)}`) })
 
-/** The API answers a search fifty guests at a time, A to Z; `skip` asks for the next fifty. */
+/** The API answers a search fifty guests at a time, A to Z or most recent visit first; `skip` asks for the next fifty. */
 export const guestPageSize = 50
 
 /**
  * The guest book, a page at a time: the first fifty matches, then fifty more each time
  * `fetchNextPage` is called, until a short page shows there are no more.
  */
-export const useGuestBook = (search: string) =>
+export type GuestOrder = 'recent' | 'name'
+
+export const useGuestBook = (search: string, order: GuestOrder = 'recent') =>
   useInfiniteQuery({
-    queryKey: ['staff', 'guests', 'pages', search],
-    queryFn: ({ pageParam }) => api<GuestRow[]>(`/api/staff/guests?search=${encodeURIComponent(search)}&skip=${pageParam}`),
+    queryKey: ['staff', 'guests', 'pages', search, order],
+    queryFn: ({ pageParam }) => api<GuestRow[]>(`/api/staff/guests?search=${encodeURIComponent(search)}&sort=${order}&skip=${pageParam}`),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => (last.length < guestPageSize ? undefined : pages.length * guestPageSize),
     // Typing a search keeps the old rows on screen until the new ones arrive.

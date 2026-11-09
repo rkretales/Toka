@@ -54,7 +54,7 @@ public static class GuestEndpoints
     /// <summary>Guests come a page at a time, A to Z; the staff screen asks for the next page.</summary>
     private const int PageSize = 50;
 
-    private static async Task<IResult> SearchAsync(HttpContext http, TokaDbContext db, GuestStats stats, CancellationToken ct, string? search = null, int skip = 0)
+    private static async Task<IResult> SearchAsync(HttpContext http, TokaDbContext db, GuestStats stats, CancellationToken ct, string? search = null, int skip = 0, string? sort = null)
     {
         var query = db.Guests.AsNoTracking().Where(g => g.AnonymisedAt == null);
         if (!string.IsNullOrWhiteSpace(search))
@@ -63,7 +63,14 @@ public static class GuestEndpoints
             query = query.Where(g => EF.Functions.ILike(g.Name, pattern) || EF.Functions.ILike(g.Email!, pattern) || EF.Functions.ILike(g.Phone, pattern));
         }
 
-        var guests = await query.OrderBy(g => g.Name).ThenBy(g => g.Id).Skip(Math.Max(0, skip)).Take(PageSize).ToListAsync(ct);
+        // A to Z by default; 'recent' puts whoever came last first, and guests who never came at the end.
+        var ordered = sort == "recent"
+            ? query
+                .Select(g => new { Guest = g, Last = db.Bookings.Where(b => b.GuestId == g.Id && b.Status == BookingStatus.Completed).Max(b => (DateTimeOffset?)b.StartsAt) })
+                .OrderBy(x => x.Last == null).ThenByDescending(x => x.Last).ThenBy(x => x.Guest.Name).ThenBy(x => x.Guest.Id)
+                .Select(x => x.Guest)
+            : query.OrderBy(g => g.Name).ThenBy(g => g.Id);
+        var guests = await ordered.Skip(Math.Max(0, skip)).Take(PageSize).ToListAsync(ct);
         var figures = await stats.ForAsync([.. guests.Select(g => g.Id)], ct);
         var seesMoney = http.User.IsInRole(StaffRoles.Manager);
         return TypedResults.Ok(guests.Select(g =>

@@ -2,12 +2,18 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { CircleAlert } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 import { api, ApiProblem } from '../../app/api'
+import { formatDate } from '../../app/dates'
 import { formatMoney } from '../../app/format'
+import { statusLabel, type FloorStatus } from '../floor/floorApi'
+import { allergenLabel, allergenList } from '../menu/allergenLabels'
 import { allergens } from '../../guest/menu/allergens'
 import { useStaffMember } from '../auth'
 import { tagLabels, useAnonymiseGuest, useGuest, useGuestSearch, useMergeGuest, useUpdateGuest, type GuestProfile } from './guestsApi'
 
 /** One guest: what to remember when they arrive, their history, and (Managers) privacy requests. */
+
+const areaNames: Record<string, string> = { 'dining-room': 'Dining room', counter: 'Counter', 'tatami-room': 'Tatami room' }
+
 export function GuestProfilePage({ guestId }: { guestId: string }) {
   const guest = useGuest(guestId)
   const isManager = useStaffMember().data?.role === 'Manager'
@@ -45,7 +51,7 @@ export function GuestProfilePage({ guestId }: { guestId: string }) {
             {g.allergies.length > 0 ? (
               <span className="inline-flex items-center gap-1 font-medium">
                 <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" className="text-error" />
-                {`Allergy: ${g.allergies.join(', ')}`}
+                {`Allergy: ${allergenList(g.allergies)}`}
               </span>
             ) : (
               'None declared'
@@ -60,15 +66,17 @@ export function GuestProfilePage({ guestId }: { guestId: string }) {
             </>
           )}
           <dt className="text-muted">Marketing</dt>
-          <dd>{g.marketingConsentAt ? `Consented ${g.marketingConsentAt.slice(0, 10)}` : 'No consent'}</dd>
+          <dd>{g.marketingConsentAt ? `Consented ${formatDate(g.marketingConsentAt.slice(0, 10), 'en-IE', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'No consent'}</dd>
         </dl>
 
-        <table aria-label="Visits" className="tabular w-full border-collapse text-left">
+        {/* On a phone the history scrolls sideways inside its frame rather than squeezing its columns together. */}
+        <div className="overflow-x-auto">
+        <table aria-label="Visits" className="tabular w-full min-w-[34rem] border-collapse text-left">
           <thead className="border-b border-rule text-s-xs text-muted">
             <tr>
-              <th scope="col" className="py-1 font-medium">Date</th>
-              <th scope="col" className="py-1 font-medium">Reference</th>
-              <th scope="col" className="py-1 font-medium">Where</th>
+              <th scope="col" className="py-1 pr-3 font-medium">Date</th>
+              <th scope="col" className="py-1 pr-3 font-medium">Reference</th>
+              <th scope="col" className="py-1 pr-3 font-medium">Where</th>
               <th scope="col" className="py-1 text-right font-medium">Party</th>
               <th scope="col" className="py-1 pl-4 font-medium">Status</th>
               {g.spend && <th scope="col" className="py-1 text-right font-medium">Spend</th>}
@@ -77,18 +85,17 @@ export function GuestProfilePage({ guestId }: { guestId: string }) {
           <tbody>
             {g.history.map((v) => (
               <tr key={v.reference} aria-label={`${v.date} ${v.reference}`} className="h-9 border-b border-rule">
-                <td className="py-1">
-                  {v.date} {v.localTime}
-                </td>
-                <td className="py-1">{v.reference}</td>
-                <td className="py-1">{v.area.replace('-', ' ')}</td>
+                <td className="py-1 pr-3 whitespace-nowrap">{`${formatDate(v.date, 'en-IE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}, ${v.localTime}`}</td>
+                <td className="py-1 pr-3 whitespace-nowrap">{v.reference}</td>
+                <td className="py-1 pr-3 whitespace-nowrap">{areaNames[v.area] ?? v.area}</td>
                 <td className="py-1 text-right">{v.partySize}</td>
-                <td className="py-1 pl-4">{v.status.replace('-', ' ')}</td>
-                {g.spend && <td className="py-1 text-right">{v.spend ? formatMoney(v.spend, 'en') : '—'}</td>}
+                <td className="py-1 pl-4 whitespace-nowrap">{statusLabel[v.status as FloorStatus] ?? v.status}</td>
+                {g.spend && <td className="py-1 pl-3 text-right whitespace-nowrap">{v.spend ? formatMoney(v.spend, 'en') : '—'}</td>}
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
       </div>
 
       <aside className="space-y-6">
@@ -130,7 +137,7 @@ function GuestEditor({ guest }: { guest: GuestProfile }) {
           {allergens.map((a) => (
             <label key={a} className="inline-flex min-h-6 items-center gap-2">
               <input type="checkbox" checked={chosen.includes(a)} onChange={() => setChosen(toggle(chosen, a))} />
-              {a}
+              {allergenLabel(a)}
             </label>
           ))}
         </div>

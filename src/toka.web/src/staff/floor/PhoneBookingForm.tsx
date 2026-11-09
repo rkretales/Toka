@@ -152,7 +152,7 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
       <div className="grid grid-cols-2 gap-2">
         <label>
           <span className="block font-medium">Email</span>
-          <input type="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} onBlur={() => setLookupEmail(guest.email.trim())} className={field} />
+          <input type="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} onBlur={() => setLookupEmail(guest.email.trim())} aria-describedby="phone-booking-email-hint" className={field} />
         </label>
         <label>
           <span className="block font-medium">
@@ -161,6 +161,9 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
           <input type="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} className={field} />
         </label>
       </div>
+      <p id="phone-booking-email-hint" className="text-muted">
+        Email is required: it carries the confirmation and the guest&apos;s booking link.
+      </p>
       {known.data && (
         <p className="font-medium">
           {[

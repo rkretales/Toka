@@ -4,15 +4,16 @@ import { formatDate } from '../../app/dates'
 import { formatMoney, localeFor } from '../../app/format'
 import { useStaffMember } from '../auth'
 import { cell, figure, firstCell, firstHeadCell, headCell, TableFrame } from '../ui/table'
-import { guestPageSize, tagLabels, useGuestBook } from './guestsApi'
+import { guestPageSize, tagLabels, useGuestBook, type GuestOrder } from './guestsApi'
 
 const guestCount = (n: number) => `${n} ${n === 1 ? 'guest' : 'guests'}`
 
-/** The guest book: find someone by name, email or phone, fifty at a time from A to Z. */
+/** The guest book: find someone by name, email or phone, fifty at a time, latest visit first or A to Z. */
 export function GuestsPage() {
   const [search, setSearch] = useState('')
+  const [order, setOrder] = useState<GuestOrder>('recent')
   const deferred = useDeferredValue(search)
-  const book = useGuestBook(deferred)
+  const book = useGuestBook(deferred, order)
   const seesMoney = useStaffMember().data?.role === 'Manager'
 
   const guests = book.data?.pages.flat() ?? []
@@ -37,6 +38,13 @@ export function GuestsPage() {
         <label className="w-full text-s-xs sm:w-auto">
           <span className="block font-medium">Search</span>
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, email or phone" className="mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2 text-s-base sm:w-72" />
+        </label>
+        <label className="text-s-xs">
+          <span className="block font-medium">Order</span>
+          <select value={order} onChange={(e) => setOrder(e.target.value as GuestOrder)} className="mt-1 h-8 rounded-sm border border-rule bg-paper px-2 text-s-base">
+            <option value="recent">Latest visit first</option>
+            <option value="name">Name, A to Z</option>
+          </select>
         </label>
       </header>
 

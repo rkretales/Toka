@@ -24,6 +24,21 @@ public sealed class GuestProfileTests(TokaApiFactory api) : IClassFixture<TokaAp
     }
 
     [Fact]
+    public async Task The_guest_book_can_open_on_whoever_came_most_recently()
+    {
+        var visit = new Visits(api);
+        await visit.CompletedAsync("2026-11-26", "aaron.recent@example.com", spendGross: 50m);
+        await visit.CompletedAsync("2026-11-27", "zora.recent@example.com", spendGross: 50m);
+        var manager = await api.CreateStaffClientAsync(StaffRole.Manager);
+
+        var recent = await manager.GetFromJsonAsync<List<GuestRow>>("/api/staff/guests?search=.recent@&sort=recent", Ct);
+        var byName = await manager.GetFromJsonAsync<List<GuestRow>>("/api/staff/guests?search=.recent@", Ct);
+
+        recent!.Select(g => g.Email).ShouldBe(["zora.recent@example.com", "aaron.recent@example.com"]);
+        byName!.Select(g => g.Email).ShouldBe(["aaron.recent@example.com", "zora.recent@example.com"]);
+    }
+
+    [Fact]
     public async Task Hosts_see_the_profile_but_not_the_spend()
     {
         var visit = new Visits(api);
