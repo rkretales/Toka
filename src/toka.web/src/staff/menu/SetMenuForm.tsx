@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { ApiProblem, fieldErrorsOf } from '../../app/api'
@@ -51,7 +51,15 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone }: Props) {
   const [courses, setCourses] = useState<Course[]>(() => (setMenu ? setMenu.courses.map((c) => course(c.dish.id, c.courseName)) : [course()]))
   const [problems, setProblems] = useState<Record<number, CourseProblem>>({})
   const [noCourses, setNoCourses] = useState(false)
+  // The courses whose name fields are unfolded; a course with a problem in its name is always open.
+  const [naming, setNaming] = useState<ReadonlySet<number>>(() => new Set())
   const errors = fieldErrorsOf(save.error)
+  const toggleNaming = (key: number) =>
+    setNaming((open) => {
+      const next = new Set(open)
+      if (!next.delete(key)) next.add(key)
+      return next
+    })
 
   // A course whose dish has since left the menu still shows what it was, so the choice to replace it is clear.
   const offMenu = (setMenu?.courses ?? []).map((c) => c.dish).filter((d, i, all) => !dishes.some((x) => x.id === d.id) && all.findIndex((x) => x.id === d.id) === i)
@@ -145,8 +153,11 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone }: Props) {
         {setMenu ? `Edit ${setMenu.name.en}` : 'New set menu'}
       </h2>
 
-      <TextField label="Name (English)" value={name.en} onChange={(e) => setName({ ...name, en: e.target.value })} errors={errors['name.en'] ?? errors.name} />
-      <TextField label="Name (Japanese)" lang="ja" value={name.ja} onChange={(e) => setName({ ...name, ja: e.target.value })} errors={errors['name.ja']} />
+      {/* The short names sit side by side so the panel stays short; the descriptions need the full width. */}
+      <div className="grid grid-cols-2 gap-3">
+        <TextField label="Name (English)" value={name.en} onChange={(e) => setName({ ...name, en: e.target.value })} errors={errors['name.en'] ?? errors.name} />
+        <TextField label="Name (Japanese)" lang="ja" value={name.ja} onChange={(e) => setName({ ...name, ja: e.target.value })} errors={errors['name.ja']} />
+      </div>
       <TextField label="Description (English)" value={description.en} onChange={(e) => setDescription({ ...description, en: e.target.value })} errors={errors['description.en']} />
       <TextField label="Description (Japanese)" lang="ja" value={description.ja} onChange={(e) => setDescription({ ...description, ja: e.target.value })} errors={errors['description.ja']} />
       <div className="grid grid-cols-2 gap-3">
@@ -175,15 +186,61 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone }: Props) {
         <ol aria-label="Courses" className="mt-2 divide-y divide-rule border-y border-rule">
           {courses.map((c, index) => {
             const n = index + 1
-            const labelId = `${titleId}-course-${c.key}`
+            const courseId = `${titleId}-course-${c.key}`
             const problem = problems[c.key]
+            const dishErrorId = `${courseId}-dish-error`
+            const namesId = `${courseId}-names`
+            const named = [c.en.trim(), c.ja.trim()].some(Boolean)
+            const namesOpen = naming.has(c.key) || Boolean(problem?.en || problem?.ja)
+            // One line per course: its number, the dish and the moves. The course name folds
+            // beneath, read out on the toggle, so a long menu stays a short list.
             return (
-              <li key={c.key} className="py-3">
-                <div role="group" aria-labelledby={labelId} className="space-y-2">
-                  <div className="flex items-center gap-1">
-                    <span id={labelId} className="mr-auto font-medium">
-                      Course {n}
+              <li key={c.key} className="py-1.5">
+                <div role="group" aria-label={`Course ${n}`}>
+                  <div className="flex items-start gap-1">
+                    <span aria-hidden="true" className="tabular w-6 shrink-0 pt-1.5 text-s-xs font-medium text-muted">
+                      {n}
                     </span>
+                    <div className="min-w-0 flex-1">
+                      <select
+                        aria-label="Dish"
+                        aria-invalid={problem?.dish ? true : undefined}
+                        aria-describedby={problem?.dish ? dishErrorId : undefined}
+                        value={c.dishId}
+                        data-course={c.key}
+                        data-action="dish"
+                        onChange={(e) => update(c.key, { dishId: e.target.value })}
+                        className="h-8 w-full rounded-sm border border-rule bg-paper px-2 aria-invalid:border-error"
+                      >
+                        <option value="">Choose a dish…</option>
+                        {sections.map((section) => {
+                          const served = bySection.get(section.id) ?? []
+                          return served.length === 0 ? null : (
+                            <optgroup key={section.id} label={section.name.en}>
+                              {served.map((d) => (
+                                <option key={d.id} value={d.id}>
+                                  {d.name.en}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )
+                        })}
+                        {offMenu.length > 0 && (
+                          <optgroup label="Off the menu">
+                            {offMenu.map((d) => (
+                              <option key={d.id} value={d.id}>
+                                {d.name.en}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                      </select>
+                      {problem?.dish && (
+                        <p id={dishErrorId} className="mt-1 text-s-xs text-error">
+                          {problem.dish}
+                        </p>
+                      )}
+                    </div>
                     <button
                       type="button"
                       aria-label={`Move course ${n} up`}
@@ -210,33 +267,34 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone }: Props) {
                       <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
                     </button>
                   </div>
-                  <SelectField label="Dish" value={c.dishId} data-course={c.key} data-action="dish" onChange={(e) => update(c.key, { dishId: e.target.value })} errors={problem?.dish ? [problem.dish] : undefined}>
-                    <option value="">Choose a dish…</option>
-                    {sections.map((section) => {
-                      const served = bySection.get(section.id) ?? []
-                      return served.length === 0 ? null : (
-                        <optgroup key={section.id} label={section.name.en}>
-                          {served.map((d) => (
-                            <option key={d.id} value={d.id}>
-                              {d.name.en}
-                            </option>
-                          ))}
-                        </optgroup>
-                      )
-                    })}
-                    {offMenu.length > 0 && (
-                      <optgroup label="Off the menu">
-                        {offMenu.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.name.en}
-                          </option>
-                        ))}
-                      </optgroup>
+                  <div className="ml-7">
+                    <button
+                      type="button"
+                      aria-expanded={namesOpen}
+                      aria-controls={namesOpen ? namesId : undefined}
+                      onClick={() => toggleNaming(c.key)}
+                      className="inline-flex min-h-8 max-w-full items-center gap-1 text-left text-s-xs text-muted hover:text-ink"
+                    >
+                      <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" className={`shrink-0 transition-transform duration-[120ms] motion-reduce:transition-none ${namesOpen ? 'rotate-90' : ''}`} />
+                      {named ? (
+                        <span className="truncate">
+                          <span className="sr-only">Course name:</span> {c.en.trim()}
+                          {c.en.trim() && c.ja.trim() ? ' · ' : ''}
+                          <span lang="ja">{c.ja.trim()}</span>
+                        </span>
+                      ) : namesOpen ? (
+                        'Course name'
+                      ) : (
+                        'Add a course name'
+                      )}
+                    </button>
+                    {namesOpen && (
+                      // Small labels, so "Course name (Japanese)" keeps to one line at the panel's width.
+                      <div id={namesId} className="grid grid-cols-2 gap-3 pb-1.5 [&_label]:text-s-xs">
+                        <TextField label="Course name (English)" value={c.en} onChange={(e) => update(c.key, { en: e.target.value })} errors={problem?.en ? [problem.en] : undefined} />
+                        <TextField label="Course name (Japanese)" lang="ja" value={c.ja} onChange={(e) => update(c.key, { ja: e.target.value })} errors={problem?.ja ? [problem.ja] : undefined} />
+                      </div>
                     )}
-                  </SelectField>
-                  <div className="grid grid-cols-2 gap-3">
-                    <TextField label="Course name (English)" value={c.en} onChange={(e) => update(c.key, { en: e.target.value })} errors={problem?.en ? [problem.en] : undefined} />
-                    <TextField label="Course name (Japanese)" lang="ja" value={c.ja} onChange={(e) => update(c.key, { ja: e.target.value })} errors={problem?.ja ? [problem.ja] : undefined} />
                   </div>
                 </div>
               </li>
@@ -260,29 +318,35 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone }: Props) {
         <dd className="mt-1 text-s-xs text-muted">Every allergen of every dish it serves, as guests will see it.</dd>
       </dl>
 
+      {/* Taking a set menu off is rare and not part of an edit, so it stays out of the Save bar. */}
+      {setMenu && (
+        <button
+          type="button"
+          disabled={archive.isPending}
+          onClick={() => archive.mutate(setMenu.id, { onSuccess: onDone })}
+          className="-ml-2 h-8 rounded-sm px-2 text-error underline-offset-2 hover:underline disabled:opacity-60"
+        >
+          Remove from menu
+        </button>
+      )}
+
       {generalError && (
         <p role="alert" className="text-error">
           {generalError}
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 pt-2">
+      {/*
+        Save stays in reach however long the menu: the bar sticks to the foot of the panel. The
+        panel's own bottom padding would hold it 1.5rem above the edge, so it reaches past it.
+      */}
+      <div className="sticky -bottom-6 z-10 -mx-4 flex items-center gap-2 border-t border-rule bg-paper px-4 py-3">
         <button type="submit" disabled={save.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
           Save set menu
         </button>
         <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
           Cancel
         </button>
-        {setMenu && (
-          <button
-            type="button"
-            disabled={archive.isPending}
-            onClick={() => archive.mutate(setMenu.id, { onSuccess: onDone })}
-            className="ml-auto h-8 rounded-sm px-3 text-error underline-offset-2 hover:underline disabled:opacity-60"
-          >
-            Remove from menu
-          </button>
-        )}
       </div>
     </form>
   )

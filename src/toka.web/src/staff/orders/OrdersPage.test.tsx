@@ -40,6 +40,54 @@ describe('orders list', () => {
     await vi.waitFor(() => expect(asked.at(-1)).toBe('2026-11-01'))
   })
 
+  it('opens an order to show what it is for, where it goes and who to call', async () => {
+    pinToday()
+    signInAs('Manager')
+    server.use(
+      http.get('/api/staff/orders', () => HttpResponse.json(orders)),
+      http.get('/api/staff/kitchen/orders', () =>
+        HttpResponse.json([
+          {
+            id: 'o1',
+            reference: 'TO-AAAAAA',
+            status: 'completed',
+            method: 'delivery',
+            slotTime: '18:30',
+            guestName: 'Kai Mori',
+            guestPhone: '+31 6 1234 5678',
+            address: 'Keizersgracht 1, 1015 CJ',
+            notes: 'Ring twice',
+            ageCheck: true,
+            lines: [
+              { name: 'Bento', quantity: 2 },
+              { name: 'Junmai, bottle 720 ml', quantity: 1 },
+            ],
+          },
+        ]),
+      ),
+    )
+    const user = userEvent.setup()
+    await renderApp('/staff/orders')
+
+    const table = await screen.findByRole('table', { name: 'Orders' })
+    const open = await within(table).findByRole('button', { name: 'TO-AAAAAA' })
+    expect(open).toHaveAttribute('aria-expanded', 'false')
+    await user.click(open)
+
+    expect(open).toHaveAttribute('aria-expanded', 'true')
+    const detail = await screen.findByRole('region', { name: 'Order TO-AAAAAA' })
+    expect(await within(detail).findByText('2 × Bento')).toBeInTheDocument()
+    expect(within(detail).getByText('1 × Junmai, bottle 720 ml')).toBeInTheDocument()
+    expect(detail).toHaveTextContent('Keizersgracht 1, 1015 CJ')
+    expect(detail).toHaveTextContent('+31 6 1234 5678')
+    expect(detail).toHaveTextContent('Ring twice')
+    expect(detail).toHaveTextContent('Check ID: alcohol')
+
+    // An order that was never paid never reached the kitchen, and says so.
+    await user.click(within(table).getByRole('button', { name: 'TO-CCCCCC' }))
+    expect(await screen.findByRole('region', { name: 'Order TO-CCCCCC' })).toHaveTextContent('Not paid, so it never reached the kitchen.')
+  })
+
   it('has no detectable accessibility violations', async () => {
     signInAs('Manager')
     server.use(http.get('/api/staff/orders', () => HttpResponse.json(orders)))

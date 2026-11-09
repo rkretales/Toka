@@ -4,9 +4,10 @@ import { useState, type FormEvent } from 'react'
 import i18n from '../../app/i18n'
 import { api, ApiProblem } from '../../app/api'
 import { allergens, type Allergen } from '../../guest/menu/allergens'
-import { useAvailability, useCreateBooking, type Area } from '../../guest/booking/bookingApi'
+import { formatDate, weekdayOf } from '../../app/dates'
+import { useAvailability, useCreateBooking, useOpenDays, type Area } from '../../guest/booking/bookingApi'
 import { tagLabels } from '../guests/guestsApi'
-import type { WaitlistEntry } from './floorApi'
+import { useServesOn, type WaitlistEntry } from './floorApi'
 import { DateInput } from '../ui/fields'
 
 /** The staff app is in English whatever language the guest site was last left in. */
@@ -21,7 +22,6 @@ const english = i18n.getFixedT('en')
 export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: string; from?: WaitlistEntry; onBooked: (message: string) => void }) {
   const queryClient = useQueryClient()
   const create = useCreateBooking()
-  const [date, setDate] = useState(floorDate)
   // From the waitlist, the guest's party, room and details are already known.
   const [area, setArea] = useState<Area>((from?.area as Area | undefined) ?? 'dining-room')
   const [partySize, setPartySize] = useState(from?.partySize ?? 2)
@@ -30,7 +30,22 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
   const [chosenAllergies, setChosenAllergies] = useState<Allergen[]>([])
   const [dietaryNotes, setDietaryNotes] = useState('')
   const [notes, setNotes] = useState('')
-  const times = useAvailability(area, date, partySize)
+
+  // The floor's day, unless the restaurant is closed then: the next day it is open.
+  const [picked, setPicked] = useState<string | null>(null)
+  const servesOnFloorDay = useServesOn(area, floorDate)
+  const openDays = useOpenDays(area)
+  const nextOpenDay = openDays.data?.open.find((day) => day > floorDate)
+  const floorDayClosed = servesOnFloorDay.data === false
+  const date = picked ?? (floorDayClosed && nextOpenDay ? nextOpenDay : floorDate)
+  // Until the default is known, no times are asked for, so a closed floor day never flashes up as closed.
+  const settled = picked !== null || !servesOnFloorDay.isPending
+  const times = useAvailability(area, settled ? date : '', partySize)
+  const closedOn = (day: string) => {
+    // A weekday that is never open is a weekly closing day; any other closed day is a one-off.
+    const weekly = openDays.data && !openDays.data.open.some((open) => weekdayOf(open) === weekdayOf(day))
+    return weekly ? `Closed on ${formatDate(day, 'en-IE', { weekday: 'long' })}s` : `Closed on ${formatDate(day, 'en-IE', { weekday: 'long', day: 'numeric', month: 'long' })}`
+  }
   const [lookupEmail, setLookupEmail] = useState(from?.email ?? '')
   // R29: when the caller is known, their allergies and preferences come with the booking.
   const known = useQuery({
@@ -77,7 +92,7 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
         <Phone size={16} strokeWidth={1.5} aria-hidden="true" />
         {from ? `Book ${from.name} from the waitlist` : 'Phone booking'}
       </h2>
-      <DateInput label="Date" value={date} onChange={setDate} />
+      <DateInput label="Date" value={date} onChange={setPicked} hint={picked === null && date !== floorDate ? `${closedOn(floorDate)}, so this is the next open day.` : undefined} />
       <div className="grid grid-cols-[1fr_4rem_5.5rem] gap-2">
         <label>
           <span className="block font-medium">Where</span>
@@ -103,7 +118,10 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
           </select>
         </label>
       </div>
-      {times.isSuccess && offered.length === 0 && <p className="text-muted">No times left for this party that day.</p>}
+      {/* A closed day has no times at all; a full one has times, all taken. */}
+      {times.isSuccess && times.data.length === 0 && <p className="text-muted">{`${closedOn(date)}.`}</p>}
+      {times.isSuccess && times.data.length > 0 && offered.length === 0 && <p className="text-muted">No times left for this party that day.</p>}
+      {/* Name and email are what a booking needs; everything else is marked optional. */}
       <label className="block">
         <span className="block font-medium">Name</span>
         <input value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} className={field} />
@@ -114,7 +132,9 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
           <input type="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} onBlur={() => setLookupEmail(guest.email.trim())} className={field} />
         </label>
         <label>
-          <span className="block font-medium">Phone</span>
+          <span className="block font-medium">
+            Phone<span className="font-normal text-muted"> (optional)</span>
+          </span>
           <input type="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} className={field} />
         </label>
       </div>
@@ -140,11 +160,15 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
         </div>
       </fieldset>
       <label className="block">
-        <span className="block font-medium">Dietary notes</span>
+        <span className="block font-medium">
+          Dietary notes<span className="font-normal text-muted"> (optional)</span>
+        </span>
         <input value={dietaryNotes} onChange={(e) => setDietaryNotes(e.target.value)} className={field} />
       </label>
       <label className="block">
-        <span className="block font-medium">Notes for the floor</span>
+        <span className="block font-medium">
+          Notes for the floor<span className="font-normal text-muted"> (optional)</span>
+        </span>
         <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Occasion, seating, anything the caller asked" className={field} />
       </label>
       {create.isError && (

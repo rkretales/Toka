@@ -1,10 +1,18 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ApiProblem } from '../../app/api'
-import { formatMoney } from '../../app/format'
+import { formatDate } from '../../app/dates'
+import { formatMoney, localeFor } from '../../app/format'
+import { useRestaurant } from '../../guest/booking/bookingApi'
 import type { CateringStatus } from '../../guest/catering/cateringApi'
 import { statusLabels, useCateringEvent, useMoveEvent } from './cateringAdminApi'
 import { QuoteBuilder } from './QuoteBuilder'
+
+/** A date written out as everywhere in the staff app: Fri 20 Nov 2026. */
+const longDate = (date: string) => formatDate(date, localeFor('en'), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+
+/** The restaurant's calendar day (yyyy-mm-dd) of an instant, such as when a quote was sent. */
+const dayIn = (instant: string, timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(instant))
 
 const quotable = new Set(['enquiry', 'quoted', 'expired'])
 const cancellable = new Set(['enquiry', 'quoted', 'expired', 'confirmed', 'balance-paid'])
@@ -46,6 +54,8 @@ function EventActions({ eventId, status }: { eventId: string; status: CateringSt
 /** One Catering Event: the enquiry, every Quote Version with its margin, and the next Version. */
 export function CateringEventPage({ eventId }: { eventId: string }) {
   const event = useCateringEvent(eventId)
+  const restaurant = useRestaurant()
+  const timeZone = restaurant.data?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   if (event.isPending) return <p className="text-muted">Loading…</p>
   if (event.isError) return <p role="alert">This event could not be loaded.</p>
 
@@ -63,7 +73,7 @@ export function CateringEventPage({ eventId }: { eventId: string }) {
           {e.reference} · {e.guestName}
         </h1>
         <p className="text-muted">
-          {statusLabels[e.status]} · {e.eventDate} {e.startTime} · {e.guests} guests
+          {statusLabels[e.status]} · {longDate(e.eventDate)} {e.startTime} · {e.guests} guests
         </p>
       </header>
 
@@ -102,7 +112,7 @@ export function CateringEventPage({ eventId }: { eventId: string }) {
           {e.versions.map((v) => (
             <table key={v.number} aria-label={`Version ${v.number}`} className="tabular w-full border-collapse text-left text-s-base">
               <caption className="pb-1 text-left text-s-xs text-muted">
-                Version {v.number} · {v.guests} guests · sent {v.sentAt.slice(0, 10)} · {money(v.gross)} gross, {money(v.net)} net
+                Version {v.number} · {v.guests} guests · sent {longDate(dayIn(v.sentAt, timeZone))} · {money(v.gross)} gross, {money(v.net)} net
                 {v.foodCostPercent !== null && ` · food cost ${v.foodCostPercent}%`}
               </caption>
               <thead className="border-b border-rule text-s-xs text-muted">

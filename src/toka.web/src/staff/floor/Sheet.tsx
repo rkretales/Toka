@@ -5,7 +5,8 @@ import { useEffect, useRef, type ReactNode } from 'react'
  * A panel that slides over the right of the screen for a task that interrupts the list, such as
  * taking a phone booking at the host stand. A native modal dialog: focus moves in and is kept
  * there, Escape closes it, and focus returns to the button that opened it. Its content mounts
- * only while it is open, so each opening starts fresh.
+ * only while it is open, so each opening starts fresh. Like every overlay it is lifted by one soft
+ * shadow and has no border (DESIGN.md, Elevation).
  */
 export function Sheet({ label, open, onClose, children }: { label: string; open: boolean; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -27,7 +28,7 @@ export function Sheet({ label, open, onClose, children }: { label: string; open:
       ref={dialog}
       aria-label={label}
       onClose={onClose}
-      className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-md overflow-y-auto border-l border-rule bg-paper p-0 text-ink shadow-[var(--overlay-shadow)] backdrop:bg-[oklch(0.2_0.01_250/0.35)]"
+      className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-md overflow-y-auto border-0 bg-paper p-0 text-ink shadow-[var(--overlay-shadow)] backdrop:bg-[oklch(0.2_0.01_250/0.35)]"
     >
       <div className="sticky top-0 z-10 flex justify-end bg-paper px-2 pt-2">
         <button type="button" aria-label="Close" onClick={onClose} className="grid size-9 place-items-center rounded-sm hover:bg-surface">

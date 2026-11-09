@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { Trash2 } from 'lucide-react'
+import { CircleAlert, Trash2, TriangleAlert } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 import { api, ApiProblem } from '../../app/api'
-import { useIngredients, usePrepRecipes, useSaveRecipe, type DishCostRow, type RecipeLine } from './costingApi'
+import { useMoneyFormat } from '../settingsApi'
+import { foodCostPercent, formatPercent, portionCost, useIngredients, usePrepRecipes, useSaveRecipe, type DishCostRow, type RecipeLine } from './costingApi'
 
 type Row = { key: number; item: string; quantity: string }
 
@@ -29,13 +30,21 @@ function RecipeEditor({ dish, initial, onDone }: { dish: DishCostRow; initial: R
     return kind === 'prep' ? preps.data?.find((p) => p.id === id)?.outputUnit : ingredients.data?.find((i) => i.id === id)?.unit
   }
 
+  const lines = rows.map((row): RecipeLine => {
+    const [kind, id] = row.item.split(':')
+    return { ingredientId: kind === 'ingredient' ? id : null, prepRecipeId: kind === 'prep' ? id : null, quantity: Number(row.quantity.replace(',', '.')) }
+  })
+  const isComplete = (l: RecipeLine) => Boolean(l.ingredientId || l.prepRecipeId) && l.quantity > 0
+
+  // The cost as it stands, line by line, before anything is saved; a half-written line adds nothing yet.
+  const money = useMoneyFormat()
+  const live = ingredients.data && preps.data ? portionCost(lines.filter(isComplete), ingredients.data, preps.data) : null
+  const livePercent = live ? foodCostPercent(live.cost, dish.netPrice) : null
+  const overTarget = live !== null && dish.netPrice > 0 && (live.cost / dish.netPrice) * 100 > dish.targetFoodCostPercent
+
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const lines = rows.map((row) => {
-      const [kind, id] = row.item.split(':')
-      return { ingredientId: kind === 'ingredient' ? id : null, prepRecipeId: kind === 'prep' ? id : null, quantity: Number(row.quantity.replace(',', '.')) }
-    })
-    if (lines.some((l) => !(l.ingredientId || l.prepRecipeId) || !(l.quantity > 0))) {
+    if (!lines.every(isComplete)) {
       setProblem('Every line needs an item and a quantity above zero.')
       return
     }
@@ -50,6 +59,25 @@ function RecipeEditor({ dish, initial, onDone }: { dish: DishCostRow; initial: R
       <h3 id={titleId} className="text-s-lg font-semibold">
         Recipe: {dish.name.en}
       </h3>
+      {live && (
+        <div aria-live="polite" className="space-y-0.5">
+          <p className="tabular">
+            Cost per portion <span className="font-semibold">{money(live.cost)}</span> · Food cost <span className="font-semibold">{formatPercent(livePercent)}</span>
+          </p>
+          {overTarget && (
+            <p className="flex items-center gap-1.5 text-s-xs font-medium">
+              <TriangleAlert size={14} strokeWidth={1.5} aria-hidden="true" className="text-warning" />
+              {`Over the ${dish.targetFoodCostPercent}% target`}
+            </p>
+          )}
+          {!live.complete && (
+            <p className="flex items-center gap-1.5 text-s-xs text-muted">
+              <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" />
+              An item has no price yet, so the cost is short.
+            </p>
+          )}
+        </div>
+      )}
       <p className="text-s-xs text-muted">Quantities are for one portion, in each item&apos;s unit. A glass is a fraction of a bottle: 1/7 of 720 ml is 0.143.</p>
       <ul className="divide-y divide-rule border-y border-rule">
         {rows.map((row, index) => (

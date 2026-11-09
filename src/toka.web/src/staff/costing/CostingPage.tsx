@@ -32,6 +32,7 @@ export function CostingPage() {
   if (report.isError || alerts.isError || ingredients.isError) return <p role="alert">Costs could not be loaded. Refresh to try again.</p>
 
   const today = report.data.on
+  const narrow = panel !== null
   const close = () => setPanel(null)
   const panelKey = panel === null ? '' : panel.kind === 'recipe' ? `recipe-${panel.dish.dishId}` : panel.kind === 'ingredient' ? 'ingredient' : `${panel.kind}-${panel.ingredient.id}`
 
@@ -78,20 +79,16 @@ export function CostingPage() {
             Dish costs
           </h2>
           <TableFrame>
-            <table aria-labelledby="costs-title" className={costTable}>
-              <CostColumns />
-              <CostHead />
+            <table aria-labelledby="costs-title" className={costTable(narrow)}>
+              <CostColumns narrow={narrow} />
+              <CostHead narrow={narrow} />
               <tbody>
                 {report.data.dishes.map((row) => (
                   <tr key={row.dishId} aria-label={row.name.en} className={`h-9 border-b border-rule ${panel?.kind === 'recipe' && panel.dish.dishId === row.dishId ? 'bg-surface' : 'bg-paper'}`}>
                     <td className={`${cell} ${firstCell}`}>{row.name.en}</td>
                     <td className={`${cell} ${figure}`}>{money(row.netPrice)}</td>
                     <td className={`${cell} ${figure}`}>{row.cost === null ? '—' : money(row.cost)}</td>
-                    <td className={`${cell} ${figure}`}>{percent(row.foodCostPercent)}</td>
-                    <td className={`${cell} ${figure} text-muted`}>{row.targetFoodCostPercent}%</td>
-                    <td className={cell}>
-                      <CostStatus hasRecipe={row.hasRecipe} overTarget={row.overTarget} complete={row.costIsComplete} />
-                    </td>
+                    <CostFigures narrow={narrow} hasRecipe={row.hasRecipe} row={row} />
                     <td className="py-0.5 pr-1 text-right">
                       {/* Without a recipe, writing one is the next step; otherwise it is there to look at. */}
                       <button
@@ -118,20 +115,16 @@ export function CostingPage() {
             <p className="text-muted">The sum of each course&apos;s dish cost.</p>
           </div>
           <TableFrame>
-            <table aria-labelledby="set-menu-costs-title" className={costTable}>
-              <CostColumns />
-              <CostHead />
+            <table aria-labelledby="set-menu-costs-title" className={costTable(narrow)}>
+              <CostColumns narrow={narrow} />
+              <CostHead narrow={narrow} />
               <tbody>
                 {report.data.setMenus.map((row) => (
                   <tr key={row.setMenuId} aria-label={row.name.en} className="h-9 border-b border-rule bg-paper">
                     <td className={`${cell} ${firstCell}`}>{row.name.en}</td>
                     <td className={`${cell} ${figure}`}>{money(row.netPrice)}</td>
                     <td className={`${cell} ${figure}`}>{row.cost === null ? '—' : money(row.cost)}</td>
-                    <td className={`${cell} ${figure}`}>{percent(row.foodCostPercent)}</td>
-                    <td className={`${cell} ${figure} text-muted`}>{row.targetFoodCostPercent}%</td>
-                    <td className={cell}>
-                      <CostStatus hasRecipe={row.cost !== null} overTarget={row.overTarget} complete={row.costIsComplete} />
-                    </td>
+                    <CostFigures narrow={narrow} hasRecipe={row.cost !== null} row={row} />
                     <td />
                   </tr>
                 ))}
@@ -187,24 +180,29 @@ export function CostingPage() {
   )
 }
 
-/** Dish and set menu costs are two tables with one set of fixed column widths, so they line up. */
-const costTable = 'tabular w-full min-w-[50rem] table-fixed border-collapse text-left'
+/**
+ * Dish and set menu costs are two tables with one set of fixed column widths, so they line up.
+ * Beside an open panel (`narrow`) the page loses a third of its width, so the tables drop Target
+ * and Status rather than scroll the figures under the pinned name: the food cost then carries the
+ * status as a flag of its own, with the target in its tooltip.
+ */
+const costTable = (narrow: boolean) => `tabular w-full table-fixed border-collapse text-left ${narrow ? 'min-w-[34rem]' : 'min-w-[50rem]'}`
 
-function CostColumns() {
+function CostColumns({ narrow }: { narrow: boolean }) {
   return (
     <colgroup>
       <col />
       <col className="w-24" />
       <col className="w-22" />
-      <col className="w-22" />
-      <col className="w-18" />
-      <col className="w-36" />
+      <col className={narrow ? 'w-24' : 'w-22'} />
+      {!narrow && <col className="w-18" />}
+      {!narrow && <col className="w-36" />}
       <col className="w-24" />
     </colgroup>
   )
 }
 
-function CostHead() {
+function CostHead({ narrow }: { narrow: boolean }) {
   return (
     <thead>
       <tr>
@@ -212,11 +210,37 @@ function CostHead() {
         <th scope="col" className={`${headCell} text-right`}>Net price</th>
         <th scope="col" className={`${headCell} text-right`}>Cost</th>
         <th scope="col" className={`${headCell} text-right`}>Food cost</th>
-        <th scope="col" className={`${headCell} text-right`}>Target</th>
-        <th scope="col" className={headCell}>Status</th>
+        {!narrow && <th scope="col" className={`${headCell} text-right`}>Target</th>}
+        {!narrow && <th scope="col" className={headCell}>Status</th>}
         <th scope="col" className={headCell}><span className="sr-only">Actions</span></th>
       </tr>
     </thead>
+  )
+}
+
+type CostFigureRow = { foodCostPercent: number | null; targetFoodCostPercent: number; overTarget: boolean; costIsComplete: boolean }
+
+/** The food cost, target and status cells; narrowed, the status rides on the food cost as a flag. */
+function CostFigures({ narrow, hasRecipe, row }: { narrow: boolean; hasRecipe: boolean; row: CostFigureRow }) {
+  if (!narrow)
+    return (
+      <>
+        <td className={`${cell} ${figure}`}>{percent(row.foodCostPercent)}</td>
+        <td className={`${cell} ${figure} text-muted`}>{row.targetFoodCostPercent}%</td>
+        <td className={cell}>
+          <CostStatus hasRecipe={hasRecipe} overTarget={row.overTarget} complete={row.costIsComplete} />
+        </td>
+      </>
+    )
+  const flag = !hasRecipe ? null : !row.costIsComplete ? { icon: CircleAlert, label: 'Missing prices', tone: 'text-muted' } : row.overTarget ? { icon: TriangleAlert, label: 'Over target', tone: 'text-warning' } : null
+  return (
+    <td className={`${cell} ${figure}`}>
+      <span className="inline-flex items-center gap-1" title={flag ? `${flag.label} (target ${row.targetFoodCostPercent}%)` : undefined}>
+        {flag && <flag.icon size={14} strokeWidth={1.5} aria-hidden="true" className={flag.tone} />}
+        {flag && <span className="sr-only">{flag.label}</span>}
+        {percent(row.foodCostPercent)}
+      </span>
+    </td>
   )
 }
 

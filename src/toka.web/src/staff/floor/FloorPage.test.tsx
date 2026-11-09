@@ -175,6 +175,34 @@ describe('floor', () => {
     expect(within(form).getByLabelText('Where')).toHaveValue('counter')
   })
 
+  it('tags a walk-in once, whether or not the party gave a name', async () => {
+    day = [booking('w1', 'Walk-in', 'seated', { isWalkIn: true }), booking('w2', 'Ana Costa', 'seated', { isWalkIn: true, tables: ['T5'] })]
+    await renderApp('/staff/floor?date=2026-11-10')
+
+    const list = await screen.findByRole('table', { name: 'Bookings' })
+    expect(within(within(list).getByRole('row', { name: /Walk-in/ })).getAllByText(/walk-in/i)).toHaveLength(1)
+    const named = within(list).getByRole('row', { name: /Ana Costa/ })
+    expect(within(named).getByText('walk-in')).toBeInTheDocument()
+  })
+
+  it('tells a narrow screen that the plan scrolls to the tatami rooms', async () => {
+    server.use(
+      http.get('/api/staff/floor', () =>
+        HttpResponse.json({ date: '2026-11-10', bookings: [], resources: [...resources, { id: 'r9', code: 'Ume', area: 'tatami-room', seats: 8, x: 60, y: 6, width: 20, height: 20 }] }),
+      ),
+    )
+    // A phone: the plan keeps its size and is wider than its frame.
+    const wide = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(544)
+    const narrow = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(343)
+    try {
+      await renderApp('/staff/floor?date=2026-11-10')
+      expect(await screen.findByText('Scroll for the tatami rooms')).toBeInTheDocument()
+    } finally {
+      wide.mockRestore()
+      narrow.mockRestore()
+    }
+  })
+
   it('has no detectable accessibility violations', async () => {
     const { container } = await renderApp('/staff/floor?date=2026-11-10')
     await screen.findByRole('table', { name: 'Bookings' })

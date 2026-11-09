@@ -27,7 +27,9 @@ export function SidePanelLayout({ panel, children }: { panel: ReactNode; childre
  * The editor for one row of a long table (DESIGN.md: a side panel, not a sheet). It is not modal:
  * the table stays usable beside it, and choosing another row swaps what the panel shows. Inside a
  * SidePanelLayout it is a sticky column from lg up; below lg it slides in over the right edge, full
- * width on a phone.
+ * width on a phone. As a column it is 4rem shorter than the screen, the space the top bar and the
+ * page's padding take before the page scrolls, so its foot (a form's sticky Save bar) is in view
+ * from the start, not only once the page has scrolled.
  *
  * Opening it moves focus into it; Escape or the close button shuts it and focus returns to the
  * button that opened it. A popover inside (a calendar) handles its own Escape first.
@@ -53,7 +55,7 @@ export function SidePanel({ label, onClose, children }: { label: string; onClose
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) onClose()
       }}
-      className="fixed inset-y-0 right-0 z-30 w-full max-w-md overflow-y-auto bg-paper px-4 pb-6 shadow-[var(--overlay-shadow)] outline-none lg:sticky lg:inset-auto lg:top-0 lg:z-auto lg:max-h-dvh lg:w-auto lg:max-w-none lg:border-l lg:border-rule lg:shadow-none"
+      className="fixed inset-y-0 right-0 z-30 w-full max-w-md overflow-y-auto bg-paper px-4 pb-6 shadow-[var(--overlay-shadow)] outline-none lg:sticky lg:inset-auto lg:top-4 lg:z-auto lg:max-h-[calc(100dvh-4rem)] lg:w-auto lg:max-w-none lg:border-l lg:border-rule lg:shadow-none"
     >
       <div className="sticky top-0 z-10 -mx-4 mb-2 flex justify-end bg-paper px-2 pt-2">
         <button type="button" aria-label="Close" onClick={onClose} className="grid size-8 place-items-center rounded-sm text-muted hover:bg-surface hover:text-ink">

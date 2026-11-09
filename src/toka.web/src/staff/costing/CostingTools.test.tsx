@@ -77,6 +77,28 @@ describe('costing tools', () => {
     )
   })
 
+  it('shows the cost per portion and food cost as the recipe changes, before it is saved', async () => {
+    const user = userEvent.setup()
+    await renderApp('/staff/costing')
+
+    await user.click(await screen.findByRole('button', { name: 'Recipe for Bream sashimi' }))
+    const form = await screen.findByRole('form', { name: 'Recipe: Bream sashimi' })
+    // 0.15 kg of bream at €18/kg with a 45% yield is €6.00, over a net price of €22.02.
+    expect(await within(form).findByText(/Cost per portion/)).toHaveTextContent('Cost per portion €6.00 · Food cost 27.2%')
+
+    const quantity = within(form).getByLabelText('Quantity')
+    await user.clear(quantity)
+    await user.type(quantity, '0.3')
+    expect(within(form).getByText(/Cost per portion/)).toHaveTextContent('Cost per portion €12.00 · Food cost 54.5%')
+    expect(within(form).getByText('Over the 30% target')).toBeInTheDocument()
+
+    // A prep recipe costs its lines over what it makes: Sushi rice has none yet, so it adds nothing.
+    await user.click(within(form).getByRole('button', { name: 'Add line' }))
+    await user.selectOptions(within(form).getAllByLabelText('Item')[1], 'prep:p1')
+    await user.type(within(form).getAllByLabelText('Quantity')[1], '0.05')
+    expect(within(form).getByText(/Cost per portion/)).toHaveTextContent('Cost per portion €12.00')
+  })
+
   it('imports a supplier price list and reports what it could not use', async () => {
     const user = userEvent.setup()
     await renderApp('/staff/costing')

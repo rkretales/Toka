@@ -40,4 +40,50 @@ describe('phone bookings on the floor', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Booked TK-9ZZZ for Mika Tanaka. Note: this guest already has another booking that day.')
     expect(posted).toMatchObject({ area: 'dining-room', date: '2026-11-10', time: '19:00', partySize: 2, guest: { name: 'Mika Tanaka', email: 'mika@example.com' }, allergies: ['sesame'] })
   })
+
+  it('starts on the next open day when the floor is on a closed day, and says a closed day is closed', async () => {
+    signInAs('Host')
+    server.use(
+      http.get('/api/staff/floor', () => HttpResponse.json({ date: '2026-11-09', bookings: [], resources: [] })),
+      http.get('/api/staff/waitlist', () => HttpResponse.json([])),
+      // Closed on Mondays: no times at all, rather than times that are taken.
+      http.get('/api/availability', ({ request }) => {
+        const date = new URL(request.url).searchParams.get('date') ?? ''
+        const monday = new Date(`${date}T00:00:00Z`).getUTCDay() === 1
+        return HttpResponse.json(monday ? [] : [{ time: '19:00', service: 'Dinner', available: true, seatsLeft: null }])
+      }),
+    )
+    const user = userEvent.setup()
+    await renderApp('/staff/floor?date=2026-11-09')
+
+    await user.click(await screen.findByRole('button', { name: 'Phone booking' }))
+    const form = await screen.findByRole('form', { name: 'Phone booking' })
+    expect(await within(form).findByRole('button', { name: 'Date Tue 10 Nov 2026' })).toBeInTheDocument()
+    expect(await within(form).findByRole('option', { name: '19:00' })).toBeInTheDocument()
+
+    await user.click(within(form).getByRole('button', { name: /^Date/ }))
+    await user.click(within(form).getByRole('button', { name: 'Monday 16 November 2026' }))
+    expect(await within(form).findByText('Closed on Mondays.')).toBeInTheDocument()
+    expect(within(form).queryByText(/No times left/)).not.toBeInTheDocument()
+  })
+
+  it('marks the fields a caller need not give as optional', async () => {
+    signInAs('Host')
+    server.use(
+      http.get('/api/staff/floor', () => HttpResponse.json({ date: '2026-11-10', bookings: [], resources: [] })),
+      http.get('/api/staff/waitlist', () => HttpResponse.json([])),
+      http.get('/api/availability', () => HttpResponse.json([{ time: '19:00', service: 'Dinner', available: true, seatsLeft: null }])),
+    )
+    const user = userEvent.setup()
+    await renderApp('/staff/floor?date=2026-11-10')
+
+    await user.click(await screen.findByRole('button', { name: 'Phone booking' }))
+    const form = await screen.findByRole('form', { name: 'Phone booking' })
+    // Name and email are what a booking needs; the rest is optional.
+    expect(within(form).getByLabelText('Name')).toBeInTheDocument()
+    expect(within(form).getByLabelText('Email')).toBeInTheDocument()
+    expect(within(form).getByLabelText('Phone (optional)')).toBeInTheDocument()
+    expect(within(form).getByLabelText('Dietary notes (optional)')).toBeInTheDocument()
+    expect(within(form).getByLabelText('Notes for the floor (optional)')).toBeInTheDocument()
+  })
 })

@@ -1,4 +1,27 @@
+import { ArrowRight } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FloorBooking, FloorResource } from './floorApi'
+
+/** Whether a sideways-scrolling frame is wider inside than out, and whether more of it lies to the right. */
+function useSidewaysScroll() {
+  const frame = useRef<HTMLDivElement>(null)
+  const [scroll, setScroll] = useState({ overflows: false, more: false })
+  const measure = useCallback(() => {
+    const element = frame.current
+    if (!element) return
+    const overflows = element.scrollWidth > element.clientWidth + 1
+    const more = overflows && element.scrollLeft + element.clientWidth < element.scrollWidth - 1
+    setScroll((now) => (now.overflows === overflows && now.more === more ? now : { overflows, more }))
+  }, [])
+  useEffect(() => {
+    measure()
+    if (typeof ResizeObserver === 'undefined' || !frame.current) return
+    const observer = new ResizeObserver(measure)
+    observer.observe(frame.current)
+    return () => observer.disconnect()
+  }, [measure])
+  return { frame, scroll, measure }
+}
 
 type Tone = 'seated' | 'arrived' | 'next' | 'free'
 
@@ -39,6 +62,7 @@ const tableOrder = (a: FloorResource, b: FloorResource) => (areaOrder[a.area] ??
  * staff get each table's party on hover, and the bookings below name everyone.
  */
 export function FloorPlan({ resources, bookings }: { resources: FloorResource[]; bookings: FloorBooking[] }) {
+  const { frame, scroll, measure } = useSidewaysScroll()
   const tables = [...resources].sort(tableOrder)
   const states = new Map(tables.map((r) => [r.code, stateOf(r.code, bookings)]))
   const sittings = [...new Set(bookings.filter((b) => b.area === 'counter').map((b) => b.localTime))].sort()
@@ -47,8 +71,12 @@ export function FloorPlan({ resources, bookings }: { resources: FloorResource[];
   return (
     <div>
       <div className="space-y-2">
-        {/* On a phone the plan keeps a readable size and scrolls sideways rather than shrinking its labels. */}
-        <div className="overflow-x-auto">
+        {/*
+          On a phone the plan keeps a readable size and scrolls sideways rather than shrinking its
+          labels. While part of it is out of view its right edge fades and a line beneath says what
+          is there, so the tatami rooms are not missed.
+        */}
+        <div ref={frame} onScroll={measure} className={`overflow-x-auto ${scroll.more ? '[mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)]' : ''}`}>
         <svg role="img" aria-label="Floor plan of the dining room and tatami rooms" viewBox="0 0 100 60" className="w-full max-w-[44rem] min-w-[34rem] rounded-sm border border-rule bg-paper">
           {tables.map((r) => {
             const state = states.get(r.code)!
@@ -81,6 +109,13 @@ export function FloorPlan({ resources, bookings }: { resources: FloorResource[];
           })}
         </svg>
         </div>
+        {scroll.overflows && (
+          // For sighted staff only: the list of tables below already names every table.
+          <p aria-hidden="true" className={`flex items-center gap-1 text-s-xs text-muted ${scroll.more ? '' : 'invisible'}`}>
+            {tables.some((r) => r.area === 'tatami-room') ? 'Scroll for the tatami rooms' : 'Scroll for more tables'}
+            <ArrowRight size={14} strokeWidth={1.5} />
+          </p>
+        )}
         <ul aria-label="Key" className="flex flex-wrap gap-x-4 gap-y-1 text-s-xs text-muted">
           {(Object.keys(looks) as Tone[]).map((tone) => (
             <li key={tone} className="flex items-center gap-1.5">

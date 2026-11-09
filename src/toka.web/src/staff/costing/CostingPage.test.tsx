@@ -84,6 +84,28 @@ describe('costing screen', () => {
     await vi.waitFor(() => expect(posted).toEqual({ pricePerUnit: 21.6, effectiveFrom: '2026-11-10' }))
   })
 
+  it('narrows the cost table to the columns that matter beside an open panel, keeping the over-target flag', async () => {
+    server.use(
+      http.get('/api/staff/costing/prep-recipes', () => HttpResponse.json([])),
+      http.get('/api/staff/costing/recipes/d1', () => HttpResponse.json({ dishId: 'd1', lines: [] })),
+    )
+    const user = userEvent.setup()
+    await renderApp('/staff/costing')
+
+    const costs = await screen.findByRole('table', { name: 'Dish costs' })
+    expect(within(costs).getByRole('columnheader', { name: 'Target' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Recipe for Bream sashimi' }))
+    await screen.findByRole('form', { name: 'Recipe: Bream sashimi' })
+
+    const narrowed = screen.getByRole('table', { name: 'Dish costs' })
+    expect(within(narrowed).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Name', 'Net price', 'Cost', 'Food cost', 'Actions'])
+    // What the Status column said still shows, beside the food cost.
+    expect(within(within(narrowed).getByRole('row', { name: /Bream sashimi/ })).getByText('Over target')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(within(screen.getByRole('table', { name: 'Dish costs' })).getByRole('columnheader', { name: 'Status' })).toBeInTheDocument()
+  })
+
   it('has no detectable accessibility violations', async () => {
     const { container } = await renderApp('/staff/costing')
     await screen.findByRole('list', { name: 'Margin alerts' })

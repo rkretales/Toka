@@ -24,6 +24,12 @@ const rowAction = {
   secondary: 'ml-1 h-8 rounded-sm px-2 text-s-xs text-muted underline underline-offset-2 hover:text-ink',
 }
 
+/** A bookings cell: padded as a table cell from sm up, a plain item of the stacked row on a phone. */
+const bookingCell = 'py-2 pr-3 max-sm:py-0 max-sm:pr-0'
+
+/** A walk-in who gave no name is recorded as "Walk-in" (R26). */
+const isUnnamedWalkIn = (b: FloorBooking) => b.isWalkIn && b.guestName.trim().toLowerCase() === 'walk-in'
+
 /** The host stand: who is coming, where they sit, what is happening on each table. */
 export function FloorPage({ date, onDateChange }: { date: string; onDateChange: (date: string) => void }) {
   const { day, waitlist } = useFloor(date)
@@ -97,33 +103,50 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
 
         {/* relative: the header's screen-reader text is absolutely placed and must stay inside the scroll frame. */}
         <div className="relative overflow-x-auto">
-        <table aria-label="Bookings" className="tabular w-full min-w-[44rem] border-collapse text-left">
-          <thead className="border-b border-rule text-s-xs text-muted">
-            <tr>
-              <th scope="col" className="py-1 pr-3 font-medium">Time</th>
-              <th scope="col" className="py-1 pr-3 font-medium">Guest</th>
-              <th scope="col" className="py-1 pr-3 text-right font-medium">Party</th>
-              <th scope="col" className="py-1 pr-3 font-medium">Table</th>
-              <th scope="col" className="py-1 pr-3 font-medium">Notes</th>
-              <th scope="col" className="py-1 pr-3 font-medium">Status</th>
-              <th scope="col" className="py-1"><span className="sr-only">Actions</span></th>
+        {/*
+          From sm up a table; on a phone each booking stacks into a block of its own (who, how many
+          and where; then allergies and notes in full; then the status and the next step), so nothing
+          sits off screen. The explicit roles keep it a table for screen readers in browsers that drop
+          a table's meaning once its rows stop displaying as rows.
+        */}
+        <table role="table" aria-label="Bookings" className="tabular w-full border-collapse text-left max-sm:block sm:min-w-[44rem]">
+          <thead role="rowgroup" className="border-b border-rule text-s-xs text-muted max-sm:sr-only">
+            <tr role="row">
+              <th role="columnheader" scope="col" className="py-1 pr-3 font-medium">Time</th>
+              <th role="columnheader" scope="col" className="py-1 pr-3 font-medium">Guest</th>
+              <th role="columnheader" scope="col" className="py-1 pr-3 text-right font-medium">Party</th>
+              <th role="columnheader" scope="col" className="py-1 pr-3 font-medium">Table</th>
+              <th role="columnheader" scope="col" className="py-1 pr-3 font-medium">Notes</th>
+              <th role="columnheader" scope="col" className="py-1 pr-3 font-medium">Status</th>
+              <th role="columnheader" scope="col" className="py-1"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup" className="max-sm:block">
             {bookings.map((b) => (
-              <tr key={b.id} aria-label={`${b.localTime} ${b.guestName}`} className="border-b border-rule align-top">
-                <td className="py-2 pr-3">{b.localTime}</td>
-                <td className="py-2 pr-3 whitespace-nowrap">
+              <tr
+                key={b.id}
+                role="row"
+                aria-label={`${b.localTime} ${b.guestName}`}
+                className="border-b border-rule align-top max-sm:grid max-sm:grid-cols-[2.75rem_minmax(0,1fr)_auto_auto] max-sm:items-baseline max-sm:gap-x-3 max-sm:gap-y-1 max-sm:py-2"
+              >
+                <td role="cell" className={`${bookingCell} max-sm:row-start-1`}>{b.localTime}</td>
+                <td role="cell" className={`${bookingCell} max-sm:row-start-1 sm:whitespace-nowrap`}>
                   <span className="font-medium">{b.guestName}</span>
-                  {b.isWalkIn && <span className="ml-2 text-s-xs text-muted">walk-in</span>}
+                  {/* An anonymous walk-in is already called "Walk-in"; the tag would only repeat it. */}
+                  {b.isWalkIn && !isUnnamedWalkIn(b) && <span className="ml-2 text-s-xs text-muted">walk-in</span>}
                   <span className="block text-s-xs text-muted">{b.reference}</span>
                 </td>
-                <td className="py-2 pr-3 text-right">{b.partySize}</td>
-                <td className="py-2 pr-3">{b.tables.join(' + ') || (b.area === 'counter' ? 'Counter' : '—')}</td>
-                <td className="py-2 pr-3 text-s-xs">
+                <td role="cell" className={`${bookingCell} text-right whitespace-nowrap max-sm:row-start-1`}>
+                  {b.partySize}
+                  {/* Without the column headers, a bare number on a phone needs its word. */}
+                  <span className="sm:sr-only">{b.partySize === 1 ? ' guest' : ' guests'}</span>
+                </td>
+                <td role="cell" className={`${bookingCell} max-sm:row-start-1`}>{b.tables.join(' + ') || (b.area === 'counter' ? 'Counter' : '—')}</td>
+                {/* On a phone the notes, then the status and actions, run under the guest's name. */}
+                <td role="cell" className={`${bookingCell} text-s-xs max-sm:col-start-2 max-sm:-col-end-1 max-sm:row-start-2 max-sm:empty:hidden`}>
                   {b.allergies.length > 0 && (
                     <span className="flex items-center gap-1 font-medium">
-                      <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" className="text-error" />
+                      <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" className="shrink-0 text-error" />
                       {`Allergy: ${b.allergies.join(', ')}`}
                     </span>
                   )}
@@ -134,8 +157,10 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
                   ))}
                   {!b.depositSettled && <span className="block text-muted">Deposit not paid</span>}
                 </td>
-                <td className="py-2 pr-3">{statusLabel[b.status]}</td>
-                <td className="py-2 text-right whitespace-nowrap">
+                <td role="cell" className={`${bookingCell} max-sm:col-start-2 max-sm:-col-end-1 max-sm:row-start-3 max-sm:self-center max-sm:justify-self-start`}>
+                  {statusLabel[b.status]}
+                </td>
+                <td role="cell" className="py-2 text-right whitespace-nowrap max-sm:col-start-2 max-sm:-col-end-1 max-sm:row-start-3 max-sm:justify-self-end max-sm:py-0">
                   {(actionsFor[b.status] ?? []).map((a, i) => (
                     <button
                       key={a.status}

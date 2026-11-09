@@ -37,6 +37,42 @@ export const parseAmount = (text: string) => (text.trim() === '' ? Number.NaN : 
 
 export const formatPercent = (value: number | null) => (value === null ? '—' : `${value.toFixed(1)}%`)
 
+/** Rounds half away from zero, as the API does (MidpointRounding.AwayFromZero). */
+const round = (value: number, places: number) => Math.sign(value) * Math.round(Math.abs(value) * 10 ** places + Number.EPSILON) / 10 ** places
+
+/**
+ * What one portion of these lines costs at today's prices, worked out as the API's Cost Book does:
+ * an Ingredient at its price over its yield, a Prep Recipe at its own lines' cost over what it
+ * makes, rounded to cents once at the end. An item without a price adds nothing and makes the cost
+ * incomplete, rather than counting as free.
+ */
+export function portionCost(lines: RecipeLine[], ingredients: Ingredient[], preps: PrepRecipe[]) {
+  let complete = true
+  const sum = (some: RecipeLine[], depth: number): number =>
+    some.reduce((total, line) => {
+      if (line.ingredientId) {
+        const ingredient = ingredients.find((i) => i.id === line.ingredientId)
+        if (!ingredient || ingredient.currentPrice === null) {
+          complete = false
+          return total
+        }
+        return total + (line.quantity * ingredient.currentPrice) / (ingredient.yieldPercent / 100)
+      }
+      const prep = preps.find((p) => p.id === line.prepRecipeId)
+      // Prep Recipes do not nest (the API refuses it); the depth only guards against a bad answer.
+      if (!prep || prep.outputQuantity <= 0 || depth > 2) {
+        complete = false
+        return total
+      }
+      return total + (line.quantity * sum(prep.lines, depth + 1)) / prep.outputQuantity
+    }, 0)
+  const cost = round(sum(lines, 0), 2)
+  return { cost, complete }
+}
+
+/** R2: cost over the net price, to one decimal; null without a price. */
+export const foodCostPercent = (cost: number, netPrice: number) => (netPrice > 0 ? round((cost / netPrice) * 100, 1) : null)
+
 export type CostReport = { on: string; dishes: DishCostRow[]; setMenus: SetMenuCostRow[] }
 
 export type MarginAlert = { kind: 'dish' | 'set-menu'; id: string; name: Localized; foodCostPercent: number; targetFoodCostPercent: number }

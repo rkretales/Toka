@@ -203,6 +203,12 @@ describe('staff menu editor', () => {
 
     const course = (n: number) => within(form).getByRole('group', { name: `Course ${n}` })
     expect(within(course(1)).getByLabelText('Dish')).toHaveValue('d1')
+    // Each course keeps to one line: its name folds away behind a toggle that reads it out.
+    const naming = within(course(1)).getByRole('button', { name: 'Course name: Sashimi · 向付' })
+    expect(naming).toHaveAttribute('aria-expanded', 'false')
+    expect(within(course(1)).queryByLabelText('Course name (English)')).not.toBeInTheDocument()
+    await user.click(naming)
+    expect(naming).toHaveAttribute('aria-expanded', 'true')
     expect(within(course(1)).getByLabelText('Course name (English)')).toHaveValue('Sashimi')
 
     // The sorbet moves to the front, a third course is added, then the sorbet's course is removed.
@@ -212,6 +218,7 @@ describe('staff menu editor', () => {
 
     await user.click(within(form).getByRole('button', { name: 'Add course' }))
     await user.selectOptions(within(course(3)).getByLabelText('Dish'), 'd3')
+    await user.click(within(course(3)).getByRole('button', { name: 'Add a course name' }))
     await user.type(within(course(3)).getByLabelText('Course name (English)'), 'Sweet')
     await user.type(within(course(3)).getByLabelText('Course name (Japanese)'), '水菓子')
     await user.click(within(course(1)).getByRole('button', { name: 'Remove course 1' }))
@@ -251,6 +258,7 @@ describe('staff menu editor', () => {
     await user.type(within(form).getByLabelText('Price per guest incl. VAT'), '165')
 
     const first = within(form).getByRole('group', { name: 'Course 1' })
+    await user.click(within(first).getByRole('button', { name: 'Add a course name' }))
     await user.type(within(first).getByLabelText('Course name (English)'), 'Sashimi')
     await user.click(within(form).getByRole('button', { name: 'Save set menu' }))
     expect(within(first).getByText('Choose the dish for this course.')).toBeInTheDocument()

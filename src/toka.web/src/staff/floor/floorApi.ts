@@ -1,8 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { api } from '../../app/api'
 import { subscribe } from '../../app/live'
 import type { Money } from '../../app/types'
+import type { Area } from '../../guest/booking/bookingApi'
 
 export type FloorStatus = 'pending-payment' | 'confirmed' | 'arrived' | 'seated' | 'completed' | 'cancelled' | 'no-show'
 
@@ -66,6 +67,22 @@ export type BillLine = { dishId: string | null; setMenuId: string | null; quanti
 
 export const useCloseBill = (bookingId: string) =>
   useFloorMutation((bill: { lines: BillLine[]; paymentMethod: 'card' | 'cash' }) => api<Bill>(`/api/staff/bookings/${bookingId}/bill`, { method: 'POST', body: bill }))
+
+/** The smallest party an Area takes, so asking whether it serves on a day never trips the party-size rule. */
+const smallestParty: Record<Area, number> = { 'dining-room': 1, counter: 1, 'tatami-room': 4 }
+
+/**
+ * Whether an Area serves on a date at all. The staff availability lists no times on a closed day,
+ * while a full day still lists its times, as taken. Until the answer for a new date or Area is in,
+ * the last answer stands, so a default chosen from it does not flicker.
+ */
+export const useServesOn = (area: Area, date: string) =>
+  useQuery({
+    queryKey: ['availability', area, date, smallestParty[area]],
+    queryFn: () => api<{ time: string }[]>(`/api/availability?date=${date}&area=${area}&partySize=${smallestParty[area]}`),
+    select: (offers) => offers.length > 0,
+    placeholderData: keepPreviousData,
+  })
 
 export const statusLabel: Record<FloorStatus, string> = {
   'pending-payment': 'Awaiting deposit',
