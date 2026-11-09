@@ -45,6 +45,10 @@ export function ManageBookingPage({ token }: { token: string }) {
   const [openedAt] = useState(() => Date.now())
   const [justBooked] = useState(() => takeJustBooked(token))
   // Opening the change form or the cancel question moves focus to it, so a keyboard or screen reader user lands there.
+  // Arriving from the booking form, focus lands on the heading that says it is booked.
+  useEffect(() => {
+    if (justBooked && booking.isSuccess) document.getElementById('manage-title')?.focus()
+  }, [justBooked, booking.isSuccess])
   useEffect(() => {
     if (mode === 'change') document.getElementById('change-title')?.focus()
     if (mode === 'cancel') document.getElementById('cancel-question')?.focus()
@@ -66,7 +70,7 @@ export function ManageBookingPage({ token }: { token: string }) {
   return (
     <section aria-labelledby="manage-title" className="grid grid-cols-12 gap-x-6 border-t border-rule pt-12 md:pt-16">
       <div className="col-span-12 md:col-span-3">
-        <h1 id="manage-title" className="font-serif text-g-2xl font-light">
+        <h1 id="manage-title" tabIndex={-1} className="font-serif text-g-2xl font-light">
           {justBooked && booking.data?.status === 'confirmed' ? t('manage.booked') : t('manage.title')}
         </h1>
       </div>
@@ -267,7 +271,7 @@ function ChangeForm({ token, booking, onDone }: { token: string; booking: Manage
         </p>
       )}
       <div className="flex gap-4">
-        <button type="submit" disabled={change.isPending || time === ''} className="rounded-sm bg-ink px-5 py-3 text-paper hover:opacity-90 disabled:opacity-60">
+        <button type="submit" disabled={change.isPending || time === ''} className="rounded-sm bg-shu px-5 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:bg-rule disabled:text-muted">
           {t('manage.save')}
         </button>
         <button type="button" onClick={onDone} className="py-3 underline underline-offset-4">

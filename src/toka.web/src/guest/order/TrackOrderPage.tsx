@@ -31,6 +31,7 @@ export function TrackOrderPage({ token }: { token: string }) {
     )
 
   const o = order.data
+  const finished = ['completed', 'rejected', 'cancelled', 'expired'].includes(o.status)
   const shownSteps = steps.filter((s) => o.method === 'delivery' || s !== 'out-for-delivery')
   const reached = shownSteps.indexOf(o.status)
 
@@ -40,8 +41,10 @@ export function TrackOrderPage({ token }: { token: string }) {
         <h1 id="track-title" className="font-serif text-g-2xl font-light">
           <WithReference text={(reference) => t('order.trackTitle', { reference })} reference={o.reference} />
         </h1>
-        <p className="mt-2 text-muted">{t('order.trackIntro')}</p>
-        <p className="tabular mt-6">{t('order.readyFor', { time: o.slotTime })}</p>
+        {!finished && <p className="mt-2 text-muted">{t('order.trackIntro')}</p>}
+        <p className="tabular mt-6">
+          {t('order.readyOn', { date: new Intl.DateTimeFormat(i18n.language === 'ja' ? 'ja-JP' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${o.date}T12:00:00`)), time: o.slotTime })}
+        </p>
         <p className="mt-1 text-muted">{o.method === 'delivery' && o.address ? t('order.deliveryTo', { address: o.address }) : t('order.pickup')}</p>
       </div>
       <div className="col-span-12 mt-8 md:col-span-6 md:mt-0">
@@ -58,6 +61,14 @@ export function TrackOrderPage({ token }: { token: string }) {
               </li>
             ))}
           </ol>
+        )}
+        {o.status === 'rejected' && (
+          <div className="mt-6 space-y-3">
+            <p className="max-w-prose">{t('order.rejectedNote')}</p>
+            <Link to="/order" className="inline-block rounded-sm border border-ink px-5 py-3 hover:bg-surface">
+              {t('order.orderAgain')}
+            </Link>
+          </div>
         )}
         {o.status === 'pending-payment' && o.paymentId && (
           <p className="mt-6">

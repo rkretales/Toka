@@ -62,6 +62,9 @@ export function StaffLayout() {
 
   return (
     <div data-region="staff" className="min-h-dvh bg-paper text-s-base text-ink lg:grid lg:grid-cols-[13rem_1fr]">
+      <a href="#staff-main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-sm focus:bg-paper focus:px-3 focus:py-2">
+        Skip to content
+      </a>
       {/* A sidebar from lg up; below that a bar whose button unfolds the screens. */}
       <nav aria-label="Staff" className="border-b border-rule bg-surface px-3 py-1 lg:border-r lg:border-b-0 lg:py-4">
         <div className="flex items-center justify-between">
@@ -105,7 +108,7 @@ export function StaffLayout() {
             <LogOut size={18} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </header>
-        <main className="min-w-0 flex-1 p-4">
+        <main id="staff-main" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none">
           <Outlet />
         </main>
       </div>

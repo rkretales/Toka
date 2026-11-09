@@ -17,7 +17,7 @@
     "rooms": {
       "title": "Three ways to dine",
       "diningTitle": "The dining room",
-      "diningBody": "Seasonal kaiseki in five or eight courses, or dishes from the à la carte list. Tables for two to six.",
+      "diningBody": "Seasonal kaiseki in five or eight courses, or dishes from the à la carte list. Tables for one to six.",
       "diningPrice": "Kaiseki from €95",
       "counterTitle": "The counter",
       "counterBody": "Eight seats facing the chef. Omakase at two seatings, 18:00 and 20:45, Tuesday to Sunday.",
@@ -57,7 +57,8 @@
     "error": "The menu could not be loaded. Please try again shortly.",
     "allergenNote": "Allergens are declared for every dish. Tell us about allergies when you book; the kitchen will adapt what it can.",
     "soldOut": "Sold out today",
-    "filterToggle": "Leave out allergens"
+    "filterToggle": "Leave out allergens",
+    "setMenusHidden": "The set menus are left out: each includes {{list}}. The kitchen can adapt a set menu; tell us when you book."
   },
   "allergen": {
     "gluten": "Gluten",
@@ -164,7 +165,15 @@
     },
     "notFound": "This payment link is not valid. Check the link in your email, or write to reservations@toka.test.",
     "forOrder": "{{method}} on {{date}}, {{time}}",
-    "forEvent": "{{date}}, {{time}}, {{guests}} guests"
+    "forEvent": "{{date}}, {{time}}, {{guests}} guests",
+    "expiredFor": {
+      "booking-deposit": "The deposit was not paid in time, so the booking was released. Please book again.",
+      "order": "The order was not paid in time, so it was not placed. Please order again.",
+      "catering-deposit": "This payment request has expired. Write to us and we will send a new one.",
+      "catering-balance": "This payment request has expired. Write to us and we will send a new one."
+    },
+    "refundUntil": "Cancel before {{when}} and the deposit is refunded in full; after that it is kept.",
+    "noRefund": "This booking is less than 48 hours away, so the deposit is not refundable."
   },
   "manage": {
     "title": "Your booking",
@@ -270,7 +279,12 @@
     "notFound": "This order link is not valid. Check the link in your email, or write to reservations@toka.test.",
     "deliveryTo": "Delivery to {{address}}",
     "pickup": "Takeaway, collected from Tōka, Lantern Lane 1",
-    "now": "now"
+    "now": "now",
+    "totalBeforeDelivery": "Total before delivery",
+    "opensAt": "Ordering opens {{when}} at 17:00",
+    "readyOn": "For {{date}}, {{time}}",
+    "rejectedNote": "The kitchen could not take this order and it has been refunded in full. We are sorry.",
+    "orderAgain": "Order again"
   },
   "catering": {
     "title": "Catering",

@@ -237,7 +237,7 @@ export function OrderPage() {
                 <dd>{method !== 'delivery' ? '—' : !postcodeKnown ? t('order.feeByPostcode') : basket.deliveryFee.amount === 0 ? t('order.free') : formatMoney(basket.deliveryFee, language)}</dd>
               </div>
               <div className="flex justify-between py-2 font-medium">
-                <dt>{t('order.total')}</dt>
+                <dt>{method === 'delivery' && !postcodeKnown ? t('order.totalBeforeDelivery') : t('order.total')}</dt>
                 <dd data-total>{formatMoney(basket.total, language)}</dd>
               </div>
             </dl>
@@ -343,7 +343,9 @@ export function OrderPage() {
               )
             )}
             <button type="submit" disabled={submit.isPending || closed} aria-describedby={closed ? 'closed-title' : undefined} className="w-full rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:bg-rule disabled:text-muted">
-              {t('order.submit', { amount: basket ? formatMoney(basket.total, language) : money(0) })}
+              {closed && restaurant.data
+                ? t('order.opensAt', { when: nextOpening(date, nowIn(restaurant.data.timeZone), language, t) })
+                : t('order.submit', { amount: basket ? formatMoney(basket.total, language) : money(0) })}
             </button>
           </div>
         </form>

@@ -53,12 +53,12 @@ export function TodayPage() {
         )}
       </div>
       <Service date={today} frontOfHouse={frontOfHouse} />
-      <div className="grid gap-8 lg:grid-cols-2">
+      <div className="grid gap-8 lg:grid-cols-2 lg:[&>*:only-child]:col-span-2">
         {frontOfHouse && <ComingNext date={today} now={nowIn(timeZone)} />}
         <Allergies date={today} />
       </div>
       {can('Manager', 'Kitchen') && (
-        <div className="grid gap-8 lg:grid-cols-2">
+        <div className="grid gap-8 lg:grid-cols-2 lg:[&>*:only-child]:col-span-2">
           {can('Manager', 'Kitchen') && <Orders date={today} />}
           {can('Manager') && <Catering today={today} />}
         </div>

@@ -36,6 +36,11 @@ export function MenuPage() {
 
       <AllergenFilter excluded={excluded} onToggle={toggle} hiddenCount={hiddenCount} />
 
+      {visibleSetMenus.length === 0 && setMenus.length > 0 && (
+        <p className="mt-16 max-w-prose text-muted">
+          {t('menu.setMenusHidden', { list: [...new Set(setMenus.flatMap((s) => s.allergens).filter((a) => excluded.has(a)))].map((a) => t(`allergen.${a}`).toLowerCase()).join(', ') })}
+        </p>
+      )}
       {visibleSetMenus.length > 0 && (
         <section aria-labelledby="set-menus-title" className="mt-16 grid grid-cols-12 gap-x-6">
           <h2 id="set-menus-title" className="col-span-12 font-serif text-g-xl md:col-span-3">

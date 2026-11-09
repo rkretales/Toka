@@ -160,6 +160,14 @@
   :lang(ja) {
     line-height: 1.9;
     letter-spacing: 0;
+    /* Break between phrases, never inside a word (くださ／い), and keep the strict Japanese line rules. */
+    word-break: auto-phrase;
+    line-break: strict;
+  }
+
+  /* A field focused for an error scrolls into view with its label, not flush to the top edge. */
+  [data-field] {
+    scroll-margin-top: 5rem;
   }
 
   /* Headings break where a reader would: balanced lines, and in Japanese at phrase boundaries. */

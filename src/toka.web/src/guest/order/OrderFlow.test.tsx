@@ -121,8 +121,9 @@ describe('online ordering', () => {
       expect(closed).toHaveTextContent('Orders open tomorrow from 17:00')
       await user.click(screen.getByRole('button', { name: 'Add Salmon and roe bento' }))
       expect(await screen.findByText('€52.00', { selector: '[data-total]' })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /Order and pay/ })).toBeDisabled()
-      expect(screen.getByRole('button', { name: /Order and pay/ })).toHaveAccessibleDescription(/We are not taking orders right now/)
+      // The button says when ordering opens rather than offering to pay now.
+      expect(screen.getByRole('button', { name: 'Ordering opens tomorrow at 17:00' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Ordering opens tomorrow at 17:00' })).toHaveAccessibleDescription(/We are not taking orders right now/)
     } finally {
       vi.useRealTimers()
     }

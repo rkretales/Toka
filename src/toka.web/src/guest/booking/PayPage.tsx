@@ -16,7 +16,7 @@ export function PayPage({ paymentId, returnTo }: { paymentId: string; returnTo?:
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [method, setMethod] = useState<'card' | 'pay-by-bank' | ''>('')
+  const [method, setMethod] = useState<'card' | 'pay-by-bank' | ''>('card')
   const payment = useQuery({ queryKey: ['payment', paymentId], queryFn: () => api<PaymentView>(`/api/payments/${paymentId}`) })
   const approve = useMutation({ mutationFn: () => api<PaymentView>(`/api/payments/${paymentId}/approve`, { method: 'POST', body: { method } }) })
   const decline = useMutation({ mutationFn: () => api<PaymentView>(`/api/payments/${paymentId}/decline`, { method: 'POST' }) })
@@ -60,6 +60,8 @@ export function PayPage({ paymentId, returnTo }: { paymentId: string; returnTo?:
         // Opened from the guest's own flow it goes back there; opened from an email it says so here.
         queryClient.setQueryData(['payment', paymentId], paid)
         goBack()
+        // Staying here, the page now says it is paid: focus goes to that heading, not to the vanished button.
+        requestAnimationFrame(() => document.getElementById('pay-title')?.focus())
       },
     })
   }
@@ -91,7 +93,7 @@ export function PayPage({ paymentId, returnTo }: { paymentId: string; returnTo?:
           </div>
         ) : expired ? (
           <div className="mt-8 space-y-4">
-            <p className="text-muted">{t('pay.expired')}</p>
+            <p className="text-muted">{t(`pay.expiredFor.${p.purpose ?? 'booking-deposit'}`)}</p>
             {p.purpose === 'booking-deposit' || p.purpose === 'order' ? (
               <Link to={p.purpose === 'order' ? '/order' : '/book'} className="inline-block rounded-sm bg-shu px-5 py-3 text-shu-fg hover:opacity-90">
                 {t(`pay.startAgain.${p.purpose}`)}
@@ -139,6 +141,8 @@ export function PayPage({ paymentId, returnTo }: { paymentId: string; returnTo?:
 /** What the payment is for, from the server, so it reads the same however the page was opened. */
 function Summary({ payment }: { payment: PaymentView }) {
   const { t, i18n } = useTranslation()
+  // When the page opened, for judging the refund deadline.
+  const [openedAt] = useState(() => Date.now())
   const what = payment.for
   if (!what) return null
   const japanese = i18n.language === 'ja'
@@ -149,7 +153,13 @@ function Summary({ payment }: { payment: PaymentView }) {
         <>
           <p>{japanese ? `${date} ${what.time}` : `${date}, ${what.time}`}</p>
           {what.area && what.partySize && <p className="text-muted">{`${t(`book.areas.${what.area}.name`)}${japanese ? '・' : ', '}${t('manage.party', { count: what.partySize })}`}</p>}
-          <p className="mt-3 text-g-sm text-muted">{t('pay.refundRule')}</p>
+          <p className="mt-3 text-g-sm text-muted">
+            {!what.refundableUntil
+              ? t('pay.refundRule')
+              : new Date(what.refundableUntil).getTime() > openedAt
+                ? t('pay.refundUntil', { when: new Intl.DateTimeFormat(japanese ? 'ja-JP' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(what.refundableUntil)) })
+                : t('pay.noRefund')}
+          </p>
         </>
       ) : payment.purpose === 'order' ? (
         <p>{t('pay.forOrder', { method: t(`order.${what.method ?? 'takeaway'}`), date, time: what.time })}</p>
