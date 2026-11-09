@@ -121,8 +121,9 @@
   --color-warning: var(--warning);
   --color-error: var(--error);
 
-  --font-serif: 'Spectral', 'Shippori Mincho', serif;
-  --font-sans: 'IBM Plex Sans', 'IBM Plex Sans JP', sans-serif;
+  /* The system Mincho and Gothic stand in for the Japanese faces until those load. */
+  --font-serif: 'Spectral', 'Shippori Mincho', 'Yu Mincho', 'Hiragino Mincho ProN', serif;
+  --font-sans: 'IBM Plex Sans', 'IBM Plex Sans JP', 'Yu Gothic', 'Hiragino Sans', sans-serif;
 
   /* Guest scale: 17px base, ratio 1.333. */
   --text-g-sm: 0.75rem;

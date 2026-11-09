@@ -59,6 +59,44 @@ public sealed class DemoScenarioTests(TokaApiFactory api) : IClassFixture<TokaAp
     }
 
     [Fact]
+    public async Task Paid_scenarios_have_payments_behind_them_so_refunds_work()
+    {
+        var demo = await ScenarioApiAsync();
+        var manager = await demo.CreateStaffClientAsync(StaffRole.Manager);
+        var guide = (await manager.PostAsync("/api/staff/demo/scenarios/reset", null, Ct)).Content;
+        var scenarios = (await guide.ReadFromJsonAsync<List<ScenarioBody>>(Ct))!;
+
+        // The counter booking's deposit comes back when the guest cancels well before the lock.
+        var counter = scenarios.Single(s => s.Group == "Bookings" && s.Title.StartsWith("Confirmed: counter", StringComparison.Ordinal));
+        var cancelled = await demo.CreateApiClient().DeleteAsync(ApiPathFor(counter.Path), Ct);
+        cancelled.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await cancelled.Content.ReadFromJsonAsync<CancelBody>(Ct))!.Refunded.Amount.ShouldBe(100m);
+
+        // A placed order rejected by the kitchen is refunded in full.
+        var placed = scenarios.Single(s => s.Group == "Orders" && s.Title.StartsWith("Placed", StringComparison.Ordinal));
+        var orders = (await manager.GetFromJsonAsync<List<KitchenOrderBody>>("/api/staff/kitchen/orders?date=2026-11-03", Ct))!;
+        var order = orders.Single(o => o.Reference == placed.Reference);
+        (await manager.PostAsJsonAsync($"/api/staff/orders/{order.Id}/status", new { status = "rejected" }, Ct)).EnsureSuccessStatusCode();
+        await using var scope = demo.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TokaDbContext>();
+        var payment = await db.Payments.SingleAsync(p => p.SubjectId == order.Id, Ct);
+        payment.RefundedAmount.ShouldBe(payment.Amount);
+    }
+
+    [Fact]
+    public async Task Two_resets_at_once_both_succeed()
+    {
+        var demo = await ScenarioApiAsync();
+        var manager = await demo.CreateStaffClientAsync(StaffRole.Manager);
+
+        var resets = await Task.WhenAll(
+            manager.PostAsync("/api/staff/demo/scenarios/reset", null, Ct),
+            manager.PostAsync("/api/staff/demo/scenarios/reset", null, Ct));
+
+        resets.ShouldAllBe(r => r.StatusCode == HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task Without_the_scenarios_switch_there_is_no_guide()
     {
         var manager = await api.CreateStaffClientAsync(StaffRole.Manager);
@@ -93,6 +131,12 @@ public sealed class DemoScenarioTests(TokaApiFactory api) : IClassFixture<TokaAp
     private sealed record ScenarioBody(string Group, string Title, string Detail, string Reference, string Path);
 
     private sealed record FloorBody(List<FloorBookingBody> Bookings);
+
+    private sealed record MoneyAmount(decimal Amount);
+
+    private sealed record CancelBody(string Status, MoneyAmount Refunded);
+
+    private sealed record KitchenOrderBody(Guid Id, string Reference);
 
     private sealed record FloorBookingBody(Guid Id, string Reference);
 }

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using NpgsqlTypes;
@@ -26,6 +27,21 @@ public sealed record Scenario(string Group, string Title, string Detail, string 
 public sealed class DemoScenarios(TokaDbContext db, RestaurantClock clock, RestaurantSettingsReader settings, TimeProvider time, IDataProtectionProvider protection)
 {
     public const string MarkerReference = "TK-TEST01";
+
+    /// <summary>
+    /// A scenario's reference. Generated references never contain 0 or 1, so TEST followed by two
+    /// digits starting 0 or 1 cannot be a real Booking, Order or Event.
+    /// </summary>
+    public const string ReferencePattern = "^T[KOC]-TEST[01][0-9]$";
+
+    /// <summary>Serialises resets, so a sweep and a Testing page that both find the scenarios missing do not collide.</summary>
+    private const long ResetLock = 0x746f6b61_64656d6f; // "tokademo"
+
+    /// <summary>
+    /// A held deposit or order payment waits this long instead of the real 10–15 minutes, so the
+    /// "awaiting payment" scenarios can still be tried later in the day.
+    /// </summary>
+    private static readonly TimeSpan HeldPaymentFor = TimeSpan.FromDays(1);
     private const string EmailDomain = "test.example.com";
 
     private readonly IDataProtector _manageLinks = protection.CreateProtector("Toka.ManageLinks");
@@ -40,8 +56,11 @@ public sealed class DemoScenarios(TokaDbContext db, RestaurantClock clock, Resta
         return await db.Bookings.AnyAsync(b => b.Reference == MarkerReference && b.StartsAt >= dayStart && b.StartsAt < dayStart.AddDays(1), ct);
     }
 
-    /// <summary>Removes every scenario row and writes them again for today; returns the guide.</summary>
-    public async Task<IReadOnlyList<Scenario>> ResetAsync(CancellationToken ct)
+    /// <summary>
+    /// Removes every scenario row and writes them again for today; returns the guide. Without
+    /// <paramref name="force"/> it only writes when today's scenarios are missing.
+    /// </summary>
+    public async Task<IReadOnlyList<Scenario>> ResetAsync(CancellationToken ct, bool force = true)
     {
         var now = time.GetUtcNow();
         var today = await clock.TodayAsync(ct);
@@ -51,6 +70,12 @@ public sealed class DemoScenarios(TokaDbContext db, RestaurantClock clock, Resta
 
         await db.InTransactionAsync(async (_, cancellation) =>
         {
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({ResetLock})", cancellation);
+            if (!force && await AreCurrentAsync(cancellation))
+            {
+                return true; // another reset got here first
+            }
+
             await RemoveAsync(cancellation);
             db.ChangeTracker.Clear();
             var writer = new Writer(this, db, menu, now, today, zone, currency);
@@ -67,12 +92,12 @@ public sealed class DemoScenarios(TokaDbContext db, RestaurantClock clock, Resta
     {
         if (!await AreCurrentAsync(ct))
         {
-            return await ResetAsync(ct);
+            return await ResetAsync(ct, force: false);
         }
 
-        var bookings = await db.Bookings.AsNoTracking().Where(b => b.Reference.StartsWith("TK-TEST")).OrderBy(b => b.Reference).ToListAsync(ct);
-        var orders = await db.Orders.AsNoTracking().Where(o => o.Reference.StartsWith("TO-TEST")).OrderBy(o => o.Reference).ToListAsync(ct);
-        var events = await db.CateringEvents.AsNoTracking().Where(e => e.Reference.StartsWith("TC-TEST")).OrderBy(e => e.Reference).ToListAsync(ct);
+        var bookings = await db.Bookings.AsNoTracking().Where(b => Regex.IsMatch(b.Reference, ReferencePattern)).OrderBy(b => b.Reference).ToListAsync(ct);
+        var orders = await db.Orders.AsNoTracking().Where(o => Regex.IsMatch(o.Reference, ReferencePattern)).OrderBy(o => o.Reference).ToListAsync(ct);
+        var events = await db.CateringEvents.AsNoTracking().Where(e => Regex.IsMatch(e.Reference, ReferencePattern)).OrderBy(e => e.Reference).ToListAsync(ct);
         var zone = await clock.TimeZoneAsync(ct);
         var today = await clock.TodayAsync(ct);
 
@@ -97,14 +122,14 @@ public sealed class DemoScenarios(TokaDbContext db, RestaurantClock clock, Resta
         await db.Database.ExecuteSqlRawAsync(
             """
             DELETE FROM payments WHERE subject_id IN (
-                SELECT id FROM bookings WHERE reference LIKE 'TK-TEST%'
-                UNION SELECT id FROM orders WHERE reference LIKE 'TO-TEST%'
-                UNION SELECT id FROM catering_events WHERE reference LIKE 'TC-TEST%');
-            DELETE FROM bills WHERE booking_id IN (SELECT id FROM bookings WHERE reference LIKE 'TK-TEST%');
-            DELETE FROM booking_assignments WHERE booking_id IN (SELECT id FROM bookings WHERE reference LIKE 'TK-TEST%');
-            DELETE FROM bookings WHERE reference LIKE 'TK-TEST%';
-            DELETE FROM orders WHERE reference LIKE 'TO-TEST%';
-            DELETE FROM catering_events WHERE reference LIKE 'TC-TEST%';
+                SELECT id FROM bookings WHERE reference ~ '^TK-TEST[01][0-9]$'
+                UNION SELECT id FROM orders WHERE reference ~ '^TO-TEST[01][0-9]$'
+                UNION SELECT id FROM catering_events WHERE reference ~ '^TC-TEST[01][0-9]$');
+            DELETE FROM bills WHERE booking_id IN (SELECT id FROM bookings WHERE reference ~ '^TK-TEST[01][0-9]$');
+            DELETE FROM booking_assignments WHERE booking_id IN (SELECT id FROM bookings WHERE reference ~ '^TK-TEST[01][0-9]$');
+            DELETE FROM bookings WHERE reference ~ '^TK-TEST[01][0-9]$';
+            DELETE FROM orders WHERE reference ~ '^TO-TEST[01][0-9]$';
+            DELETE FROM catering_events WHERE reference ~ '^TC-TEST[01][0-9]$';
             DELETE FROM waitlist_entries WHERE email LIKE '%@test.example.com';
             """,
             ct);
@@ -147,6 +172,7 @@ public sealed class DemoScenarios(TokaDbContext db, RestaurantClock clock, Resta
     private sealed class Writer(DemoScenarios owner, TokaDbContext _db, DemoMenu menu, DateTimeOffset now, DateOnly today, TimeZoneInfo zone, string currency)
     {
         private List<(Guid Resource, DateTimeOffset From, DateTimeOffset To)> _taken = [];
+        private Dictionary<DateTimeOffset, int> _counterSeats = [];
         private int _booking;
         private int _order;
         private int _event;
@@ -157,12 +183,18 @@ public sealed class DemoScenarios(TokaDbContext db, RestaurantClock clock, Resta
             var closed = await _db.Closures.AsNoTracking().Where(c => c.Date > today && c.Date <= today.AddDays(14)).Select(c => c.Date).ToListAsync(ct);
             var nextOpen = Enumerable.Range(1, 14).Select(today.AddDays).First(d => d.DayOfWeek != DayOfWeek.Monday && !closed.Contains(d));
             var from = Availability.ToInstant(today, TimeOnly.MinValue, zone);
-            var to = Availability.ToInstant(nextOpen.AddDays(1), TimeOnly.MinValue, zone);
+            var to = Availability.ToInstant(nextOpen.AddDays(8), TimeOnly.MinValue, zone);
             _taken = (await _db.BookingAssignments.AsNoTracking()
                     .Where(a => a.Occupied.LowerBound < to.UtcDateTime && a.Occupied.UpperBound > from.UtcDateTime)
                     .Select(a => new { a.ResourceId, a.Occupied }).ToListAsync(ct))
                 .Select(a => (a.ResourceId, new DateTimeOffset(a.Occupied.LowerBound, TimeSpan.Zero), new DateTimeOffset(a.Occupied.UpperBound, TimeSpan.Zero)))
                 .ToList();
+
+            // The history may already fill a Counter Seating; a scenario only takes seats that are left.
+            _counterSeats = (await _db.Bookings.AsNoTracking()
+                    .Where(b => b.Area == Area.Counter && b.StartsAt >= from && b.StartsAt < to && b.Status != BookingStatus.Cancelled && b.Status != BookingStatus.Lapsed)
+                    .Select(b => new { b.StartsAt, b.PartySize }).ToListAsync(ct))
+                .GroupBy(b => b.StartsAt).ToDictionary(g => g.Key, g => g.Sum(b => b.PartySize));
 
             TodaysService();
             Upcoming(nextOpen);
@@ -192,15 +224,26 @@ public sealed class DemoScenarios(TokaDbContext db, RestaurantClock clock, Resta
         private void Upcoming(DateOnly day)
         {
             AddBooking(day, new(19, 0), Area.DiningRoom, 2, BookingStatus.Confirmed, "Elena Novak");
-            AddBooking(day, new(20, 45), Area.Counter, 2, BookingStatus.Confirmed, "Rafael Silva");
+            // A week further on, so cancelling it is before the Deposit Lock and shows the refund.
+            AddBooking(day.AddDays(7), new(20, 45), Area.Counter, 2, BookingStatus.Confirmed, "Rafael Silva");
             AddBooking(day, new(19, 0), Area.TatamiRoom, 6, BookingStatus.PendingPayment, "Yui Suzuki");
             AddBooking(day, new(19, 30), Area.DiningRoom, 4, BookingStatus.Cancelled, "Marta Horvat");
         }
 
-        private Booking AddBooking(DateOnly day, TimeOnly at, Area area, int party, BookingStatus status, string name, bool bill = false, string occasion = "",
+        private void AddBooking(DateOnly day, TimeOnly at, Area area, int party, BookingStatus status, string name, bool bill = false, string occasion = "",
             Allergens allergies = Allergens.None, string dietary = "", string seating = "", bool walkIn = false)
         {
             var startsAt = Availability.ToInstant(day, at, zone);
+            if (area == Area.Counter && status != BookingStatus.Cancelled)
+            {
+                if (_counterSeats.GetValueOrDefault(startsAt) + party > CounterSeating.Seats)
+                {
+                    return;
+                }
+
+                _counterSeats[startsAt] = _counterSeats.GetValueOrDefault(startsAt) + party;
+            }
+
             var length = area switch { Area.TatamiRoom => TimeSpan.FromHours(3), Area.Counter => TimeSpan.FromHours(2.5), _ => at.Hour < 16 ? TimeSpan.FromHours(2) : TimeSpan.FromHours(2.5) };
             var deposit = DepositPolicy.For(area, party);
             var token = $"test-booking-{++_booking:00}";
@@ -230,9 +273,13 @@ public sealed class DemoScenarios(TokaDbContext db, RestaurantClock clock, Resta
 
             if (status == BookingStatus.PendingPayment)
             {
-                var payment = AddPayment(PaymentPurpose.BookingDeposit, booking.Id, deposit, $"Deposit for {booking.Reference}");
-                booking.DepositPaymentId = payment.Id;
-                booking.PaymentDueBy = now + BookingMaker.PaymentWindow;
+                booking.DepositPaymentId = AddPayment(PaymentPurpose.BookingDeposit, booking.Id, deposit, $"Deposit for {booking.Reference}").Id;
+                booking.PaymentDueBy = now + HeldPaymentFor;
+            }
+            else if (deposit > 0)
+            {
+                // Paid, as the guest would have: a refund on cancelling finds this payment.
+                booking.DepositPaymentId = AddPayment(PaymentPurpose.BookingDeposit, booking.Id, deposit, $"Deposit for {booking.Reference}", paid: true).Id;
             }
 
             _db.Bookings.Add(booking);
@@ -248,8 +295,6 @@ public sealed class DemoScenarios(TokaDbContext db, RestaurantClock clock, Resta
                 closed.AddLines(lines);
                 _db.Bills.Add(closed);
             }
-
-            return booking;
         }
 
         private void Assign(Booking booking)
@@ -331,7 +376,13 @@ public sealed class DemoScenarios(TokaDbContext db, RestaurantClock clock, Resta
             if (status == OrderStatus.PendingPayment)
             {
                 order.PaymentId = AddPayment(PaymentPurpose.Order, order.Id, order.Gross, $"Order {order.Reference}").Id;
-                order.PaymentDueBy = now + OrderTaker.PaymentWindow;
+                order.PaymentDueBy = now + HeldPaymentFor;
+            }
+            else
+            {
+                // Paid online; a rejected order has had its refund, as the kitchen's rejection gives.
+                order.PaymentId = AddPayment(PaymentPurpose.Order, order.Id, order.Gross, $"Order {order.Reference}", paid: true,
+                    refunded: status == OrderStatus.Rejected ? order.Gross : 0m).Id;
             }
 
             _db.Orders.Add(order);
@@ -406,14 +457,37 @@ public sealed class DemoScenarios(TokaDbContext db, RestaurantClock clock, Resta
                     e.CancelledAt = now.AddDays(-1);
                     e.Refunded = CateringRules.CancellationRefund(deposit, 0m, startsAt, e.CancelledAt.Value);
                 }
+
+                // The payments behind what is paid, so a cancellation or refund finds them.
+                if (e.DepositPaid > 0)
+                {
+                    e.DepositPaymentId = AddPayment(PaymentPurpose.CateringDeposit, e.Id, e.DepositPaid, $"Deposit for {e.Reference}", paid: true, refunded: e.Refunded).Id;
+                }
+
+                if (e.BalancePaid > 0)
+                {
+                    e.BalancePaymentId = AddPayment(PaymentPurpose.CateringBalance, e.Id, e.BalancePaid, $"Balance for {e.Reference}", paid: true).Id;
+                }
             }
 
             _db.CateringEvents.Add(e);
         }
 
-        private Payment AddPayment(PaymentPurpose purpose, Guid subject, decimal amount, string description)
+        private Payment AddPayment(PaymentPurpose purpose, Guid subject, decimal amount, string description, bool paid = false, decimal refunded = 0m)
         {
-            var payment = new Payment { Purpose = purpose, SubjectId = subject, Amount = amount, Currency = currency, Description = description, Status = PaymentStatus.Pending, CreatedAt = now };
+            var payment = new Payment
+            {
+                Purpose = purpose,
+                SubjectId = subject,
+                Amount = amount,
+                Currency = currency,
+                Description = description,
+                Status = paid ? PaymentStatus.Approved : PaymentStatus.Pending,
+                Method = paid ? "card" : null,
+                RefundedAmount = refunded,
+                CreatedAt = paid ? now.AddDays(-3) : now,
+                CompletedAt = paid ? now.AddDays(-3) : null,
+            };
             _db.Payments.Add(payment);
             return payment;
         }

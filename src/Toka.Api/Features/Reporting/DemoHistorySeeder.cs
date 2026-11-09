@@ -1,5 +1,7 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Toka.Api.Features.Costing;
+using Toka.Api.Features.Demo;
 using Toka.Api.Features.Menu;
 using Toka.Api.Features.Sales;
 using Toka.Api.Platform.Data;
@@ -22,8 +24,12 @@ public static class DemoHistorySeeder
 
     public static async Task SeedAsync(TokaDbContext db, DateTimeOffset now, CancellationToken ct)
     {
-        var hasTrading = await db.Bookings.AnyAsync(ct) || await db.Orders.AnyAsync(ct);
-        var newestBill = await db.Bills.MaxAsync(b => (DateTimeOffset?)b.ClosedAt, ct);
+        // Hand-testing scenarios (Demo:Scenarios) are rewritten daily; only the history's own rows say how old it is.
+        var hasTrading = await db.Bookings.AnyAsync(b => !Regex.IsMatch(b.Reference, DemoScenarios.ReferencePattern), ct)
+            || await db.Orders.AnyAsync(o => !Regex.IsMatch(o.Reference, DemoScenarios.ReferencePattern), ct);
+        var newestBill = await db.Bills
+            .Where(bill => db.Bookings.Any(b => b.Id == bill.BookingId && !Regex.IsMatch(b.Reference, DemoScenarios.ReferencePattern)))
+            .MaxAsync(b => (DateTimeOffset?)b.ClosedAt, ct);
         // Trading without any Bill is not the demo's own history: leave it alone.
         if (hasTrading && (newestBill is null || newestBill > now - StaleAfter))
         {

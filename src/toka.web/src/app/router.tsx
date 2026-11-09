@@ -46,9 +46,13 @@ const staffRoute = createRoute({
   // Who is signed in, and the restaurant's time zone, are asked for alongside the layout's code
   // rather than after it. Prefetching never throws; the layout shows any failure.
   loader: async ({ context: { queryClient } }) => {
-    const [{ staffMemberQuery }, { restaurantQuery }] = await Promise.all([import('../staff/auth'), import('../guest/booking/bookingApi')])
-    void queryClient.prefetchQuery(staffMemberQuery)
-    void queryClient.prefetchQuery(restaurantQuery)
+    try {
+      const [{ staffMemberQuery }, { restaurantQuery }] = await Promise.all([import('../staff/auth'), import('../guest/booking/bookingApi')])
+      void queryClient.prefetchQuery(staffMemberQuery)
+      void queryClient.prefetchQuery(restaurantQuery)
+    } catch {
+      // A chunk gone after a deploy: the page loads its own data instead.
+    }
   },
   component: lazyRouteComponent(() => import('../staff/StaffLayout'), 'StaffLayout'),
 })
@@ -83,12 +87,16 @@ const floorRoute = createRoute({
   loaderDeps: ({ search }) => ({ date: search.date }),
   // The day's bookings and waitlist load with the page's code, and on hovering the nav link.
   loader: async ({ context: { queryClient }, deps }) => {
-    const [{ floorQueries }, { restaurantQuery }, { todayIn }] = await Promise.all([import('../staff/floor/floorApi'), import('../guest/booking/bookingApi'), import('./format')])
-    const date = deps.date ?? (await queryClient.ensureQueryData(restaurantQuery).then((r) => todayIn(r.timeZone)).catch(() => undefined))
-    if (!date) return
-    const queries = floorQueries(date)
-    void queryClient.prefetchQuery(queries.day)
-    void queryClient.prefetchQuery(queries.waitlist)
+    try {
+      const [{ floorQueries }, { restaurantQuery }, { todayIn }] = await Promise.all([import('../staff/floor/floorApi'), import('../guest/booking/bookingApi'), import('./format')])
+      const date = deps.date ?? (await queryClient.ensureQueryData(restaurantQuery).then((r) => todayIn(r.timeZone)).catch(() => undefined))
+      if (!date) return
+      const queries = floorQueries(date)
+      void queryClient.prefetchQuery(queries.day)
+      void queryClient.prefetchQuery(queries.waitlist)
+    } catch {
+      // As above: the page loads its own data.
+    }
   },
   component: lazyRouteComponent(() => import('../staff/floor/FloorRoute'), 'FloorRoute'),
 })

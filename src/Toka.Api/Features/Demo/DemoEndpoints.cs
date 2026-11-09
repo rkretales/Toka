@@ -40,5 +40,5 @@ public static class DemoEndpoints
 public sealed class DemoScenarioSweep(DemoScenarios scenarios) : ISweep
 {
     public async Task<int> SweepAsync(DateTimeOffset now, CancellationToken ct) =>
-        await scenarios.AreCurrentAsync(ct) ? 0 : (await scenarios.ResetAsync(ct)).Count;
+        await scenarios.AreCurrentAsync(ct) ? 0 : (await scenarios.ResetAsync(ct, force: false)).Count;
 }
