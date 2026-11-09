@@ -1,6 +1,5 @@
 import { CircleAlert, Clock, Phone, UserCheck } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { ApiProblem } from '../../app/api'
 import { formatMoney } from '../../app/format'
 import { BillForm } from './BillForm'
 import { FloorPlan } from './FloorPlan'
@@ -9,6 +8,7 @@ import { Sheet } from './Sheet'
 import { statusLabel, useFloor, useSetStatus, useWaitlistStatus, useWalkIn, type FloorBooking, type FloorStatus, type WaitlistEntry } from './floorApi'
 import { staffProblem } from '../ui/problems'
 import { useOpenDays } from '../../guest/booking/bookingApi'
+import { ActionAlert } from '../ui/ActionAlert'
 import { DateInput, FormAlert } from '../ui/fields'
 
 /** The likely next step first; it is the one outlined button, the others are quieter. */
@@ -53,7 +53,9 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
 
   const bookings = day.data.bookings.filter((b) => b.status !== 'cancelled')
   const covers = bookings.filter((b) => b.status !== 'no-show').reduce((sum, b) => sum + b.partySize, 0)
-  const failure = setStatus.error instanceof ApiProblem ? setStatus.error.title : null
+  // A failed row action names the party and what was tried, pinned where the host is looking.
+  const failedOn = setStatus.variables && bookings.find((b) => b.id === setStatus.variables.id)
+  const failedAs = setStatus.variables && Object.values(actionsFor).flat().find((a) => a.status === setStatus.variables.status)
   const waiting = (waitlist.data ?? []).filter((w) => w.status === 'waiting' || w.status === 'contacted')
   const tool = 'inline-flex h-8 items-center gap-1.5 rounded-sm border border-rule px-3 text-s-xs font-medium hover:bg-surface'
 
@@ -96,12 +98,7 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
           </div>
         </header>
 
-        {failure && (
-          <p role="alert" className="flex items-center gap-2 text-error">
-            <CircleAlert size={16} strokeWidth={1.5} aria-hidden="true" />
-            {failure}
-          </p>
-        )}
+        <ActionAlert error={setStatus.error} subject={`${failedAs?.label ?? 'Change'} for ${failedOn?.guestName ?? 'this booking'}`} onDismiss={() => setStatus.reset()} />
 
         <FloorPlan resources={day.data.resources} bookings={bookings} />
 
@@ -300,12 +297,18 @@ function WalkInForm({ onSeated }: { onSeated: (name: string, tables: string[]) =
 /** A waiting guest is first contacted, then booked or let go; each shows only its next step. */
 function Waitlist({ entries, onBook, closedToday }: { entries: WaitlistEntry[]; onBook: (entry: WaitlistEntry) => void; closedToday: boolean }) {
   const update = useWaitlistStatus()
+  const failedOn = update.variables && entries.find((e) => e.id === update.variables.id)
   return (
     <section aria-labelledby="waitlist-title">
       <h2 id="waitlist-title" className="flex items-center gap-2 font-semibold">
         <Clock size={16} strokeWidth={1.5} aria-hidden="true" />
         Waitlist
       </h2>
+      <ActionAlert
+        error={update.error}
+        subject={`${update.variables?.status === 'removed' ? 'Remove' : 'Mark contacted'} for ${failedOn?.name ?? 'this guest'}`}
+        onDismiss={() => update.reset()}
+      />
       {entries.length === 0 ? (
         <p className="mt-1 text-muted">Nobody is waiting for this day.</p>
       ) : (

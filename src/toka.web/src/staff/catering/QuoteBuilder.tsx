@@ -28,8 +28,31 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
 
   const update = (key: number, change: Partial<Extra>) => setExtras(extras.map((x) => (x.key === key ? { ...x, ...change } : x)))
 
+  // Checked here before sending: each number where it belongs, with focus on the first problem.
+  const [tried, setTried] = useState(false)
+  const whole = (value: string, low: number, high: number) => Number.isInteger(Number(value)) && value.trim() !== '' && Number(value) >= low && Number(value) <= high
+  const check = (): Record<string, string> => {
+    const found: Record<string, string> = {}
+    if (packageId && !whole(guests, 1, 1000)) found.guests = 'Enter a number of guests from 1 to 1000.'
+    for (const x of extras) {
+      if (x.name.trim() === '') found[`name-${x.key}`] = 'Enter what the line is for.'
+      if (!whole(x.quantity, 1, 1000)) found[`quantity-${x.key}`] = 'Enter a quantity from 1 to 1000.'
+      if (x.unitGross.trim() === '' || !(Number(x.unitGross) >= 0)) found[`price-${x.key}`] = 'Enter a price of €0 or more.'
+    }
+    if (!packageId && extras.length === 0) found.package = 'Choose a package or add a line.'
+    return found
+  }
+  const problems = tried ? check() : {}
+  const mark = (key: string) => (problems[key] ? [problems[key]] : undefined)
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
+    setTried(true)
+    if (Object.keys(check()).length > 0) {
+      const form = e.currentTarget as HTMLFormElement
+      requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+      return
+    }
     const lines: QuoteLineInput[] = [
       ...(packageId ? [{ packageId, quantity: Number(guests) }] : []),
       ...extras.map((x) => ({ name: x.name, quantity: Number(x.quantity), unitGross: Number(x.unitGross), vatCategory: x.vatCategory })),
@@ -38,10 +61,10 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
   }
 
   return (
-    <form onSubmit={submit} aria-label="New quote version" className="space-y-3 border-t border-rule pt-4">
+    <form onSubmit={submit} noValidate aria-label="New quote version" className="space-y-3 border-t border-rule pt-4">
       <h2 className="text-s-base font-semibold">New quote version</h2>
       <div className="grid max-w-2xl grid-cols-[1fr_7rem] gap-3">
-        <SelectField label="Package" value={packageId} onChange={(e) => setPackageId(e.target.value)}>
+        <SelectField label="Package" value={packageId} onChange={(e) => setPackageId(e.target.value)} errors={mark('package')}>
           <option value="">No package</option>
           {(packages.data ?? []).map((p) => (
             <option key={p.package.id} value={p.package.id}>
@@ -49,7 +72,7 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
             </option>
           ))}
         </SelectField>
-        <TextField label="Guests" type="number" min={1} value={guests} onChange={(e) => setGuests(e.target.value)} disabled={!packageId} />
+        <TextField label="Guests" type="number" min={1} value={guests} onChange={(e) => setGuests(e.target.value)} disabled={!packageId} errors={mark('guests')} />
       </div>
       {chosen && <p className="tabular text-s-xs text-muted">Package line: {formatMoney({ amount: chosen.package.pricePerGuest.amount * Number(guests), currency: chosen.package.pricePerGuest.currency }, 'en')}</p>}
 
@@ -58,9 +81,9 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
         return (
           <fieldset key={x.key} className="grid max-w-2xl grid-cols-[1fr_5rem_7rem_9rem_auto] items-end gap-2">
             <legend className="sr-only">Line {n}</legend>
-            <TextField label={`Line ${n} name`} value={x.name} onChange={(e) => update(x.key, { name: e.target.value })} />
-            <TextField label={`Line ${n} quantity`} type="number" min={1} value={x.quantity} onChange={(e) => update(x.key, { quantity: e.target.value })} />
-            <TextField label={`Line ${n} price`} type="number" min={0} step="0.01" inputMode="decimal" value={x.unitGross} onChange={(e) => update(x.key, { unitGross: e.target.value })} />
+            <TextField label={`Line ${n} name`} value={x.name} onChange={(e) => update(x.key, { name: e.target.value })} errors={mark(`name-${x.key}`)} />
+            <TextField label={`Line ${n} quantity`} type="number" min={1} value={x.quantity} onChange={(e) => update(x.key, { quantity: e.target.value })} errors={mark(`quantity-${x.key}`)} />
+            <TextField label={`Line ${n} price`} type="number" min={0} step="0.01" inputMode="decimal" value={x.unitGross} onChange={(e) => update(x.key, { unitGross: e.target.value })} errors={mark(`price-${x.key}`)} />
             <SelectField label={`Line ${n} VAT`} value={x.vatCategory} onChange={(e) => update(x.key, { vatCategory: e.target.value })}>
               {vatCategories.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -85,7 +108,8 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
       <div className="max-w-2xl">
         <TextField label="Note for the client" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
-      {send.isError && (
+      {Object.keys(problems).length > 0 && <FormAlert>Check the highlighted fields.</FormAlert>}
+      {send.isError && Object.keys(problems).length === 0 && (
         <FormAlert>{send.error instanceof ApiProblem && Object.values(send.error.errors)[0]?.[0] ? friendly(Object.values(send.error.errors)[0][0], 'line') : staffProblem(send.error, 'The quote could not be sent.')}</FormAlert>
       )}
       {send.isSuccess && <p role="status">Version {send.data.number} sent to {event.guestEmail}.</p>}

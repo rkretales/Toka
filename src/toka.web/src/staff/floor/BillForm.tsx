@@ -1,4 +1,4 @@
-import { Minus, Plus } from 'lucide-react'
+import { CircleAlert, Minus, Plus } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 import { formatMoney } from '../../app/format'
 import { useRestaurant } from '../../guest/booking/bookingApi'
@@ -54,7 +54,12 @@ export function BillForm({ booking, onClosed, onCancel }: { booking: FloorBookin
     event.preventDefault()
     const needs = [...(chosen.length === 0 ? ['Add at least one dish.'] : []), ...(method === '' ? ['Choose how they paid.'] : [])]
     setMissing(needs)
-    if (needs.length > 0 || method === '') return
+    if (needs.length > 0 || method === '') {
+      // Focus goes to the first thing to fix: the dish search, or the payment choice.
+      const form = event.currentTarget as HTMLFormElement
+      ;(chosen.length === 0 ? form.querySelector<HTMLElement>('input[type="search"]') : form.querySelector<HTMLElement>('input[name="method"]'))?.focus()
+      return
+    }
     close.mutate(
       { lines: chosen.map((i) => ({ dishId: i.dishId, setMenuId: i.setMenuId, quantity: quantities[i.key] })), paymentMethod: method },
       { onSuccess: onClosed },
@@ -118,7 +123,7 @@ export function BillForm({ booking, onClosed, onCancel }: { booking: FloorBookin
         <span>Total incl. VAT</span>
         <span>{formatMoney({ amount: total, currency }, 'en')}</span>
       </p>
-      <fieldset aria-invalid={missing.includes('Choose how they paid.') && method === '' ? true : undefined} aria-describedby={missing.includes('Choose how they paid.') && method === '' ? 'bill-method-error' : undefined}>
+      <fieldset className="rounded-sm aria-invalid:outline aria-invalid:outline-1 aria-invalid:outline-offset-4 aria-invalid:outline-error" aria-invalid={missing.includes('Choose how they paid.') && method === '' ? true : undefined} aria-describedby={missing.includes('Choose how they paid.') && method === '' ? 'bill-method-error' : undefined}>
         <legend className="font-medium">Paid by</legend>
         <div className="mt-1 flex gap-4">
           {(['card', 'cash'] as const).map((m) => (
@@ -129,13 +134,14 @@ export function BillForm({ booking, onClosed, onCancel }: { booking: FloorBookin
           ))}
         </div>
         {missing.includes('Choose how they paid.') && method === '' && (
-          <p id="bill-method-error" className="mt-1 text-s-xs text-error">
+          <p id="bill-method-error" className="mt-1 flex items-start gap-1 text-s-xs text-error">
+            <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" className="mt-px shrink-0" />
             Choose how they paid.
           </p>
         )}
       </fieldset>
       {missing.length > 0 ? (
-        <FormAlert>{missing.includes('Add at least one dish.') && chosen.length === 0 ? 'Add at least one dish.' : 'Check the highlighted fields.'}</FormAlert>
+        <FormAlert>{missing.length > 1 ? 'Add at least one dish, and choose how they paid.' : missing[0]}</FormAlert>
       ) : (
         close.isError && <FormAlert>{staffProblem(close.error, 'The bill could not be closed.')}</FormAlert>
       )}

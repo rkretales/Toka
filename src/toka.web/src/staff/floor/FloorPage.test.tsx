@@ -131,6 +131,19 @@ describe('floor', () => {
     expect(screen.getByRole('list', { name: 'Tables' })).toHaveTextContent('T5: arrived, Mika Tanaka (2)')
   })
 
+  it('says where the host is looking when a row action does not go through, naming the party', async () => {
+    server.use(http.post('/api/staff/bookings/:id/status', () => new HttpResponse(null, { status: 503 })))
+    const user = userEvent.setup()
+    await renderApp('/staff/floor?date=2026-11-10')
+
+    const list = await screen.findByRole('table', { name: 'Bookings' })
+    const tanaka = within(list).getByRole('row', { name: /Mika Tanaka/ })
+    await user.click(within(tanaka).getByRole('button', { name: 'Arrived: Mika Tanaka' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Arrived for Mika Tanaka: That did not go through. Try again in a moment.')
+    expect(within(tanaka).getByRole('button', { name: 'Arrived: Mika Tanaka' })).toHaveFocus()
+  })
+
   it('ranks the next step for a party above the other choices', async () => {
     await renderApp('/staff/floor?date=2026-11-10')
 

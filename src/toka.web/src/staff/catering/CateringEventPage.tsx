@@ -7,6 +7,7 @@ import { useRestaurant } from '../../guest/booking/bookingApi'
 import type { CateringStatus } from '../../guest/catering/cateringApi'
 import { statusLabels, useCateringEvent, useMoveEvent } from './cateringAdminApi'
 import { useDocumentTitle } from '../../app/useDocumentTitle'
+import { MissingRecord } from '../ui/MissingRecord'
 import { QuoteBuilder } from './QuoteBuilder'
 
 /** A date written out as everywhere in the staff app: Fri 20 Nov 2026. */
@@ -55,11 +56,11 @@ function EventActions({ eventId, status }: { eventId: string; status: CateringSt
 /** One Catering Event: the enquiry, every Quote Version with its margin, and the next Version. */
 export function CateringEventPage({ eventId }: { eventId: string }) {
   const event = useCateringEvent(eventId)
-  useDocumentTitle(event.data ? `${event.data.reference} · Catering · Tōka staff` : 'Catering · Tōka staff')
+  useDocumentTitle(event.isError ? null : event.data ? `${event.data.reference} · Catering · Tōka staff` : 'Catering · Tōka staff')
   const restaurant = useRestaurant()
   const timeZone = restaurant.data?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   if (event.isPending) return <p className="text-muted">Loading…</p>
-  if (event.isError) return <p role="alert">This event could not be loaded.</p>
+  if (event.isError) return <MissingRecord what="event" back={{ to: '/staff/catering', label: 'Back to catering' }} />
 
   const e = event.data
   const money = (m: { amount: number; currency: string }) => formatMoney(m, 'en')

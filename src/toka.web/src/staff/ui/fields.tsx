@@ -19,7 +19,11 @@ type FieldProps = { label: string; errors?: string[]; hint?: string }
 export function FormAlert({ children }: { children: ReactNode }) {
   const alert = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
-    const invalid = alert.current?.closest('form')?.querySelector<HTMLElement>('[aria-invalid="true"]')
+    const form = alert.current?.closest('form')
+    // The form already put focus on the field to fix (not on its button): leave it there.
+    const active = document.activeElement
+    if (form && active && form.contains(active) && active.tagName !== 'BUTTON') return
+    const invalid = form?.querySelector<HTMLElement>('input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"], button[aria-invalid="true"]')
     ;(invalid ?? alert.current)?.focus()
   }, [children])
   return (

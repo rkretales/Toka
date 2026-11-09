@@ -77,7 +77,11 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
   const submit = (event: FormEvent) => {
     event.preventDefault()
     setTried(true)
-    if (Object.keys(check()).length > 0) return
+    if (Object.keys(check()).length > 0) {
+      // Pressed again with the same problems: back to the first one (the summary line has not changed).
+      ;(event.currentTarget as HTMLFormElement).querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+      return
+    }
     create.mutate(
       {
         area,

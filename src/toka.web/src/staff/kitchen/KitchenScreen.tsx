@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AlarmClock, Bike, IdCard, ShoppingBag } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api, ApiProblem } from '../../app/api'
+import { api } from '../../app/api'
 import { nowIn, todayIn } from '../../app/format'
 import { useRestaurant } from '../../guest/booking/bookingApi'
+import { ActionAlert } from '../ui/ActionAlert'
 import { isOpen, kitchenKey, useKitchenOrders, type Ticket } from './kitchenApi'
 
 const columns = [
@@ -73,11 +74,11 @@ export function KitchenScreen() {
         <h1 className="text-s-xl font-semibold">Kitchen</h1>
         <p className="tabular text-muted">{board.data.filter(isOpen).length} open orders</p>
       </header>
-      {move.isError && (
-        <p role="alert" className="text-error">
-          {move.error instanceof ApiProblem ? move.error.title : 'That change did not go through.'}
-        </p>
-      )}
+      <ActionAlert
+        error={move.error}
+        subject={`${board.data.find((t) => t.id === move.variables?.id)?.reference ?? 'This order'}`}
+        onDismiss={() => move.reset()}
+      />
       {/* One row, left to right in the order a ticket moves; it scrolls sideways rather than wrap. */}
       <div className="grid auto-cols-[minmax(12rem,1fr)] grid-flow-col gap-3 overflow-x-auto pb-2">
         {columns.map((column) => {
@@ -130,7 +131,7 @@ export function KitchenScreen() {
                       )}
                       <div className="mt-2 flex flex-wrap gap-1">
                         {next && (
-                          <button type="button" onClick={() => move.mutate({ id: t.id, status: next.status })} disabled={move.isPending} className="h-8 rounded-sm bg-ink px-3 text-s-xs font-medium text-paper disabled:opacity-60">
+                          <button type="button" onClick={() => move.isPending || move.mutate({ id: t.id, status: next.status })} aria-disabled={move.isPending || undefined} className="h-8 rounded-sm bg-ink px-3 text-s-xs font-medium text-paper aria-disabled:opacity-60">
                             {next.label}
                           </button>
                         )}

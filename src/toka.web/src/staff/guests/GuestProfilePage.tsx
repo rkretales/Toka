@@ -9,6 +9,7 @@ import { allergenLabel, allergenList } from '../menu/allergenLabels'
 import { allergens } from '../../guest/menu/allergens'
 import { useStaffMember } from '../auth'
 import { useDocumentTitle } from '../../app/useDocumentTitle'
+import { MissingRecord } from '../ui/MissingRecord'
 import { tagLabels, useAnonymiseGuest, useGuest, useGuestSearch, useMergeGuest, useUpdateGuest, type GuestProfile } from './guestsApi'
 
 /** One guest: what to remember when they arrive, their history, and (Managers) privacy requests. */
@@ -17,12 +18,12 @@ const areaNames: Record<string, string> = { 'dining-room': 'Dining room', counte
 
 export function GuestProfilePage({ guestId }: { guestId: string }) {
   const guest = useGuest(guestId)
-  useDocumentTitle(guest.data ? `${guest.data.name} · Guests · Tōka staff` : 'Guests · Tōka staff')
+  useDocumentTitle(guest.isError ? null : guest.data ? `${guest.data.name} · Guests · Tōka staff` : 'Guests · Tōka staff')
   const isManager = useStaffMember().data?.role === 'Manager'
   const titleId = useId()
 
   if (guest.isPending) return <p className="text-muted">Loading guest…</p>
-  if (guest.isError) return <p role="alert">This guest could not be loaded.</p>
+  if (guest.isError) return <MissingRecord what="guest" back={{ to: '/staff/guests', label: 'Back to the guest book' }} />
   const g = guest.data
 
   return (
