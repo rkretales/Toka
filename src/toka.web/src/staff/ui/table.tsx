@@ -1,0 +1,32 @@
+import type { ReactNode } from 'react'
+
+/**
+ * A staff table's frame (DESIGN.md: text left, numbers right, tabular numerals, sticky headers).
+ *
+ * From xl up the page scrolls and the header row sticks to the top of the window. Below xl a wide
+ * table would push the whole page sideways, so the frame scrolls itself instead, both ways and at
+ * most 80% of the screen tall: the header still sticks (inside the frame), and `firstCell` keeps
+ * the first column in view while the others slide under it.
+ */
+export function TableFrame({ children }: { children: ReactNode }) {
+  return <div className="max-xl:max-h-[80dvh] max-xl:overflow-auto">{children}</div>
+}
+
+/**
+ * A column header: the small-label style, stuck to the top. Its rule is an inset shadow because a
+ * collapsed table border stays behind when a sticky cell moves.
+ */
+export const headCell = 'sticky top-0 z-10 bg-paper px-3 py-2 align-bottom text-s-xs font-medium text-muted shadow-[inset_0_-1px_0_var(--rule)]'
+
+/** A body cell: at least 12px either side, so neighbouring figures never run together. */
+export const cell = 'px-3 py-1.5'
+
+/** Figures: right-aligned and never broken across lines (the table carries `tabular`). */
+export const figure = 'text-right whitespace-nowrap'
+
+/**
+ * The first cell of a row (or the header), held in place when the frame scrolls sideways on a
+ * narrow screen. It takes the row's background, so rows set one (bg-paper unless highlighted).
+ */
+export const firstCell = 'max-xl:sticky max-xl:left-0 max-xl:z-[1] max-xl:bg-inherit'
+export const firstHeadCell = 'max-xl:left-0 max-xl:z-20'

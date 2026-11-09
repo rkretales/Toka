@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../app/api'
 import type { Money } from '../../app/types'
 
@@ -24,6 +24,23 @@ export type GuestProfile = {
 
 export const useGuestSearch = (search: string) =>
   useQuery({ queryKey: ['staff', 'guests', search], queryFn: () => api<GuestRow[]>(`/api/staff/guests?search=${encodeURIComponent(search)}`) })
+
+/** The API answers a search fifty guests at a time, A to Z; `skip` asks for the next fifty. */
+export const guestPageSize = 50
+
+/**
+ * The guest book, a page at a time: the first fifty matches, then fifty more each time
+ * `fetchNextPage` is called, until a short page shows there are no more.
+ */
+export const useGuestBook = (search: string) =>
+  useInfiniteQuery({
+    queryKey: ['staff', 'guests', 'pages', search],
+    queryFn: ({ pageParam }) => api<GuestRow[]>(`/api/staff/guests?search=${encodeURIComponent(search)}&skip=${pageParam}`),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => (last.length < guestPageSize ? undefined : pages.length * guestPageSize),
+    // Typing a search keeps the old rows on screen until the new ones arrive.
+    placeholderData: keepPreviousData,
+  })
 
 export const useGuest = (id: string) => useQuery({ queryKey: ['staff', 'guest', id], queryFn: () => api<GuestProfile>(`/api/staff/guests/${id}`) })
 

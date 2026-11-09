@@ -2,12 +2,20 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { formatMoney } from '../../app/format'
 import { allergens } from '../../guest/menu/allergens'
+import { SidePanel } from '../ui/SidePanel'
+import { cell, figure, firstCell, firstHeadCell, headCell, TableFrame } from '../ui/table'
 import { useDishes, useMenuSections, type AdminDish } from './menuAdminApi'
 import { DishForm } from './DishForm'
 
 type Editing = { mode: 'new' } | { mode: 'edit'; dish: AdminDish } | null
 
-/** Managers keep the menu: dishes by Menu Section, with gross and net prices side by side. */
+const channelLabels: Record<string, string> = { 'dine-in': 'Dine-in', online: 'Online' }
+
+/**
+ * Managers keep the menu: one table of dishes, grouped by Menu Section under a row of its own so
+ * every section shares the same columns, with gross and net prices side by side. The editor opens
+ * in a sheet, so the table keeps its full width the rest of the time.
+ */
 export function MenuEditorPage() {
   const sections = useMenuSections()
   const dishes = useDishes()
@@ -17,63 +25,73 @@ export function MenuEditorPage() {
   if (sections.isError || dishes.isError) return <p role="alert">The menu could not be loaded. Refresh to try again.</p>
 
   const bySection = Map.groupBy(dishes.data, (d) => d.sectionId)
+  const editingId = editing?.mode === 'edit' ? editing.dish.id : null
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_24rem]">
-      <section aria-labelledby="menu-title" className="min-w-0">
-        <header className="flex items-center justify-between gap-4">
-          <h1 id="menu-title" className="text-s-xl font-semibold">
-            Menu
-          </h1>
-          <button
-            type="button"
-            onClick={() => setEditing({ mode: 'new' })}
-            className="inline-flex h-8 items-center gap-1.5 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90"
-          >
-            <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
-            Add dish
-          </button>
-        </header>
+    <section aria-labelledby="menu-title" className="space-y-4">
+      <header className="flex items-center justify-between gap-4">
+        <h1 id="menu-title" className="text-s-xl font-semibold">
+          Menu
+        </h1>
+        <button
+          type="button"
+          onClick={() => setEditing({ mode: 'new' })}
+          className="inline-flex h-8 items-center gap-1.5 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90"
+        >
+          <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+          Add dish
+        </button>
+      </header>
 
-        {sections.data.map((section) => {
-          const rows = bySection.get(section.id) ?? []
-          const captionId = `section-${section.id}`
-          return (
-            <table key={section.id} aria-labelledby={captionId} className="tabular mt-6 w-full border-collapse text-left">
-              <caption id={captionId} className="pb-1 text-left text-s-xs font-semibold tracking-wide text-muted uppercase">
-                {section.name.en}
-              </caption>
-              <thead className="border-b border-rule text-s-xs text-muted">
-                <tr>
-                  <th scope="col" className="py-1 font-medium">Dish</th>
-                  <th scope="col" className="py-1 text-right font-medium">Price</th>
-                  <th scope="col" className="py-1 text-right font-medium">Net</th>
-                  <th scope="col" className="py-1 pl-4 font-medium">Allergens</th>
-                  <th scope="col" className="py-1 font-medium">Sold</th>
-                  <th scope="col" className="py-1"><span className="sr-only">Actions</span></th>
+      <TableFrame>
+        <table aria-labelledby="menu-title" className="tabular w-full min-w-[46rem] border-collapse text-left">
+          <thead>
+            <tr>
+              <th scope="col" className={`${headCell} ${firstHeadCell}`}>Dish</th>
+              <th scope="col" className={`${headCell} w-24 text-right`}>Price</th>
+              <th scope="col" className={`${headCell} w-24 text-right`}>Net</th>
+              <th scope="col" className={headCell}>Allergens</th>
+              <th scope="col" className={`${headCell} w-36`}>Channels</th>
+              <th scope="col" className={`${headCell} w-16`}><span className="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          {sections.data.map((section) => {
+            const rows = bySection.get(section.id) ?? []
+            const groupId = `section-${section.id}`
+            return (
+              <tbody key={section.id} aria-labelledby={groupId}>
+                <tr className="bg-paper">
+                  <th id={groupId} scope="rowgroup" colSpan={6} className="px-3 pt-5 pb-1.5 text-s-base font-semibold shadow-[inset_0_-1px_0_var(--rule)]">
+                    {/* The cell spans the table, so the name itself holds still when it scrolls sideways. */}
+                    <span className="max-xl:sticky max-xl:left-3">{section.name.en}</span>
+                  </th>
                 </tr>
-              </thead>
-              <tbody>
                 {rows.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="py-2 text-muted">No dishes yet.</td>
+                  <tr className="border-b border-rule bg-paper">
+                    <td colSpan={6} className={`${cell} text-muted`}>
+                      No dishes yet.
+                    </td>
                   </tr>
                 )}
                 {rows.map((dish) => (
-                  <tr key={dish.id} aria-label={dish.name.en} className="h-9 border-b border-rule">
-                    <td className="py-1">
-                      {dish.name.en} <span lang="ja" className="ml-1 text-muted">{dish.name.ja}</span>
+                  <tr key={dish.id} aria-label={dish.name.en} className={`h-9 border-b border-rule ${dish.id === editingId ? 'bg-surface' : 'bg-paper'}`}>
+                    <td className={`${cell} ${firstCell} min-w-44`}>
+                      {dish.name.en}{' '}
+                      {/* Below xl the Japanese name drops under the English one, so the pinned column stays narrow. */}
+                      <span lang="ja" className="block text-s-xs text-muted xl:inline xl:text-s-base">
+                        {dish.name.ja}
+                      </span>
                     </td>
-                    <td className="py-1 text-right">{formatMoney(dish.grossPrice, 'en')}</td>
-                    <td className="py-1 text-right text-muted">{formatMoney(dish.netPrice, 'en')}</td>
-                    <td className="py-1 pl-4 text-muted">{dish.allergens.join(', ') || '—'}</td>
-                    <td className="py-1 text-muted">{dish.channels.join(', ')}</td>
-                    <td className="py-1 text-right">
+                    <td className={`${cell} ${figure}`}>{formatMoney(dish.grossPrice, 'en')}</td>
+                    <td className={`${cell} ${figure} text-muted`}>{formatMoney(dish.netPrice, 'en')}</td>
+                    <td className={`${cell} text-muted`}>{dish.allergens.join(', ') || '—'}</td>
+                    <td className={`${cell} whitespace-nowrap text-muted`}>{dish.channels.map((c) => channelLabels[c] ?? c).join(' · ')}</td>
+                    <td className="px-3 py-0.5 text-right">
                       <button
                         type="button"
                         aria-label={`Edit ${dish.name.en}`}
                         onClick={() => setEditing({ mode: 'edit', dish })}
-                        className="h-7 rounded-sm px-2 underline-offset-2 hover:underline"
+                        className="h-8 rounded-sm px-2 underline underline-offset-2 hover:text-muted"
                       >
                         Edit
                       </button>
@@ -81,20 +99,22 @@ export function MenuEditorPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          )
-        })}
-      </section>
+            )
+          })}
+        </table>
+      </TableFrame>
 
       {editing && (
-        <DishForm
-          key={editing.mode === 'edit' ? editing.dish.id : 'new'}
-          dish={editing.mode === 'edit' ? editing.dish : undefined}
-          sections={sections.data}
-          allergenCodes={allergens}
-          onDone={() => setEditing(null)}
-        />
+        // Keyed by dish, so choosing another row starts afresh and focus moves to the new form.
+        <SidePanel key={editingId ?? 'new'} label="Dish editor" onClose={() => setEditing(null)}>
+          <DishForm
+            dish={editing.mode === 'edit' ? editing.dish : undefined}
+            sections={sections.data}
+            allergenCodes={allergens}
+            onDone={() => setEditing(null)}
+          />
+        </SidePanel>
       )}
-    </div>
+    </section>
   )
 }

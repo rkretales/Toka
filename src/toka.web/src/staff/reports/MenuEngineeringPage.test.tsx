@@ -40,6 +40,11 @@ describe('menu engineering', () => {
     expect(within(table).getByRole('row', { name: /Black cod 6 6.0% €23.19 Puzzle/ })).toBeInTheDocument()
     expect(within(table).getByRole('row', { name: /Tempura 4 4.0% €8.00 Dog/ })).toBeInTheDocument()
 
+    // The plot names its dots, so it reads without hovering.
+    const plot = screen.getByRole('figure')
+    for (const name of ['Wagyu sirloin', 'Chicken yakitori', 'Black cod', 'Tempura']) expect(within(plot).getByText(name)).toBeInTheDocument()
+    expect(screen.getByText(/The last 28 days, 7 Oct to 3 Nov 2026\./)).toBeInTheDocument()
+
     await user.selectOptions(screen.getByLabelText('Section'), 'sweets')
     expect(screen.getByRole('table', { name: 'Sweets dishes' })).toHaveTextContent('Warabi mochi')
   })

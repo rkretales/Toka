@@ -1,6 +1,9 @@
 import { CircleAlert, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
+import { formatDate } from '../../app/dates'
 import { useMoneyFormat } from '../settingsApi'
+import { SidePanel } from '../ui/SidePanel'
+import { cell, figure, firstCell, firstHeadCell, headCell, TableFrame } from '../ui/table'
 import { formatPercent as percent, useCostReport, useIngredients, useMarginAlerts, usePriceHistory, type DishCostRow, type Ingredient } from './costingApi'
 import { IngredientForm } from './IngredientForm'
 import { NewPriceForm } from './NewPriceForm'
@@ -9,7 +12,13 @@ import { RecipeForm } from './RecipeForm'
 
 type Panel = { kind: 'price' | 'history'; ingredient: Ingredient } | { kind: 'recipe'; dish: DishCostRow } | { kind: 'ingredient' } | null
 
-const panelButton = 'h-7 rounded-sm px-2 underline-offset-2 hover:underline'
+/** Row actions rank as on the floor: the likely next step outlined, the alternative quiet text. */
+const rowAction = {
+  primary: 'h-8 rounded-sm border border-ink px-2 text-s-xs font-medium hover:bg-surface',
+  secondary: 'h-8 rounded-sm px-2 text-s-xs text-muted underline underline-offset-2 hover:text-ink',
+}
+
+const shortDate = (date: string) => formatDate(date, 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
 /** Food cost at a glance: what needs attention first, then every dish, then the prices behind them. */
 export function CostingPage() {
@@ -24,79 +33,92 @@ export function CostingPage() {
 
   const today = report.data.on
   const close = () => setPanel(null)
+  const panelKey = panel === null ? '' : panel.kind === 'recipe' ? `recipe-${panel.dish.dishId}` : panel.kind === 'ingredient' ? 'ingredient' : `${panel.kind}-${panel.ingredient.id}`
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_26rem]">
-      <div className="min-w-0 space-y-8">
-        <header>
-          <h1 className="text-s-xl font-semibold">Costing</h1>
-          <p className="text-muted">Food cost is dish cost over the price excluding VAT, at the ingredient prices in effect today.</p>
-        </header>
+    <div className="space-y-8">
+      <header>
+        <h1 className="text-s-xl font-semibold">Costing</h1>
+        <p className="text-muted">Food cost is dish cost over the price excluding VAT, at the ingredient prices in effect today.</p>
+      </header>
 
-        <section aria-labelledby="alerts-title">
-          <h2 id="alerts-title" className="text-s-lg font-semibold">
-            Margin alerts
-          </h2>
-          {alerts.data.length === 0 ? (
-            <p className="mt-1 text-muted">Every costed dish is within its target.</p>
-          ) : (
-            <ul aria-labelledby="alerts-title" className="mt-2 divide-y divide-rule border-y border-rule">
-              {alerts.data.map((alert) => (
-                <li key={alert.id} className="flex h-9 items-center gap-2">
-                  <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" className="text-warning" />
-                  <span className="font-medium">{alert.name.en}</span>
-                  <span className="text-muted">{alert.kind === 'set-menu' ? 'set menu' : ''}</span>
-                  <span className="tabular ml-auto">{`${percent(alert.foodCostPercent)} (target ${alert.targetFoodCostPercent}%)`}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      <section aria-labelledby="alerts-title">
+        <h2 id="alerts-title" className="text-s-lg font-semibold">
+          Margin alerts
+        </h2>
+        {alerts.data.length === 0 ? (
+          <p className="mt-1 text-muted">Every costed dish is within its target.</p>
+        ) : (
+          <ul aria-labelledby="alerts-title" className="mt-2 divide-y divide-rule border-y border-rule">
+            {alerts.data.map((alert) => (
+              <li key={alert.id} className="flex min-h-9 flex-wrap items-center gap-x-2 py-1">
+                <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" className="text-warning" />
+                <span className="font-medium">{alert.name.en}</span>
+                {alert.kind === 'set-menu' && <span className="text-muted">set menu</span>}
+                <span className="tabular ml-auto whitespace-nowrap">{`${percent(alert.foodCostPercent)} (target ${alert.targetFoodCostPercent}%)`}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
-        <section aria-labelledby="costs-title">
-          <h2 id="costs-title" className="text-s-lg font-semibold">
-            Dish costs
-          </h2>
-          <table aria-labelledby="costs-title" className="tabular mt-2 w-full border-collapse text-left">
+      <section aria-labelledby="costs-title" className="space-y-2">
+        <h2 id="costs-title" className="text-s-lg font-semibold">
+          Dish costs
+        </h2>
+        <TableFrame>
+          <table aria-labelledby="costs-title" className={costTable}>
+            <CostColumns />
             <CostHead />
             <tbody>
               {report.data.dishes.map((row) => (
-                <tr key={row.dishId} aria-label={row.name.en} className="h-9 border-b border-rule">
-                  <td className="py-1">{row.name.en}</td>
-                  <td className="py-1 text-right">{money(row.netPrice)}</td>
-                  <td className="py-1 text-right">{row.cost === null ? '—' : money(row.cost)}</td>
-                  <td className="py-1 text-right">{percent(row.foodCostPercent)}</td>
-                  <td className="py-1 text-right text-muted">{row.targetFoodCostPercent}%</td>
-                  <td className="py-1 pl-4">
+                <tr key={row.dishId} aria-label={row.name.en} className={`h-9 border-b border-rule ${panel?.kind === 'recipe' && panel.dish.dishId === row.dishId ? 'bg-surface' : 'bg-paper'}`}>
+                  <td className={`${cell} ${firstCell}`}>{row.name.en}</td>
+                  <td className={`${cell} ${figure}`}>{money(row.netPrice)}</td>
+                  <td className={`${cell} ${figure}`}>{row.cost === null ? '—' : money(row.cost)}</td>
+                  <td className={`${cell} ${figure}`}>{percent(row.foodCostPercent)}</td>
+                  <td className={`${cell} ${figure} text-muted`}>{row.targetFoodCostPercent}%</td>
+                  <td className={cell}>
                     <CostStatus hasRecipe={row.hasRecipe} overTarget={row.overTarget} complete={row.costIsComplete} />
                   </td>
-                  <td className="py-1 text-right">
-                    <button type="button" aria-label={`Recipe for ${row.name.en}`} onClick={() => setPanel({ kind: 'recipe', dish: row })} className={panelButton}>
-                      Recipe
+                  <td className="py-0.5 pr-1 text-right">
+                    {/* Without a recipe, writing one is the next step; otherwise it is there to look at. */}
+                    <button
+                      type="button"
+                      aria-label={`${row.hasRecipe ? 'Recipe' : 'Add recipe'} for ${row.name.en}`}
+                      onClick={() => setPanel({ kind: 'recipe', dish: row })}
+                      className={`whitespace-nowrap ${row.hasRecipe ? rowAction.secondary : rowAction.primary}`}
+                    >
+                      {row.hasRecipe ? 'Recipe' : 'Add recipe'}
                     </button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </section>
+        </TableFrame>
+      </section>
 
-        <section aria-labelledby="set-menu-costs-title">
+      <section aria-labelledby="set-menu-costs-title" className="space-y-2">
+        <div>
           <h2 id="set-menu-costs-title" className="text-s-lg font-semibold">
             Set menu costs
           </h2>
           <p className="text-muted">The sum of each course&apos;s dish cost.</p>
-          <table aria-labelledby="set-menu-costs-title" className="tabular mt-2 w-full border-collapse text-left">
+        </div>
+        <TableFrame>
+          <table aria-labelledby="set-menu-costs-title" className={costTable}>
+            <CostColumns />
             <CostHead />
             <tbody>
               {report.data.setMenus.map((row) => (
-                <tr key={row.setMenuId} aria-label={row.name.en} className="h-9 border-b border-rule">
-                  <td className="py-1">{row.name.en}</td>
-                  <td className="py-1 text-right">{money(row.netPrice)}</td>
-                  <td className="py-1 text-right">{row.cost === null ? '—' : money(row.cost)}</td>
-                  <td className="py-1 text-right">{percent(row.foodCostPercent)}</td>
-                  <td className="py-1 text-right text-muted">{row.targetFoodCostPercent}%</td>
-                  <td className="py-1 pl-4">
+                <tr key={row.setMenuId} aria-label={row.name.en} className="h-9 border-b border-rule bg-paper">
+                  <td className={`${cell} ${firstCell}`}>{row.name.en}</td>
+                  <td className={`${cell} ${figure}`}>{money(row.netPrice)}</td>
+                  <td className={`${cell} ${figure}`}>{row.cost === null ? '—' : money(row.cost)}</td>
+                  <td className={`${cell} ${figure}`}>{percent(row.foodCostPercent)}</td>
+                  <td className={`${cell} ${figure} text-muted`}>{row.targetFoodCostPercent}%</td>
+                  <td className={cell}>
                     <CostStatus hasRecipe={row.cost !== null} overTarget={row.overTarget} complete={row.costIsComplete} />
                   </td>
                   <td />
@@ -104,40 +126,42 @@ export function CostingPage() {
               ))}
             </tbody>
           </table>
-        </section>
+        </TableFrame>
+      </section>
 
-        <section aria-labelledby="ingredients-title" className="space-y-3">
-          <header className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="ingredients-title" className="text-s-lg font-semibold">
-              Ingredient prices
-            </h2>
-            <button type="button" onClick={() => setPanel({ kind: 'ingredient' })} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90">
-              Add ingredient
-            </button>
-          </header>
-          <PriceListImport />
-          <table aria-labelledby="ingredients-title" className="tabular w-full border-collapse text-left">
-            <thead className="border-b border-rule text-s-xs text-muted">
+      <section aria-labelledby="ingredients-title" className="space-y-3">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="ingredients-title" className="text-s-lg font-semibold">
+            Ingredient prices
+          </h2>
+          <button type="button" onClick={() => setPanel({ kind: 'ingredient' })} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90">
+            Add ingredient
+          </button>
+        </header>
+        <PriceListImport />
+        <TableFrame>
+          <table aria-labelledby="ingredients-title" className="tabular w-full min-w-[36rem] border-collapse text-left">
+            <thead>
               <tr>
-                <th scope="col" className="py-1 font-medium">Ingredient</th>
-                <th scope="col" className="py-1 text-right font-medium">Yield</th>
-                <th scope="col" className="py-1 text-right font-medium">Price</th>
-                <th scope="col" className="py-1 pl-4 font-medium">Since</th>
-                <th scope="col" className="py-1"><span className="sr-only">Actions</span></th>
+                <th scope="col" className={`${headCell} ${firstHeadCell}`}>Ingredient</th>
+                <th scope="col" className={`${headCell} w-20 text-right`}>Yield</th>
+                <th scope="col" className={`${headCell} w-36 text-right`}>Price</th>
+                <th scope="col" className={`${headCell} w-32`}>Since</th>
+                <th scope="col" className={`${headCell} w-44`}><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
               {ingredients.data.map((ingredient) => (
-                <tr key={ingredient.id} className="h-9 border-b border-rule">
-                  <td className="py-1">{ingredient.name}</td>
-                  <td className="py-1 text-right text-muted">{ingredient.yieldPercent}%</td>
-                  <td className="py-1 text-right">{ingredient.currentPrice === null ? '—' : `${money(ingredient.currentPrice)} / ${ingredient.unit}`}</td>
-                  <td className="py-1 pl-4 text-muted">{ingredient.currentPriceFrom ?? '—'}</td>
-                  <td className="py-1 text-right whitespace-nowrap">
-                    <button type="button" aria-label={`Price history for ${ingredient.name}`} onClick={() => setPanel({ kind: 'history', ingredient })} className={panelButton}>
+                <tr key={ingredient.id} className={`h-9 border-b border-rule ${panel !== null && 'ingredient' in panel && panel.ingredient.id === ingredient.id ? 'bg-surface' : 'bg-paper'}`}>
+                  <td className={`${cell} ${firstCell}`}>{ingredient.name}</td>
+                  <td className={`${cell} ${figure} text-muted`}>{ingredient.yieldPercent}%</td>
+                  <td className={`${cell} ${figure}`}>{ingredient.currentPrice === null ? '—' : `${money(ingredient.currentPrice)} / ${ingredient.unit}`}</td>
+                  <td className={`${cell} whitespace-nowrap text-muted`}>{ingredient.currentPriceFrom ? shortDate(ingredient.currentPriceFrom) : '—'}</td>
+                  <td className="space-x-1 py-0.5 pr-1 text-right whitespace-nowrap">
+                    <button type="button" aria-label={`Price history for ${ingredient.name}`} onClick={() => setPanel({ kind: 'history', ingredient })} className={rowAction.secondary}>
                       History
                     </button>
-                    <button type="button" aria-label={`New price for ${ingredient.name}`} onClick={() => setPanel({ kind: 'price', ingredient })} className={panelButton}>
+                    <button type="button" aria-label={`New price for ${ingredient.name}`} onClick={() => setPanel({ kind: 'price', ingredient })} className={rowAction.secondary}>
                       New price
                     </button>
                   </td>
@@ -145,30 +169,50 @@ export function CostingPage() {
               ))}
             </tbody>
           </table>
-        </section>
-      </div>
+        </TableFrame>
+      </section>
 
-      <aside aria-label="Edit" className="xl:sticky xl:top-4 xl:self-start">
-        {panel?.kind === 'price' && <NewPriceForm key={panel.ingredient.id} ingredient={panel.ingredient} today={today} onDone={close} />}
-        {panel?.kind === 'history' && <PriceHistory key={panel.ingredient.id} ingredient={panel.ingredient} onDone={close} />}
-        {panel?.kind === 'recipe' && <RecipeForm key={panel.dish.dishId} dish={panel.dish} onDone={close} />}
-        {panel?.kind === 'ingredient' && <IngredientForm today={today} onDone={close} />}
-      </aside>
+      {panel && (
+        // Keyed by what it edits, so choosing another row starts afresh and focus moves to it.
+        <SidePanel key={panelKey} label="Edit" onClose={close}>
+          {panel.kind === 'price' && <NewPriceForm ingredient={panel.ingredient} today={today} onDone={close} />}
+          {panel.kind === 'history' && <PriceHistory ingredient={panel.ingredient} onDone={close} />}
+          {panel.kind === 'recipe' && <RecipeForm dish={panel.dish} onDone={close} />}
+          {panel.kind === 'ingredient' && <IngredientForm today={today} onDone={close} />}
+        </SidePanel>
+      )}
     </div>
+  )
+}
+
+/** Dish and set menu costs are two tables with one set of fixed column widths, so they line up. */
+const costTable = 'tabular w-full min-w-[50rem] table-fixed border-collapse text-left'
+
+function CostColumns() {
+  return (
+    <colgroup>
+      <col />
+      <col className="w-24" />
+      <col className="w-22" />
+      <col className="w-22" />
+      <col className="w-18" />
+      <col className="w-36" />
+      <col className="w-24" />
+    </colgroup>
   )
 }
 
 function CostHead() {
   return (
-    <thead className="border-b border-rule text-s-xs text-muted">
+    <thead>
       <tr>
-        <th scope="col" className="py-1 font-medium">Name</th>
-        <th scope="col" className="py-1 text-right font-medium">Net price</th>
-        <th scope="col" className="py-1 text-right font-medium">Cost</th>
-        <th scope="col" className="py-1 text-right font-medium">Food cost</th>
-        <th scope="col" className="py-1 text-right font-medium">Target</th>
-        <th scope="col" className="py-1 pl-4 font-medium">Status</th>
-        <th scope="col" className="py-1"><span className="sr-only">Actions</span></th>
+        <th scope="col" className={`${headCell} ${firstHeadCell}`}>Name</th>
+        <th scope="col" className={`${headCell} text-right`}>Net price</th>
+        <th scope="col" className={`${headCell} text-right`}>Cost</th>
+        <th scope="col" className={`${headCell} text-right`}>Food cost</th>
+        <th scope="col" className={`${headCell} text-right`}>Target</th>
+        <th scope="col" className={headCell}>Status</th>
+        <th scope="col" className={headCell}><span className="sr-only">Actions</span></th>
       </tr>
     </thead>
   )
@@ -178,14 +222,14 @@ function CostStatus({ hasRecipe, overTarget, complete }: { hasRecipe: boolean; o
   if (!hasRecipe) return <span className="text-muted">No recipe</span>
   if (!complete)
     return (
-      <span className="inline-flex items-center gap-1.5 text-muted">
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-muted">
         <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" />
         Missing prices
       </span>
     )
   if (overTarget)
     return (
-      <span className="inline-flex items-center gap-1.5 font-medium">
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-medium">
         <TriangleAlert size={14} strokeWidth={1.5} aria-hidden="true" className="text-warning" />
         Over target
       </span>
@@ -197,28 +241,29 @@ function PriceHistory({ ingredient, onDone }: { ingredient: Ingredient; onDone: 
   const history = usePriceHistory(ingredient.id)
   const money = useMoneyFormat()
   return (
-    <section aria-label={`Price history for ${ingredient.name}`} className="space-y-3 border border-rule bg-surface p-4">
-      <h3 className="font-semibold">Price history: {ingredient.name}</h3>
+    <section aria-label={`Price history for ${ingredient.name}`} className="space-y-3">
+      <h3 className="text-s-lg font-semibold">Price history: {ingredient.name}</h3>
       {history.isPending && <p className="text-muted">Loading…</p>}
       {history.data && (
-        <table className="tabular w-full text-left">
+        <table className="tabular w-full border-collapse text-left">
+          {/* Short, and inside the sheet: no sticky header, which would slide under the close bar. */}
           <thead className="border-b border-rule text-s-xs text-muted">
             <tr>
-              <th scope="col" className="py-1 font-medium">From</th>
-              <th scope="col" className="py-1 text-right font-medium">Price per {ingredient.unit}</th>
+              <th scope="col" className="px-3 py-2 font-medium">From</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">Price per {ingredient.unit}</th>
             </tr>
           </thead>
           <tbody>
             {history.data.map((p) => (
-              <tr key={p.effectiveFrom} className="h-8 border-b border-rule">
-                <td>{p.effectiveFrom}</td>
-                <td className="text-right">{money(p.pricePerUnit)}</td>
+              <tr key={p.effectiveFrom} className="h-9 border-b border-rule">
+                <td className={cell}>{shortDate(p.effectiveFrom)}</td>
+                <td className={`${cell} ${figure}`}>{money(p.pricePerUnit)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-paper">
+      <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
         Close
       </button>
     </section>

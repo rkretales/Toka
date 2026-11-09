@@ -76,7 +76,7 @@ export function HoursHeatmap({ cells }: { cells: Cell[] }) {
 
 export function HoursTable({ cells }: { cells: Cell[] }) {
   return (
-    <table aria-label="Busiest hours" className="tabular w-full border-collapse text-left text-s-sm">
+    <table aria-label="Busiest hours" className="tabular w-full border-collapse text-left">
       <thead className="border-b border-rule text-s-xs text-muted">
         <tr>
           <th scope="col" className="py-1 font-medium">Weekday</th>

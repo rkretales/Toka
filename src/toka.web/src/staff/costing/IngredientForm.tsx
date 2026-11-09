@@ -22,8 +22,8 @@ export function IngredientForm({ today, onDone }: { today: string; onDone: () =>
   }
 
   return (
-    <form aria-labelledby={titleId} onSubmit={submit} noValidate className="h-fit space-y-3 border border-rule bg-surface p-4">
-      <h3 id={titleId} className="font-semibold">
+    <form aria-labelledby={titleId} onSubmit={submit} noValidate className="space-y-3">
+      <h3 id={titleId} className="text-s-lg font-semibold">
         New ingredient
       </h3>
       <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} errors={errors.name} />
@@ -37,13 +37,13 @@ export function IngredientForm({ today, onDone }: { today: string; onDone: () =>
         </SelectField>
         <TextField label="Yield %" inputMode="decimal" value={yieldPercent} onChange={(e) => setYieldPercent(e.target.value)} errors={errors.yieldPercent} hint="Usable share after trimming." />
         <TextField label="Price per unit" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} errors={errors.pricePerUnit} />
-        <DateInput label="From" value={from} onChange={setFrom} errors={errors.effectiveFrom} />
+        <DateInput label="From" value={from} onChange={setFrom} errors={errors.effectiveFrom} align="end" />
       </div>
       <div className="flex gap-2">
         <button type="submit" disabled={create.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
           Save ingredient
         </button>
-        <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-paper">
+        <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
           Cancel
         </button>
       </div>

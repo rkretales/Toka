@@ -1,15 +1,18 @@
 import { useState } from 'react'
+import { formatDate, weekdayOf } from '../../app/dates'
 import { formatMoney } from '../../app/format'
 import { channels, type DayRevenue } from './reportsApi'
 
 const height = 180
 const gap = 2
 
-const shortDate = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(`${iso}T12:00:00`))
+const shortDate = (iso: string) => (iso ? formatDate(iso, 'en-GB', { day: 'numeric', month: 'short' }) : '')
 
 /**
  * Net revenue per day as bars stacked by Channel, in the fixed Channel order. Thin bars with 2px
- * gaps, a recessive baseline and three gridlines; hovering a day shows its breakdown.
+ * gaps, a recessive baseline and three gridlines, each labelled in whole amounts (€5k, not
+ * €5,000.00); the days are ticked by week (by day for a short period). Hovering a day shows its
+ * breakdown, and the table view has every figure.
  */
 export function RevenueChart({ days, currency }: { days: DayRevenue[]; currency: string }) {
   const [hover, setHover] = useState<number | null>(null)
@@ -19,8 +22,16 @@ export function RevenueChart({ days, currency }: { days: DayRevenue[]; currency:
   const top = Math.ceil(max / step) * step
   const slot = 100 / Math.max(days.length, 1)
   const money = (amount: number) => formatMoney({ amount, currency }, 'en')
+  const axisMoney = new Intl.NumberFormat('en-GB', { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 })
   const y = (v: number) => height - (v / top) * height
   const busiest = totals.indexOf(Math.max(...totals))
+  const gridlines = [1, 2, 3].map((n) => n * step).filter((v) => v <= top)
+
+  // Every day for a fortnight or less, otherwise every Monday; at most about six labels, so they
+  // never crowd on a phone.
+  const ticks = days.length <= 14 ? days.map((_, i) => i) : days.flatMap((d, i) => (weekdayOf(d.date) === 0 ? [i] : []))
+  const labelEvery = Math.max(1, Math.ceil(ticks.length / 6))
+  const centre = (i: number) => (i + 0.5) * slot
 
   return (
     <figure className="space-y-2">
@@ -32,16 +43,25 @@ export function RevenueChart({ days, currency }: { days: DayRevenue[]; currency:
           </li>
         ))}
       </ul>
-      <div className="relative">
+      <div className="relative pt-2 pl-11">
+        <div aria-hidden="true" className="pointer-events-none absolute top-2 bottom-0 left-0 w-9 text-right text-s-xs text-muted tabular">
+          {[0, ...gridlines].map((v) => (
+            <span key={v} className="absolute right-0 -translate-y-1/2 leading-none" style={{ top: `${(y(v) / height) * 100}%` }}>
+              {axisMoney.format(v)}
+            </span>
+          ))}
+        </div>
         <svg
           role="img"
           aria-label={`Net revenue by day and channel, ${shortDate(days[0]?.date ?? '')} to ${shortDate(days.at(-1)?.date ?? '')}. Busiest day ${shortDate(days[busiest]?.date ?? '')} at ${money(totals[busiest] ?? 0)}.`}
           viewBox={`0 0 100 ${height}`}
           preserveAspectRatio="none"
-          className="h-[180px] w-full overflow-visible"
+          className="block h-[180px] w-full overflow-visible"
           onMouseLeave={() => setHover(null)}
         >
-          {[1, 2, 3].map((n) => n * step <= top && <line key={n} x1={0} x2={100} y1={y(n * step)} y2={y(n * step)} stroke="var(--rule)" strokeWidth={1} vectorEffect="non-scaling-stroke" />)}
+          {gridlines.map((v) => (
+            <line key={v} x1={0} x2={100} y1={y(v)} y2={y(v)} stroke="var(--rule)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          ))}
           {days.map((d, i) => {
             let base = height
             return (
@@ -58,16 +78,16 @@ export function RevenueChart({ days, currency }: { days: DayRevenue[]; currency:
             )
           })}
           <line x1={0} x2={100} y1={height} y2={height} stroke="var(--muted)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          {ticks.map((i) => (
+            <line key={i} x1={centre(i)} x2={centre(i)} y1={height} y2={height + 4} stroke="var(--muted)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          ))}
         </svg>
-        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 -right-1 flex translate-x-full flex-col justify-between text-s-xs text-muted tabular">
-          <span>{money(top)}</span>
-          <span>0</span>
-        </div>
         {hover !== null && days[hover] && (
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -top-2 z-10 min-w-40 -translate-y-full rounded-sm border border-rule bg-paper p-2 text-s-xs shadow-[var(--overlay-shadow)]"
-            style={{ left: `clamp(0%, ${(hover + 0.5) * slot}%, calc(100% - 10rem))` }}
+            // The bars start after the 2.75rem axis gutter.
+            style={{ left: `clamp(0%, calc(2.75rem + (100% - 2.75rem) * ${centre(hover) / 100}), calc(100% - 10rem))` }}
           >
             <p className="font-semibold">{shortDate(days[hover].date)}</p>
             {channels.map((c) => (
@@ -86,9 +106,19 @@ export function RevenueChart({ days, currency }: { days: DayRevenue[]; currency:
           </div>
         )}
       </div>
-      <div aria-hidden="true" className="flex justify-between text-s-xs text-muted">
-        <span>{shortDate(days[0]?.date ?? '')}</span>
-        <span>{shortDate(days.at(-1)?.date ?? '')}</span>
+      <div aria-hidden="true" className="relative ml-11 h-5 text-s-xs text-muted">
+        {ticks
+          .filter((_, n) => n % labelEvery === 0)
+          .map((i) => {
+            const x = centre(i)
+            // Labels at the very ends line up with the edge instead of hanging off it.
+            const shift = x < 6 ? '' : x > 94 ? '-translate-x-full' : '-translate-x-1/2'
+            return (
+              <span key={i} className={`absolute top-1 whitespace-nowrap ${shift}`} style={{ left: `${x}%` }}>
+                {shortDate(days[i].date)}
+              </span>
+            )
+          })}
       </div>
     </figure>
   )
@@ -97,7 +127,7 @@ export function RevenueChart({ days, currency }: { days: DayRevenue[]; currency:
 export function RevenueTable({ days, currency }: { days: DayRevenue[]; currency: string }) {
   const money = (amount: number) => formatMoney({ amount, currency }, 'en')
   return (
-    <table aria-label="Net revenue by day and channel" className="tabular w-full border-collapse text-left text-s-sm">
+    <table aria-label="Net revenue by day and channel" className="tabular w-full border-collapse text-left">
       <thead className="border-b border-rule text-s-xs text-muted">
         <tr>
           <th scope="col" className="py-1 font-medium">Day</th>
@@ -112,15 +142,15 @@ export function RevenueTable({ days, currency }: { days: DayRevenue[]; currency:
       <tbody>
         {days.map((d) => (
           <tr key={d.date} className="border-b border-rule">
-            <th scope="row" className="py-1 font-normal">
+            <th scope="row" className="py-1 font-normal whitespace-nowrap">
               {shortDate(d.date)}
             </th>
             {channels.map((c) => (
-              <td key={c.key} className="py-1 pl-3 text-right">
+              <td key={c.key} className="py-1 pl-3 text-right whitespace-nowrap">
                 {money(d[c.key])}
               </td>
             ))}
-            <td className="py-1 pl-3 text-right font-medium">{money(d.dineIn + d.delivery + d.takeaway + d.catering)}</td>
+            <td className="py-1 pl-3 text-right font-medium whitespace-nowrap">{money(d.dineIn + d.delivery + d.takeaway + d.catering)}</td>
           </tr>
         ))}
       </tbody>

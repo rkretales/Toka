@@ -72,7 +72,7 @@ export function CateringEventPage({ eventId }: { eventId: string }) {
           <h2 id="enquiry-title" className="text-s-base font-semibold">
             Enquiry
           </h2>
-          <dl className="grid grid-cols-[7rem_1fr] gap-y-1 text-s-sm">
+          <dl className="grid grid-cols-[7rem_1fr] gap-y-1 text-s-base">
             <dt className="text-muted">Address</dt>
             <dd>{e.address}</dd>
             <dt className="text-muted">Email</dt>
@@ -100,7 +100,7 @@ export function CateringEventPage({ eventId }: { eventId: string }) {
           </h2>
           {e.versions.length === 0 && <p className="text-muted">No quote sent yet.</p>}
           {e.versions.map((v) => (
-            <table key={v.number} aria-label={`Version ${v.number}`} className="tabular w-full border-collapse text-left text-s-sm">
+            <table key={v.number} aria-label={`Version ${v.number}`} className="tabular w-full border-collapse text-left text-s-base">
               <caption className="pb-1 text-left text-s-xs text-muted">
                 Version {v.number} · {v.guests} guests · sent {v.sentAt.slice(0, 10)} · {money(v.gross)} gross, {money(v.net)} net
                 {v.foodCostPercent !== null && ` · food cost ${v.foodCostPercent}%`}

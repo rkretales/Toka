@@ -47,7 +47,7 @@ describe('overview dashboard', () => {
 
     const revenue = await screen.findByRole('group', { name: 'Net revenue' })
     expect(revenue).toHaveTextContent('€48,000.00')
-    expect(revenue).toHaveTextContent('Up 20.0% on the previous 28 days')
+    expect(revenue).toHaveTextContent('Better: up 20.0% on the previous 28 days')
     expect(screen.getByRole('group', { name: 'Covers' })).toHaveTextContent('455')
     expect(screen.getByRole('img', { name: /Net revenue by day and channel/ })).toBeInTheDocument()
 
@@ -58,6 +58,36 @@ describe('overview dashboard', () => {
     await user.click(screen.getByRole('button', { name: 'Last 7 days' }))
     await vi.waitFor(() => expect(asked.at(-1)).toMatch(/from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}/))
     expect(screen.getByRole('table', { name: 'Top dishes by quantity' })).toHaveTextContent('Kaiseki, seasonal')
+  })
+
+  it('says in words whether each change is better or worse, since a rise is good for some figures and bad for others', async () => {
+    signInAs('Manager')
+    server.use(
+      http.get('/api/staff/reports/overview', () =>
+        HttpResponse.json({
+          currency: 'EUR',
+          current: figures(48000, 400, { noShowRate: 4.3, foodCostPercent: 29, repeatGuestRate: 31.4 }),
+          previous: figures(40000, 410, { noShowRate: 3, foodCostPercent: 31, repeatGuestRate: 31.4 }),
+        }),
+      ),
+    )
+    await renderApp('/staff/reports')
+
+    expect(await screen.findByRole('group', { name: 'No-show rate' })).toHaveTextContent('Worse: up 1.3 points on the previous 28 days')
+    expect(screen.getByRole('group', { name: 'Food cost' })).toHaveTextContent('Better: down 2.0 points on the previous 28 days')
+    expect(screen.getByRole('group', { name: 'Covers' })).toHaveTextContent('Worse: down 2.4% on the previous 28 days')
+    expect(screen.getByRole('group', { name: 'Repeat guests' })).toHaveTextContent('Same as the previous 28 days')
+  })
+
+  it('labels the revenue axis in whole amounts and the days by week', async () => {
+    signInAs('Manager')
+    const month = Array.from({ length: 28 }, (_, i) => day(new Date(Date.UTC(2026, 9, 7 + i)).toISOString().slice(0, 10), i === 27 ? 15000 : 4000))
+    server.use(http.get('/api/staff/reports/overview', () => HttpResponse.json({ currency: 'EUR', current: figures(48000, 455, { byDay: month }), previous: figures(40000, 410) })))
+    await renderApp('/staff/reports')
+
+    const chart = (await screen.findByRole('img', { name: /Net revenue by day and channel/ })).closest('figure')!
+    for (const label of ['€5k', '€10k', '€15k']) expect(within(chart).getByText(label)).toBeInTheDocument()
+    for (const monday of ['12 Oct', '19 Oct', '26 Oct', '2 Nov']) expect(within(chart).getByText(monday)).toBeInTheDocument()
   })
 
   it('has no detectable accessibility violations', async () => {

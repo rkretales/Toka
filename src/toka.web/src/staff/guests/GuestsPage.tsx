@@ -1,58 +1,94 @@
 import { Link } from '@tanstack/react-router'
 import { useDeferredValue, useState } from 'react'
-import { formatMoney } from '../../app/format'
+import { formatDate } from '../../app/dates'
+import { formatMoney, localeFor } from '../../app/format'
 import { useStaffMember } from '../auth'
-import { tagLabels, useGuestSearch } from './guestsApi'
+import { cell, figure, firstCell, firstHeadCell, headCell, TableFrame } from '../ui/table'
+import { guestPageSize, tagLabels, useGuestBook } from './guestsApi'
 
-/** The guest book: find someone by name, email or phone. */
+const guestCount = (n: number) => `${n} ${n === 1 ? 'guest' : 'guests'}`
+
+/** The guest book: find someone by name, email or phone, fifty at a time from A to Z. */
 export function GuestsPage() {
   const [search, setSearch] = useState('')
   const deferred = useDeferredValue(search)
-  const guests = useGuestSearch(deferred)
+  const book = useGuestBook(deferred)
   const seesMoney = useStaffMember().data?.role === 'Manager'
+
+  const guests = book.data?.pages.flat() ?? []
+  const matching = deferred.trim() ? ` matching “${deferred.trim()}”` : ''
+  // Says how many are on screen, and whether that is all of them, so nobody takes fifty for the lot.
+  const summary = book.isPending
+    ? 'Loading guests…'
+    : guests.length === 0
+      ? matching
+        ? 'No guests match.'
+        : 'No guests yet.'
+      : book.hasNextPage || guests.length === 1
+        ? `Showing ${guestCount(guests.length)}${matching}`
+        : `Showing all ${guestCount(guests.length)}${matching}`
 
   return (
     <section aria-labelledby="guests-title" className="space-y-4">
-      <header className="flex flex-wrap items-end gap-4">
+      <header className="flex flex-wrap items-end gap-x-6 gap-y-2">
         <h1 id="guests-title" className="text-s-xl font-semibold">
           Guests
         </h1>
-        <label className="text-s-xs">
+        <label className="w-full text-s-xs sm:w-auto">
           <span className="block font-medium">Search</span>
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, email or phone" className="mt-1 h-8 w-72 rounded-sm border border-rule bg-paper px-2" />
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, email or phone" className="mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2 text-s-base sm:w-72" />
         </label>
       </header>
 
-      {guests.isError && <p role="alert">Guests could not be loaded.</p>}
-      <table aria-label="Guests" className="tabular w-full border-collapse text-left">
-        <thead className="border-b border-rule text-s-xs text-muted">
-          <tr>
-            <th scope="col" className="py-1 font-medium">Name</th>
-            <th scope="col" className="py-1 font-medium">Email</th>
-            <th scope="col" className="py-1 text-right font-medium">Visits</th>
-            <th scope="col" className="py-1 pl-4 font-medium">Last visit</th>
-            <th scope="col" className="py-1 font-medium">Tags</th>
-            {seesMoney && <th scope="col" className="py-1 text-right font-medium">Spend</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {(guests.data ?? []).map((g) => (
-            <tr key={g.id} className="h-9 border-b border-rule">
-              <td className="py-1">
-                <Link to="/staff/guests/$guestId" params={{ guestId: g.id }} className="font-medium underline-offset-2 hover:underline">
-                  {g.name}
-                </Link>
-              </td>
-              <td className="py-1 text-muted">{g.email}</td>
-              <td className="py-1 text-right">{g.visits}</td>
-              <td className="py-1 pl-4 text-muted">{g.lastVisit ?? '—'}</td>
-              <td className="py-1">{g.tags.map((t) => tagLabels[t] ?? t).join(', ')}</td>
-              {seesMoney && <td className="py-1 text-right">{g.spend ? formatMoney(g.spend, 'en') : '—'}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {guests.data?.length === 0 && <p className="text-muted">No guests match.</p>}
+      {book.isError && <p role="alert">Guests could not be loaded. Refresh to try again.</p>}
+      {guests.length > 0 && (
+        <TableFrame>
+          <table aria-label="Guests" className="tabular w-full min-w-[46rem] border-collapse text-left">
+            <thead>
+              <tr>
+                <th scope="col" className={`${headCell} ${firstHeadCell}`}>Name</th>
+                <th scope="col" className={headCell}>Email</th>
+                <th scope="col" className={`${headCell} w-20 text-right`}>Visits</th>
+                <th scope="col" className={`${headCell} w-32`}>Last visit</th>
+                <th scope="col" className={`${headCell} w-40`}>Tags</th>
+                {seesMoney && <th scope="col" className={`${headCell} w-32 text-right`}>Spend</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {guests.map((g) => (
+                <tr key={g.id} className="h-9 border-b border-rule bg-paper">
+                  <td className={`${cell} ${firstCell} whitespace-nowrap`}>
+                    <Link to="/staff/guests/$guestId" params={{ guestId: g.id }} className="font-medium underline-offset-2 hover:underline">
+                      {g.name}
+                    </Link>
+                  </td>
+                  <td className={`${cell} whitespace-nowrap text-muted`}>{g.email ?? '—'}</td>
+                  <td className={`${cell} ${figure}`}>{g.visits}</td>
+                  <td className={`${cell} whitespace-nowrap text-muted`}>{g.lastVisit ? formatDate(g.lastVisit, localeFor('en'), { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td>
+                  <td className={cell}>{g.tags.map((t) => tagLabels[t] ?? t).join(', ')}</td>
+                  {seesMoney && <td className={`${cell} ${figure}`}>{g.spend ? formatMoney(g.spend, 'en') : '—'}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableFrame>
+      )}
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p role="status" className="tabular text-muted">
+          {summary}
+        </p>
+        {book.hasNextPage && (
+          <button
+            type="button"
+            disabled={book.isFetchingNextPage}
+            onClick={() => void book.fetchNextPage()}
+            className="h-8 rounded-sm border border-ink px-3 font-medium hover:bg-surface disabled:opacity-60"
+          >
+            {book.isFetchingNextPage ? 'Loading…' : `Show ${guestPageSize} more`}
+          </button>
+        )}
+      </div>
     </section>
   )
 }

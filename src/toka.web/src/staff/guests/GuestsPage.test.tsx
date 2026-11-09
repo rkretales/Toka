@@ -60,6 +60,44 @@ describe('guest book', () => {
     expect(within(table).queryByRole('columnheader', { name: 'Spend' })).not.toBeInTheDocument()
   })
 
+  it('shows fifty guests at a time, A to Z, and says when that is everyone', async () => {
+    signInAs('Host')
+    const everyone = Array.from({ length: 63 }, (_, i) => ({ id: `g${i}`, name: `Guest ${String(i).padStart(2, '0')}`, email: null, visits: 1, lastVisit: null, tags: [], spend: null }))
+    const asked: string[] = []
+    server.use(
+      http.get('/api/staff/guests', ({ request }) => {
+        const url = new URL(request.url)
+        asked.push(url.search)
+        const skip = Number(url.searchParams.get('skip') ?? 0)
+        return HttpResponse.json(everyone.slice(skip, skip + 50))
+      }),
+    )
+    const user = userEvent.setup()
+    await renderApp('/staff/guests')
+
+    const table = await screen.findByRole('table', { name: 'Guests' })
+    await within(table).findByRole('link', { name: 'Guest 49' })
+    expect(within(table).getAllByRole('link')).toHaveLength(50)
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 50 guests')
+
+    await user.click(screen.getByRole('button', { name: 'Show 50 more' }))
+
+    await within(table).findByRole('link', { name: 'Guest 62' })
+    expect(within(table).getAllByRole('link')).toHaveLength(63)
+    expect(asked.at(-1)).toBe('?search=&skip=50')
+    expect(screen.getByRole('status')).toHaveTextContent('Showing all 63 guests')
+    expect(screen.queryByRole('button', { name: /more/ })).not.toBeInTheDocument()
+  })
+
+  it('formats the last visit as a date', async () => {
+    signInAs('Host')
+    serve(false)
+    await renderApp('/staff/guests')
+
+    const row = await screen.findByRole('row', { name: /Mika Tanaka/ })
+    expect(row).toHaveTextContent('30 Oct 2026')
+  })
+
   it('lets a manager anonymise a guest after confirming', async () => {
     signInAs('Manager')
     serve(true)

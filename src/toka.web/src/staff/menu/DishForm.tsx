@@ -43,7 +43,7 @@ export function DishForm({ dish, sections, allergenCodes, onDone }: Props) {
     save.error instanceof ApiProblem && Object.keys(save.error.errors).length === 0 ? save.error.title : archive.error instanceof ApiProblem ? archive.error.detail ?? archive.error.title : null
 
   return (
-    <form aria-labelledby={titleId} onSubmit={submit} noValidate className="h-fit space-y-3 border border-rule bg-surface p-4">
+    <form aria-labelledby={titleId} onSubmit={submit} noValidate className="space-y-3">
       <h2 id={titleId} className="text-s-lg font-semibold">
         {dish ? `Edit ${dish.name.en}` : 'New dish'}
       </h2>
@@ -84,7 +84,7 @@ export function DishForm({ dish, sections, allergenCodes, onDone }: Props) {
       </fieldset>
 
       <fieldset>
-        <legend className="font-medium">Sold</legend>
+        <legend className="font-medium">Channels</legend>
         {channelOptions.map((c) => (
           <label key={c.code} className="flex min-h-6 items-center gap-2">
             <input type="checkbox" checked={input.channels.includes(c.code)} onChange={() => setInput({ ...input, channels: toggleIn(input.channels, c.code) })} />
@@ -103,7 +103,7 @@ export function DishForm({ dish, sections, allergenCodes, onDone }: Props) {
         <button type="submit" disabled={save.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
           Save dish
         </button>
-        <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-paper">
+        <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
           Cancel
         </button>
         {dish && (

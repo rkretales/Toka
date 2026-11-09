@@ -26,13 +26,13 @@ export function NewPriceForm({ ingredient, today, onDone }: { ingredient: Ingred
   }
 
   return (
-    <form aria-labelledby={titleId} onSubmit={check} noValidate className="h-fit space-y-3 border border-rule bg-surface p-4">
-      <h3 id={titleId} className="font-semibold">
+    <form aria-labelledby={titleId} onSubmit={check} noValidate className="space-y-3">
+      <h3 id={titleId} className="text-s-lg font-semibold">
         New price for {ingredient.name}
       </h3>
       <div className="grid grid-cols-2 gap-3">
         <TextField label={`Price per ${ingredient.unit}`} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} errors={errors.pricePerUnit} />
-        <DateInput label="From" value={from} onChange={setFrom} errors={errors.effectiveFrom} />
+        <DateInput label="From" value={from} onChange={setFrom} errors={errors.effectiveFrom} align="end" />
       </div>
       <p className="text-s-xs text-muted">Net of VAT, per purchase unit. A future date records the price ahead.</p>
 
@@ -81,7 +81,7 @@ export function NewPriceForm({ ingredient, today, onDone }: { ingredient: Ingred
             Check impact
           </button>
         )}
-        <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-paper">
+        <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
           Cancel
         </button>
       </div>

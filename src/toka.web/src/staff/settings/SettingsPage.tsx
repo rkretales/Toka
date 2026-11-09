@@ -66,7 +66,7 @@ function VatTable({ settings }: { settings: StaffSettings }) {
     <section className="max-w-2xl space-y-2">
       <h2 className="text-s-base font-semibold">VAT</h2>
       <p className="text-s-xs text-muted">A new rate applies to sales from now on; sold lines keep the rate they were sold at.</p>
-      <table aria-label="VAT categories" className="tabular w-full border-collapse text-left text-s-sm">
+      <table aria-label="VAT categories" className="tabular w-full border-collapse text-left text-s-base">
         <thead className="border-b border-rule text-s-xs text-muted">
           <tr>
             <th scope="col" className="py-1 font-medium">Category</th>
@@ -136,7 +136,7 @@ function Closures() {
     <section className="max-w-2xl space-y-3">
       <h2 className="text-s-base font-semibold">Closures</h2>
       <p className="text-s-xs text-muted">No bookings are taken on a closed day or service; a closed day or dinner also stops delivery and takeaway.</p>
-      <table aria-label="Closures" className="tabular w-full border-collapse text-left text-s-sm">
+      <table aria-label="Closures" className="tabular w-full border-collapse text-left text-s-base">
         <thead className="border-b border-rule text-s-xs text-muted">
           <tr>
             <th scope="col" className="py-1 font-medium">Date</th>

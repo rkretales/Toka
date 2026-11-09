@@ -46,8 +46,8 @@ function RecipeEditor({ dish, initial, onDone }: { dish: DishCostRow; initial: R
   const serverProblem = save.error instanceof ApiProblem ? (Object.values(save.error.errors)[0]?.[0] ?? save.error.title) : null
 
   return (
-    <form aria-labelledby={titleId} onSubmit={submit} noValidate className="h-fit space-y-3 border border-rule bg-surface p-4">
-      <h3 id={titleId} className="font-semibold">
+    <form aria-labelledby={titleId} onSubmit={submit} noValidate className="space-y-3">
+      <h3 id={titleId} className="text-s-lg font-semibold">
         Recipe: {dish.name.en}
       </h3>
       <p className="text-s-xs text-muted">Quantities are for one portion, in each item&apos;s unit. A glass is a fraction of a bottle: 1/7 of 720 ml is 0.143.</p>
@@ -104,7 +104,7 @@ function RecipeEditor({ dish, initial, onDone }: { dish: DishCostRow; initial: R
       <button
         type="button"
         onClick={() => setRows([...rows, { key: Date.now(), item: '', quantity: '' }])}
-        className="h-8 rounded-sm border border-rule px-3 hover:bg-paper"
+        className="h-8 rounded-sm border border-rule px-3 hover:bg-surface"
       >
         Add line
       </button>
@@ -117,7 +117,7 @@ function RecipeEditor({ dish, initial, onDone }: { dish: DishCostRow; initial: R
         <button type="submit" disabled={save.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
           Save recipe
         </button>
-        <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-paper">
+        <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
           Cancel
         </button>
       </div>

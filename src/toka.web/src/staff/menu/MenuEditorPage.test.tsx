@@ -59,20 +59,40 @@ describe('staff menu editor', () => {
     )
   })
 
-  it('lists dishes under their menu sections with gross and net prices', async () => {
+  it('lists dishes in one table, grouped under their menu sections, with gross and net prices', async () => {
     await renderApp('/staff/menu')
 
-    const sashimi = await screen.findByRole('table', { name: 'Sashimi' })
+    const menu = await screen.findByRole('table', { name: 'Menu' })
+    const sashimi = within(menu).getByRole('rowgroup', { name: 'Sashimi' })
     const row = within(sashimi).getByRole('row', { name: /Sea bream, kelp-cured/ })
     expect(within(row).getByText('€24.00')).toBeInTheDocument()
     expect(within(row).getByText('€22.02')).toBeInTheDocument()
     expect(within(row).getByText('fish, soybeans')).toBeInTheDocument()
+    expect(within(row).getByText('Dine-in')).toBeInTheDocument()
+    expect(within(within(menu).getByRole('rowgroup', { name: 'Sake' })).getByText('No dishes yet.')).toBeInTheDocument()
+  })
+
+  it('opens the editor beside the table only when asked, and closes it with Escape', async () => {
+    const user = userEvent.setup()
+    await renderApp('/staff/menu')
+    await screen.findByRole('table', { name: 'Menu' })
+    expect(screen.queryByRole('complementary', { name: 'Dish editor' })).not.toBeInTheDocument()
+
+    const edit = screen.getByRole('button', { name: 'Edit Sea bream, kelp-cured' })
+    await user.click(edit)
+    const editor = screen.getByRole('complementary', { name: 'Dish editor' })
+    expect(within(editor).getByRole('form', { name: 'Edit Sea bream, kelp-cured' })).toBeInTheDocument()
+    expect(editor).toHaveFocus()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('complementary', { name: 'Dish editor' })).not.toBeInTheDocument()
+    expect(edit).toHaveFocus()
   })
 
   it('adds a dish from the form', async () => {
     const user = userEvent.setup()
     await renderApp('/staff/menu')
-    await screen.findByRole('table', { name: 'Sashimi' })
+    await screen.findByRole('table', { name: 'Menu' })
 
     await user.click(screen.getByRole('button', { name: 'Add dish' }))
     const form = screen.getByRole('form', { name: 'New dish' })
@@ -105,7 +125,7 @@ describe('staff menu editor', () => {
     )
     const user = userEvent.setup()
     await renderApp('/staff/menu')
-    await screen.findByRole('table', { name: 'Sashimi' })
+    await screen.findByRole('table', { name: 'Menu' })
 
     await user.click(screen.getByRole('button', { name: 'Add dish' }))
     const form = screen.getByRole('form', { name: 'New dish' })
@@ -120,7 +140,7 @@ describe('staff menu editor', () => {
   it('has no detectable accessibility violations with the form open', async () => {
     const user = userEvent.setup()
     const { container } = await renderApp('/staff/menu')
-    await screen.findByRole('table', { name: 'Sashimi' })
+    await screen.findByRole('table', { name: 'Menu' })
     await user.click(screen.getByRole('button', { name: 'Add dish' }))
 
     await expectNoAxeViolations(container)
