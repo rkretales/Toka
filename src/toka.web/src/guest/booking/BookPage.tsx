@@ -2,9 +2,10 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiProblem } from '../../app/api'
+import { Calendar } from '../../app/Calendar'
 import { formatMoney } from '../../app/format'
 import { allergens, type Allergen } from '../menu/allergens'
-import { counterCannotServe, depositPerGuest, partySizes, rememberPaymentFor, useAvailability, useCreateBooking, useJoinWaitlist, useRestaurant, type Area } from './bookingApi'
+import { counterCannotServe, depositPerGuest, partySizes, rememberPaymentFor, useAvailability, useCreateBooking, useJoinWaitlist, useOpenDays, useRestaurant, type Area } from './bookingApi'
 import { GuestField, guestControl } from './GuestField'
 
 const areas: Area[] = ['dining-room', 'counter', 'tatami-room']
@@ -15,7 +16,7 @@ export function BookPage() {
   const navigate = useNavigate()
   const create = useCreateBooking()
   const [area, setArea] = useState<Area>('dining-room')
-  const [date, setDate] = useState('')
+  const [chosenDate, setDate] = useState('')
   const [partySize, setPartySize] = useState(2)
   const [time, setTime] = useState('')
   const [guest, setGuest] = useState({ name: '', email: '', phone: '' })
@@ -23,11 +24,15 @@ export function BookPage() {
   const [chosenAllergies, setChosenAllergies] = useState<Allergen[]>([])
   const [dietaryNotes, setDietaryNotes] = useState('')
   const [seatingPreference, setSeatingPreference] = useState('')
+  const days = useOpenDays(area)
+  // A date chosen for one Area is dropped when the guest switches to an Area that is closed that day.
+  const date = days.data?.isOpen(chosenDate) ? chosenDate : ''
   const times = useAvailability(area, date, partySize)
   const restaurant = useRestaurant()
   const waitlist = useJoinWaitlist()
   const fullServices = [...new Set((times.data ?? []).map((o) => o.service))].filter((service) => !(times.data ?? []).some((o) => o.service === service && o.available))
   const timeLegendId = useId()
+  const dateLabelId = useId()
 
   const deposit = depositPerGuest[area] * partySize
   const counterConflict = area === 'counter' && chosenAllergies.some((a) => counterCannotServe.includes(a))
@@ -85,7 +90,7 @@ export function BookPage() {
           <div className="col-span-12 mt-4 divide-y divide-rule border-y border-rule md:col-span-9 md:mt-0">
             {areas.map((option) => (
               <label key={option} className="flex cursor-pointer items-start gap-4 py-4">
-                <input type="radio" name="area" value={option} checked={area === option} onChange={() => chooseArea(option)} className="mt-1.5 size-4 accent-[var(--shu)]" />
+                <input type="radio" name="area" value={option} checked={area === option} onChange={() => chooseArea(option)} className="mt-1.5 size-4" />
                 <span>
                   <span className="block font-serif text-g-lg">{t(`book.areas.${option}.name`)}</span>
                   <span className="block text-g-sm text-muted">{t(`book.areas.${option}.note`)}</span>
@@ -101,21 +106,7 @@ export function BookPage() {
             {t('book.time')}
           </p>
           <div className="col-span-12 mt-4 space-y-6 md:col-span-9 md:mt-0">
-            <div className="grid max-w-md grid-cols-2 gap-4">
-              <GuestField label={t('book.date')}>
-                {(id) => (
-                  <input
-                    id={id}
-                    type="date"
-                    value={date}
-                    onChange={(e) => {
-                      setDate(e.target.value)
-                      setTime('')
-                    }}
-                    className={guestControl}
-                  />
-                )}
-              </GuestField>
+            <div className="max-w-40">
               <GuestField label={t('book.guests')}>
                 {(id) => (
                   <select
@@ -135,6 +126,31 @@ export function BookPage() {
                   </select>
                 )}
               </GuestField>
+            </div>
+
+            <div role="group" aria-labelledby={dateLabelId}>
+              <p id={dateLabelId} className="font-medium">
+                {t('book.date')}
+              </p>
+              {days.data ? (
+                <div className="mt-2">
+                  <Calendar
+                    key={area}
+                    value={date}
+                    min={days.data.from}
+                    max={days.data.to}
+                    isAvailable={days.data.isOpen}
+                    onChange={(next) => {
+                      setDate(next)
+                      setTime('')
+                    }}
+                  />
+                </div>
+              ) : (
+                <p className="mt-2 text-muted" aria-busy={days.isPending}>
+                  {days.isError ? t('menu.error') : '…'}
+                </p>
+              )}
             </div>
 
             {date === '' ? (
@@ -227,7 +243,7 @@ export function BookPage() {
                       type="checkbox"
                       checked={chosenAllergies.includes(allergen)}
                       onChange={() => setChosenAllergies(chosenAllergies.includes(allergen) ? chosenAllergies.filter((a) => a !== allergen) : [...chosenAllergies, allergen])}
-                      className="size-4 accent-[var(--shu)]"
+                      className="size-4"
                     />
                     {t(`allergen.${allergen}`)}
                   </label>

@@ -103,6 +103,8 @@ This file is the single source of truth for how Tōka looks. If CSS or component
     - *quiet* is text only.
   - Every component has default, hover, active, focus-visible, disabled and loading states.
   - Labels always sit above fields, and validation messages appear inline below them.
+  - Form controls are drawn in the system's colours but stay native elements: radios and checkboxes in muted ink that fill with shu when checked, and selects with a thin drawn chevron over the browser's own option list.
+  - Dates are never the browser's date box, whose format follows the browser rather than the site. The guest booking page shows a month calendar inline; other date fields are a button that opens the same calendar in a popover (the staff app uses its compact size). The calendar follows the WAI-ARIA date picker pattern, starts weeks on Monday, and strikes through closed days, which stay focusable.
 - **Icons:** Lucide at 1.5px stroke and 20px size. Use them sparingly on the guest site; on the staff app, use them for state and actions. Icon-only buttons always have an `aria-label`.
 - **Imagery:** none. The only graphic device is a hairline rule. A red square stands in for a seal, and is used once per page at most.
 - **Dark mode:** follows the system setting, with a manual toggle. Elevation is shown by lightness steps; the accent is lighter and less saturated.
@@ -130,4 +132,5 @@ These were checked against the brief at design time, and are re-checked after ea
 
 ## Changelog
 
+- 2026-11-09: own-drawn radios, checkboxes and select chevrons; a shared calendar replaces native date inputs on both regions.
 - 2026-11-03: initial system (guest editorial on paper with a shu accent, staff dense neutral; Spectral + Shippori Mincho + IBM Plex Sans/JP; signature Micro-season masthead).

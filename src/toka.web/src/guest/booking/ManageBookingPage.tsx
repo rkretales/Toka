@@ -3,7 +3,8 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatMoney } from '../../app/format'
 import { ApiProblem } from '../../app/api'
-import { partySizes, rememberPaymentFor, useAvailability, useCancelBooking, useChangeBooking, useManagedBooking, type ManagedBooking } from './bookingApi'
+import { partySizes, rememberPaymentFor, useAvailability, useCancelBooking, useChangeBooking, useManagedBooking, useOpenDays, type ManagedBooking } from './bookingApi'
+import { DateField } from '../../app/DateField'
 import { GuestField, guestControl } from './GuestField'
 
 const changeable = ['confirmed', 'pending-payment']
@@ -123,6 +124,7 @@ function ChangeForm({ token, booking, onDone }: { token: string; booking: Manage
   const [chosenTime, setTime] = useState(booking.localTime)
   const [partySize, setPartySize] = useState(booking.partySize)
   const times = useAvailability(booking.area, date, partySize)
+  const days = useOpenDays(booking.area)
   const unchanged = date === booking.localDate && partySize === booking.partySize
   const money = (amount: number) => formatMoney({ amount, currency: booking.depositPaid.currency }, i18n.language)
 
@@ -142,7 +144,19 @@ function ChangeForm({ token, booking, onDone }: { token: string; booking: Manage
         {t('manage.changeTitle')}
       </h2>
       <div className="grid max-w-md grid-cols-3 gap-4">
-        <GuestField label={t('book.date')}>{(id) => <input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} className={guestControl} />}</GuestField>
+        <GuestField label={t('book.date')}>
+          {(id) => (
+            <DateField
+              id={id}
+              className={guestControl}
+              value={date}
+              onChange={setDate}
+              min={days.data?.from ?? booking.localDate}
+              max={days.data?.to ?? booking.localDate}
+              isAvailable={(day) => day === booking.localDate || (days.data?.isOpen(day) ?? false)}
+            />
+          )}
+        </GuestField>
         <GuestField label={t('book.time')}>
           {(id) => (
             <select id={id} value={time} onChange={(e) => setTime(e.target.value)} className={guestControl}>

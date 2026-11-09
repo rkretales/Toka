@@ -2,6 +2,9 @@ import type { Money } from './types'
 
 const locales: Record<string, string> = { en: 'en-IE', ja: 'ja-JP' }
 
+/** The Intl locale for a site language: Irish English (day before month, weeks from Monday) or Japanese. */
+export const localeFor = (language: string) => locales[language] ?? 'en-IE'
+
 /** Formats money for the current site language, always with cents: €24.00. */
 export function formatMoney(money: Money, language: string) {
   return new Intl.NumberFormat(locales[language] ?? 'en-IE', {

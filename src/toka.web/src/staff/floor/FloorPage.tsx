@@ -6,6 +6,7 @@ import { BillForm } from './BillForm'
 import { FloorPlan } from './FloorPlan'
 import { PhoneBookingForm } from './PhoneBookingForm'
 import { statusLabel, useFloor, useSetStatus, useWaitlistStatus, useWalkIn, type FloorBooking, type FloorStatus } from './floorApi'
+import { DateInput } from '../ui/fields'
 
 const actionsFor: Record<string, { status: FloorStatus; label: string }[]> = {
   confirmed: [
@@ -35,10 +36,9 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
       <div className="min-w-0 space-y-6">
         <header className="flex flex-wrap items-end gap-4">
           <h1 className="text-s-xl font-semibold">Floor</h1>
-          <label className="text-s-xs">
-            <span className="block font-medium">Date</span>
-            <input type="date" value={date} onChange={(e) => onDateChange(e.target.value)} className="mt-1 h-8 rounded-sm border border-rule bg-paper px-2" />
-          </label>
+          <div className="w-44 text-s-xs">
+            <DateInput label="Date" value={date} onChange={onDateChange} />
+          </div>
           <p className="tabular ml-auto text-muted">
             {bookings.length} bookings, {covers} covers
           </p>

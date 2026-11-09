@@ -50,7 +50,7 @@ export function PayPage({ paymentId, returnTo }: { paymentId: string; returnTo?:
             <div className="mt-2 flex gap-6">
               {(['card', 'pay-by-bank'] as const).map((option) => (
                 <label key={option} className="inline-flex min-h-6 items-center gap-2">
-                  <input type="radio" name="method" checked={method === option} onChange={() => setMethod(option)} className="size-4 accent-[var(--shu)]" />
+                  <input type="radio" name="method" checked={method === option} onChange={() => setMethod(option)} className="size-4" />
                   {option === 'card' ? t('pay.card') : t('pay.bank')}
                 </label>
               ))}

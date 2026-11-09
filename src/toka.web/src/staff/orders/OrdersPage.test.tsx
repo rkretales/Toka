@@ -1,9 +1,11 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../../test/axe'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
+import { pinToday } from '../../test/clock'
 import { signInAs } from '../../test/staffSession'
 
 const eur = (amount: number) => ({ amount, currency: 'EUR' })
@@ -15,6 +17,7 @@ const orders = [
 
 describe('orders list', () => {
   it("lists a day's orders with their status and what they took", async () => {
+    pinToday()
     signInAs('Manager')
     const asked: string[] = []
     server.use(
@@ -30,7 +33,10 @@ describe('orders list', () => {
     expect(within(table).getByRole('row', { name: /TO-BBBBBB .* Rejected, refunded/ })).toBeInTheDocument()
     expect(screen.getByText('1 paid order, €52.00')).toBeInTheDocument() // rejected and unpaid orders take nothing
 
-    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-01' } })
+    const user = userEvent.setup()
+    expect(asked[0]).toBe('2026-11-03')
+    await user.click(screen.getByLabelText('Date'))
+    await user.click(screen.getByRole('button', { name: 'Sunday 1 November 2026' }))
     await vi.waitFor(() => expect(asked.at(-1)).toBe('2026-11-01'))
   })
 

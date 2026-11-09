@@ -8,6 +8,7 @@ vi.mock('../app/live', () => ({ subscribe: () => () => undefined, subscribeOrder
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
+  vi.useRealTimers()
   server.resetHandlers()
   cleanup()
 })

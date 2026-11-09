@@ -6,6 +6,7 @@ import { expectNoAxeViolations } from '../../test/axe'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
 import { signInAs } from '../../test/staffSession'
+import { pinToday } from '../../test/clock'
 
 const settings = {
   name: 'Tōka',
@@ -58,6 +59,7 @@ describe('settings', () => {
   })
 
   it('adds and removes closures', async () => {
+    pinToday()
     const user = userEvent.setup()
     await renderApp('/staff/settings')
 
@@ -65,7 +67,9 @@ describe('settings', () => {
     expect(await within(closures).findByRole('row', { name: /17 Nov 2026 Lunch Staff training/ })).toBeInTheDocument()
 
     const form = screen.getByRole('form', { name: 'Add a closure' })
-    await user.type(within(form).getByLabelText('Date'), '2026-12-25')
+    await user.click(within(form).getByLabelText('Date'))
+    await user.click(within(form).getByRole('button', { name: 'Next month' }))
+    await user.click(within(form).getByRole('button', { name: 'Friday 25 December 2026' }))
     await user.type(within(form).getByLabelText('Reason'), 'Christmas')
     await user.click(within(form).getByRole('button', { name: 'Add closure' }))
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/api/staff/closures', body: { date: '2026-12-25', service: null, reason: 'Christmas' } }))

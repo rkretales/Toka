@@ -1,4 +1,8 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { DateField } from '../../app/DateField'
+import { addDays } from '../../app/dates'
+import { todayIn } from '../../app/format'
+import { useRestaurant } from '../../guest/booking/bookingApi'
 
 const control = 'mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2 aria-invalid:border-error'
 
@@ -40,6 +44,40 @@ export function SelectField({ label, errors, hint, children, ...select }: FieldP
         <select id={id} aria-describedby={describedBy} aria-invalid={errors?.length ? true : undefined} className={control} {...select}>
           {children}
         </select>
+      )}
+    </Field>
+  )
+}
+
+type DateInputProps = FieldProps & {
+  value: string
+  onChange: (date: string) => void
+  /** Defaults reach back to 2020 and two years ahead of the restaurant's today. */
+  min?: string
+  max?: string
+  align?: 'start' | 'end'
+}
+
+/** A staff date: the shared Calendar in its compact size, opening on the restaurant's today. */
+export function DateInput({ label, errors, hint, value, onChange, min = '2020-01-01', max, align }: DateInputProps) {
+  const restaurant = useRestaurant()
+  const today = restaurant.data ? todayIn(restaurant.data.timeZone) : undefined
+  return (
+    <Field label={label} errors={errors} hint={hint}>
+      {({ id, describedBy }) => (
+        <DateField
+          id={id}
+          describedBy={describedBy}
+          invalid={Boolean(errors?.length)}
+          className={control}
+          compact
+          align={align}
+          value={value}
+          onChange={onChange}
+          min={min}
+          max={max ?? (today ? addDays(today, 730) : '2099-12-31')}
+          start={today}
+        />
       )}
     </Field>
   )

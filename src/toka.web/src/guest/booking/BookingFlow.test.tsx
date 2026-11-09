@@ -37,7 +37,7 @@ const problem = (status: number, code: string, title: string) =>
 
 async function fillBooking(user: ReturnType<typeof userEvent.setup>, area: RegExp) {
   await user.click(await screen.findByRole('radio', { name: area }))
-  await user.type(screen.getByLabelText('Date'), '2026-11-10')
+  await user.click(await screen.findByRole('button', { name: 'Tuesday 10 November 2026' }))
   await user.selectOptions(screen.getByLabelText('Guests'), '2')
   await user.click(await screen.findByRole('radio', { name: /^18:30/ }))
   await user.type(screen.getByLabelText('Name'), 'Mika Tanaka')

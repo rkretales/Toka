@@ -277,5 +277,10 @@
     "cancelForfeit": "It is 14 days or less before the event, so the deposit of {{amount}} is not refunded.",
     "cancelYes": "Yes, cancel",
     "cancelNo": "Keep the event"
+  },
+  "calendar": {
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "choose": "Choose a date"
   }
 }

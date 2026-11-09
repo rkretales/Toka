@@ -7,6 +7,7 @@ import { HoursHeatmap, HoursTable } from './HoursHeatmap'
 import { ReportsNav } from './ReportsNav'
 import { useOverview, type OverviewFigures, type TopDish } from './reportsApi'
 import { RevenueChart, RevenueTable } from './RevenueChart'
+import { DateInput } from '../ui/fields'
 
 const presets = [7, 28, 90]
 
@@ -53,14 +54,12 @@ export function OverviewPage() {
               Last {n} days
             </button>
           ))}
-          <label className="ml-2">
-            <span className="block font-medium">From</span>
-            <input type="date" value={from} max={to} onChange={(e) => e.target.value && setRange({ from: e.target.value, to })} className="mt-1 h-8 rounded-sm border border-rule bg-paper px-2" />
-          </label>
-          <label>
-            <span className="block font-medium">To</span>
-            <input type="date" value={to} min={from} max={today} onChange={(e) => e.target.value && setRange({ from, to: e.target.value })} className="mt-1 h-8 rounded-sm border border-rule bg-paper px-2" />
-          </label>
+          <div className="ml-2 w-44">
+            <DateInput label="From" value={from} max={to} onChange={(date) => setRange({ from: date, to })} align="end" />
+          </div>
+          <div className="w-44">
+            <DateInput label="To" value={to} min={from} max={today} onChange={(date) => setRange({ from, to: date })} align="end" />
+          </div>
         </div>
       </header>
 

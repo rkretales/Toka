@@ -72,7 +72,7 @@ function AllergenFilter({ excluded, onToggle, hiddenCount }: { excluded: Set<All
       <div className="col-span-12 mt-3 flex flex-wrap gap-x-5 gap-y-2 text-g-sm md:col-span-9 md:mt-0">
         {allAllergens.map((allergen) => (
           <label key={allergen} className="inline-flex min-h-6 cursor-pointer items-center gap-2">
-            <input type="checkbox" checked={excluded.has(allergen)} onChange={() => onToggle(allergen)} className="size-4 accent-[var(--shu)]" />
+            <input type="checkbox" checked={excluded.has(allergen)} onChange={() => onToggle(allergen)} className="size-4" />
             {t(`allergen.${allergen}`)}
           </label>
         ))}

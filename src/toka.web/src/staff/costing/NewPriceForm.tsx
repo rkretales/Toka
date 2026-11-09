@@ -1,7 +1,7 @@
 import { TriangleAlert } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 import { ApiProblem, fieldErrorsOf } from '../../app/api'
-import { TextField } from '../ui/fields'
+import { DateInput, TextField } from '../ui/fields'
 import { formatPercent as percent, parseAmount, usePricePreview, useSavePrice, type Ingredient, type NewPrice } from './costingApi'
 
 
@@ -32,7 +32,7 @@ export function NewPriceForm({ ingredient, today, onDone }: { ingredient: Ingred
       </h3>
       <div className="grid grid-cols-2 gap-3">
         <TextField label={`Price per ${ingredient.unit}`} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} errors={errors.pricePerUnit} />
-        <TextField label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} errors={errors.effectiveFrom} />
+        <DateInput label="From" value={from} onChange={setFrom} errors={errors.effectiveFrom} />
       </div>
       <p className="text-s-xs text-muted">Net of VAT, per purchase unit. A future date records the price ahead.</p>
 

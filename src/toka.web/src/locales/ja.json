@@ -277,5 +277,10 @@
     "cancelForfeit": "開始の14日前を過ぎているため、ご予約金 {{amount}} は返金されません。",
     "cancelYes": "キャンセルする",
     "cancelNo": "キャンセルしない"
+  },
+  "calendar": {
+    "previousMonth": "前の月",
+    "nextMonth": "次の月",
+    "choose": "日付を選択"
   }
 }

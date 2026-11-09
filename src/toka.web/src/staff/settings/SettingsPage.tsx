@@ -3,7 +3,7 @@ import { Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { api, ApiProblem, fieldErrorsOf } from '../../app/api'
 import { useStaffSettings, type StaffSettings } from '../settingsApi'
-import { SelectField, TextField } from '../ui/fields'
+import { DateInput, SelectField, TextField } from '../ui/fields'
 
 type Closure = { id: string; date: string; service: 'Lunch' | 'Dinner' | null; reason: string }
 
@@ -165,7 +165,7 @@ function Closures() {
       {closures.data?.length === 0 && <p className="text-muted">No closures planned.</p>}
 
       <form onSubmit={submit} aria-label="Add a closure" className="grid grid-cols-[9rem_9rem_1fr_auto] items-end gap-2">
-        <TextField label="Date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} errors={errors.date} />
+        <DateInput label="Date" value={form.date} onChange={(date) => setForm({ ...form, date })} errors={errors.date} />
         <SelectField label="Closed for" value={form.service} onChange={(e) => setForm({ ...form, service: e.target.value })}>
           <option value="">All day</option>
           <option value="Lunch">Lunch</option>

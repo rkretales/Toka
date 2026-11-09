@@ -62,6 +62,14 @@ export const useAvailability = (area: Area, date: string, partySize: number) =>
     staleTime: 0,
   })
 
+/** The days an Area takes guests within the online booking window; a full day still counts. */
+export const useOpenDays = (area: Area) =>
+  useQuery({
+    queryKey: ['open-days', area],
+    queryFn: () => api<{ from: string; to: string; open: string[] }>(`/api/availability/days?area=${area}`),
+    select: (days) => ({ ...days, isOpen: (date: string) => days.open.includes(date) }),
+  })
+
 export const useJoinWaitlist = () =>
   useMutation({
     mutationFn: (entry: { date: string; service: string; area: Area; partySize: number; name: string; email: string; phone: string }) =>

@@ -148,7 +148,7 @@ export function OrderPage() {
             <div className="mt-2 flex gap-6">
               {(['delivery', 'takeaway'] as const).map((m) => (
                 <label key={m} className="inline-flex min-h-6 items-center gap-2">
-                  <input type="radio" name="method" checked={method === m} onChange={() => setMethod(m)} className="size-4 accent-[var(--shu)]" />
+                  <input type="radio" name="method" checked={method === m} onChange={() => setMethod(m)} className="size-4" />
                   {t(`order.${m}`)}
                 </label>
               ))}
@@ -194,7 +194,7 @@ export function OrderPage() {
 
           {basket?.requiresAgeCheck && (
             <label className="flex items-start gap-3">
-              <input type="checkbox" checked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)} className="mt-1 size-4 accent-[var(--shu)]" />
+              <input type="checkbox" checked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)} className="mt-1 size-4" />
               <span>{t('order.age')}</span>
             </label>
           )}

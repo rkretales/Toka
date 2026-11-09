@@ -166,6 +166,122 @@
   .tabular {
     font-variant-numeric: tabular-nums;
   }
+
+  /*
+   * Form controls are drawn in the system's own ink and shu instead of the browser's, but stay
+   * real inputs and selects: keyboard, screen readers and the phone's own pickers keep working.
+   */
+  input[type='radio'],
+  input[type='checkbox'] {
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    border: 1px solid var(--muted);
+    background: var(--paper);
+    cursor: pointer;
+    transition: border-color 120ms var(--ease-out), background-color 120ms var(--ease-out);
+  }
+
+  input[type='radio'] {
+    border-radius: 50%;
+  }
+
+  input[type='checkbox'] {
+    border-radius: var(--radius-sm);
+  }
+
+  input[type='radio']::before {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--shu);
+    transform: scale(0);
+    transition: transform 120ms var(--ease-out);
+  }
+
+  input[type='checkbox']::before {
+    content: '';
+    width: 0.625rem;
+    height: 0.625rem;
+    background: var(--shu-fg);
+    clip-path: polygon(14% 44%, 0 59%, 39% 100%, 100% 22%, 85% 8%, 38% 70%);
+    transform: scale(0);
+    transition: transform 120ms var(--ease-out);
+  }
+
+  input[type='radio']:hover,
+  input[type='checkbox']:hover {
+    border-color: var(--ink);
+  }
+
+  input[type='radio']:checked {
+    border-color: var(--shu);
+  }
+
+  input[type='checkbox']:checked {
+    border-color: var(--shu);
+    background: var(--shu);
+  }
+
+  input[type='radio']:checked::before,
+  input[type='checkbox']:checked::before {
+    transform: scale(1);
+  }
+
+  input[type='radio']:disabled,
+  input[type='checkbox']:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  select option {
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  /* Staff date and time fields stay native; their picker icon follows the ink colour. */
+  input::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.6;
+  }
+
+  input::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+  }
+}
+
+/*
+ * A thin drawn chevron in place of the browser's arrow; the option list stays native. Unlayered on
+ * purpose, so the px-* utility on a select cannot pull its text under the chevron.
+ */
+select:not([multiple]) {
+  appearance: none;
+  padding-right: 2rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    right 0.9rem center,
+    right 0.6rem center;
+  background-size: 0.3rem 0.3rem;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+/* Popovers grow from their trigger. */
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+.popover-in {
+  animation: popover-in 180ms var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {

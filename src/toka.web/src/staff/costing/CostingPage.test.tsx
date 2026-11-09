@@ -6,6 +6,7 @@ import { expectNoAxeViolations } from '../../test/axe'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
 import { signInAs } from '../../test/staffSession'
+import { pinToday } from '../../test/clock'
 
 const name = (en: string, ja = '') => ({ en, ja })
 
@@ -62,14 +63,15 @@ describe('costing screen', () => {
   })
 
   it('shows the impact of a new price before saving it', async () => {
+    pinToday()
     const user = userEvent.setup()
     await renderApp('/staff/costing')
 
     await user.click(await screen.findByRole('button', { name: 'New price for Sea bream, whole' }))
     const form = screen.getByRole('form', { name: 'New price for Sea bream, whole' })
     await user.type(within(form).getByLabelText('Price per kg'), '21.60')
-    await user.clear(within(form).getByLabelText('From'))
-    await user.type(within(form).getByLabelText('From'), '2026-11-10')
+    await user.click(within(form).getByLabelText('From'))
+    await user.click(within(form).getByRole('button', { name: 'Tuesday 10 November 2026' }))
     await user.click(within(form).getByRole('button', { name: 'Check impact' }))
 
     const impact = await within(form).findByRole('list', { name: 'Dishes affected' })

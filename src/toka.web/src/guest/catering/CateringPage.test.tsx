@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { pinToday } from '../../test/clock'
 import { expectNoAxeViolations } from '../../test/axe'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
@@ -14,6 +15,7 @@ const packages = [
 describe('catering enquiries', () => {
   let sent: Record<string, unknown>[]
   beforeEach(() => {
+    pinToday() // five days' notice then starts on Sunday 8 November
     sent = []
     server.use(
       http.get('/api/catering/packages', () => HttpResponse.json(packages)),
@@ -32,7 +34,10 @@ describe('catering enquiries', () => {
     expect(screen.getByText('€38.00 per guest')).toBeInTheDocument()
 
     await user.selectOptions(screen.getByLabelText('Package'), 'p2')
-    await user.type(screen.getByLabelText('Date'), '2026-11-20')
+    await user.click(await screen.findByRole('button', { name: 'Date' }))
+    expect(screen.getByRole('button', { name: 'Saturday 7 November 2026' })).toHaveAttribute('aria-disabled', 'true')
+    await user.click(screen.getByRole('button', { name: 'Friday 20 November 2026' }))
+    expect(screen.getByRole('button', { name: 'Date' })).toHaveTextContent('Fri 20 Nov 2026')
     await user.clear(screen.getByLabelText('Guests'))
     await user.type(screen.getByLabelText('Guests'), '24')
     await user.type(screen.getByLabelText('Address'), 'Harbour Hall, Quay 4')

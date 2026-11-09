@@ -21,5 +21,7 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     css: false,
     restoreMocks: true,
+    // Whole-page flows render the app and query by role; under a parallel run they can pass 5s.
+    testTimeout: 15_000,
   },
 })

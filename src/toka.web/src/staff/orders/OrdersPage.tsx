@@ -4,6 +4,7 @@ import { api } from '../../app/api'
 import { formatMoney, todayIn } from '../../app/format'
 import type { Money } from '../../app/types'
 import { useRestaurant } from '../../guest/booking/bookingApi'
+import { DateInput } from '../ui/fields'
 
 type OrderStatus = 'pending-payment' | 'placed' | 'accepted' | 'preparing' | 'ready' | 'out-for-delivery' | 'completed' | 'rejected'
 
@@ -38,10 +39,9 @@ export function OrdersPage() {
         <h1 id="orders-title" className="text-s-xl font-semibold">
           Orders
         </h1>
-        <label className="text-s-xs">
-          <span className="block font-medium">Date</span>
-          <input type="date" value={date} onChange={(e) => e.target.value && setChosen(e.target.value)} className="mt-1 h-8 rounded-sm border border-rule bg-paper px-2" />
-        </label>
+        <div className="w-44 text-s-xs">
+          <DateInput label="Date" value={date} onChange={setChosen} align="end" />
+        </div>
       </header>
       {orders.isError && <p role="alert">Orders could not be loaded.</p>}
       {orders.data && (

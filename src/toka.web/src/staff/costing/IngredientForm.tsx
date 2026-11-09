@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import { fieldErrorsOf } from '../../app/api'
-import { SelectField, TextField } from '../ui/fields'
+import { DateInput, SelectField, TextField } from '../ui/fields'
 import { parseAmount, useCreateIngredient, type Ingredient } from './costingApi'
 
 const units: Ingredient['unit'][] = ['kg', 'litre', 'piece', 'bottle']
@@ -37,7 +37,7 @@ export function IngredientForm({ today, onDone }: { today: string; onDone: () =>
         </SelectField>
         <TextField label="Yield %" inputMode="decimal" value={yieldPercent} onChange={(e) => setYieldPercent(e.target.value)} errors={errors.yieldPercent} hint="Usable share after trimming." />
         <TextField label="Price per unit" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} errors={errors.pricePerUnit} />
-        <TextField label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} errors={errors.effectiveFrom} />
+        <DateInput label="From" value={from} onChange={setFrom} errors={errors.effectiveFrom} />
       </div>
       <div className="flex gap-2">
         <button type="submit" disabled={create.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">

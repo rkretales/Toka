@@ -19,7 +19,7 @@ describe('waitlist on the booking page', () => {
     await renderApp('/book')
 
     await user.click(await screen.findByRole('radio', { name: /counter/i }))
-    await user.type(screen.getByLabelText('Date'), '2026-11-20')
+    await user.click(await screen.findByRole('button', { name: 'Friday 20 November 2026' }))
     await user.type(screen.getByLabelText('Name'), 'Ren Ito')
     await user.type(screen.getByLabelText('Email'), 'ren@example.com')
     await user.click(await screen.findByRole('button', { name: 'Join the waitlist for dinner' }))

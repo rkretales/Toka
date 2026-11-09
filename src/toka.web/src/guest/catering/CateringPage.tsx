@@ -1,10 +1,16 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiProblem } from '../../app/api'
-import { formatMoney } from '../../app/format'
+import { addDays } from '../../app/dates'
+import { formatMoney, todayIn } from '../../app/format'
 import { useLocalized } from '../../app/useLocalized'
+import { useRestaurant } from '../booking/bookingApi'
+import { DateField } from '../../app/DateField'
 import { GuestField, guestControl } from '../booking/GuestField'
 import { usePackages, useSendEnquiry } from './cateringApi'
+
+const noticeDays = 5
+const startTimes = Array.from({ length: (21 - 10) * 4 + 1 }, (_, i) => `${String(10 + Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`)
 
 /** Catering: the Packages as a short editorial list, then one enquiry form. A Quote follows by email. */
 export function CateringPage() {
@@ -17,6 +23,9 @@ export function CateringPage() {
   const [event, setEvent] = useState({ date: '', startTime: '12:00', guests: '20', address: '' })
   const [guest, setGuest] = useState({ name: '', email: '', phone: '' })
   const [message, setMessage] = useState('')
+  const restaurant = useRestaurant()
+  // Catering needs five days' notice (the server has the final word) and is taken up to a year ahead.
+  const earliest = restaurant.data ? addDays(todayIn(restaurant.data.timeZone), noticeDays) : null
 
   const errors = send.error instanceof ApiProblem ? send.error.errors : {}
   const refusal = send.error instanceof ApiProblem ? send.error.title : send.error ? t('menu.error') : null
@@ -92,10 +101,24 @@ export function CateringPage() {
           </GuestField>
           <div className="grid grid-cols-3 gap-4">
             <GuestField label={t('book.date')} errors={errors.eventDate}>
-              {(id, describedBy) => <input id={id} type="date" value={event.date} onChange={(e) => setEvent({ ...event, date: e.target.value })} aria-describedby={describedBy} className={guestControl} />}
+              {(id, describedBy) =>
+                earliest ? (
+                  <DateField id={id} className={guestControl} describedBy={describedBy} value={event.date} onChange={(date) => setEvent({ ...event, date })} min={earliest} max={addDays(earliest, 365)} />
+                ) : (
+                  <p className={`${guestControl} text-muted`}>…</p>
+                )
+              }
             </GuestField>
             <GuestField label={t('catering.startTime')}>
-              {(id) => <input id={id} type="time" step={900} value={event.startTime} onChange={(e) => setEvent({ ...event, startTime: e.target.value })} className={guestControl} />}
+              {(id) => (
+                <select id={id} value={event.startTime} onChange={(e) => setEvent({ ...event, startTime: e.target.value })} className={guestControl}>
+                  {startTimes.map((time) => (
+                    <option key={time} value={time}>
+                      {time}
+                    </option>
+                  ))}
+                </select>
+              )}
             </GuestField>
             <GuestField label={t('book.guests')} errors={errors.guests}>
               {(id, describedBy) => <input id={id} type="number" inputMode="numeric" min={10} value={event.guests} onChange={(e) => setEvent({ ...event, guests: e.target.value })} aria-describedby={describedBy} className={guestControl} />}
