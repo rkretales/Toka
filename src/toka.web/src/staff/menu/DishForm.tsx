@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react'
-import { ApiProblem, fieldErrorsOf } from '../../app/api'
+import { fieldErrorsOf } from '../../app/api'
 import { FormAlert, SelectField, TextField } from '../ui/fields'
 import { allergenLabel } from './allergenLabels'
 import { checkMenuItem, focusFirstInvalid, staffProblem } from '../ui/problems'
@@ -50,7 +50,7 @@ export function DishForm({ dish, sections, allergenCodes, onDone }: Props) {
   }
 
   const generalError = Object.keys(clientErrors).length > 0 ? 'Check the highlighted fields.' :
-    save.isError ? staffProblem(save.error, 'The changes could not be saved.') : archive.error instanceof ApiProblem ? archive.error.detail ?? archive.error.title : null
+    save.isError ? staffProblem(save.error, 'The changes could not be saved.') : archive.isError ? staffProblem(archive.error, 'It could not be removed.') : null
 
   return (
     <form aria-labelledby={titleId} onSubmit={submit} noValidate className="space-y-3">

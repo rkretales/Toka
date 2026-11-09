@@ -8,7 +8,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
  * only while it is open, so each opening starts fresh. Like every overlay it is lifted by one soft
  * shadow and has no border (DESIGN.md, Elevation).
  */
-export function Sheet({ label, open, onClose, children }: { label: string; open: boolean; onClose: () => void; children: ReactNode }) {
+export function Sheet({ label, open, onClose, onClosed, children }: { label: string; open: boolean; onClose: () => void; /** After it has closed and the browser has put focus back: the place to move focus on from. */ onClosed?: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
   // A close the page asks for (another sheet opening) must not report back as the user closing it,
   // or the page would close the sheet that is opening in its place.
@@ -34,6 +34,7 @@ export function Sheet({ label, open, onClose, children }: { label: string; open:
       onClose={() => {
         if (closingForPage.current) closingForPage.current = false
         else onClose()
+        onClosed?.()
       }}
       className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-md overflow-y-auto border-0 bg-paper p-0 text-ink shadow-[var(--overlay-shadow)] backdrop:bg-[oklch(0.2_0.01_250/0.35)]"
     >

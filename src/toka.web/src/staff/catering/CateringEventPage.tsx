@@ -1,6 +1,5 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import { ApiProblem } from '../../app/api'
 import { formatDate } from '../../app/dates'
 import { formatMoney, localeFor } from '../../app/format'
 import { useRestaurant } from '../../guest/booking/bookingApi'
@@ -8,6 +7,8 @@ import type { CateringStatus } from '../../guest/catering/cateringApi'
 import { statusLabels, useCateringEvent, useMoveEvent } from './cateringAdminApi'
 import { useDocumentTitle } from '../../app/useDocumentTitle'
 import { MissingRecord } from '../ui/MissingRecord'
+import { FormAlert } from '../ui/fields'
+import { staffProblem } from '../ui/problems'
 import { QuoteBuilder } from './QuoteBuilder'
 
 /** A date written out as everywhere in the staff app: Fri 20 Nov 2026. */
@@ -50,11 +51,7 @@ function EventActions({ eventId, status }: { eventId: string; status: CateringSt
             Cancel event
           </button>
         ))}
-      {move.isError && (
-        <p role="alert" className="text-s-xs text-error">
-          {move.error instanceof ApiProblem ? move.error.title : 'That change did not go through.'}
-        </p>
-      )}
+      {move.isError && <FormAlert>{staffProblem(move.error, 'That change did not go through.')}</FormAlert>}
     </section>
   )
 }

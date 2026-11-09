@@ -1,9 +1,9 @@
 import { Navigate } from '@tanstack/react-router'
 import { CircleAlert } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
-import { ApiProblem } from '../app/api'
 import { useRestaurant } from '../guest/booking/bookingApi'
 import { useDocumentTitle } from '../app/useDocumentTitle'
+import { staffProblem } from './ui/problems'
 import { useSignIn, useStaffMember, type StaffRole } from './auth'
 
 const demoRoles: { role: StaffRole; description: string }[] = [
@@ -28,7 +28,7 @@ export function SignInPage() {
     signIn.mutate({ email, password })
   }
 
-  const error = signIn.error instanceof ApiProblem ? signIn.error.title : signIn.error ? 'Sign-in failed. Please try again.' : null
+  const error = signIn.isError ? staffProblem(signIn.error, 'Sign-in failed. Please try again.') : null
 
   return (
     <div data-region="staff" className="min-h-dvh bg-paper text-s-base text-ink">

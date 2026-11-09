@@ -99,7 +99,7 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
       {
         onSuccess: (booking) => {
           const warning = booking.warnings?.includes('same-guest-same-day') ? ' Note: this guest already has another booking that day.' : ''
-          onBooked(`Booked ${booking.reference} for ${guest.name}.${warning}`)
+          onBooked(`Booked ${booking.reference} for ${guest.name}, ${formatDate(date, 'en-IE', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')} at ${chosenTime}.${warning}`)
           void queryClient.invalidateQueries({ queryKey: ['staff', 'floor'] })
         },
       },

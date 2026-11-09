@@ -16,6 +16,8 @@ export function ActionAlert({ error, subject, onDismiss }: { error: unknown; sub
   const id = useId()
   const alert = useRef<HTMLDivElement>(null)
   const dismiss = useRef(onDismiss)
+  // The control that had focus when the alert came: Dismiss hands focus back to it.
+  const acting = useRef<HTMLElement | null>(null)
   useEffect(() => {
     dismiss.current = onDismiss
   }, [onDismiss])
@@ -23,17 +25,32 @@ export function ActionAlert({ error, subject, onDismiss }: { error: unknown; sub
   useEffect(() => {
     if (!error) return
     window.dispatchEvent(new CustomEvent(shown, { detail: id }))
+    acting.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
     const onShown = (event: Event) => {
       if ((event as CustomEvent<string>).detail !== id) dismiss.current()
     }
     window.addEventListener(shown, onShown)
-    // Keep the focused control in sight above the alert.
-    const focused = document.activeElement
-    const box = alert.current?.getBoundingClientRect()
-    if (focused instanceof HTMLElement && focused !== document.body && box && focused.getBoundingClientRect().bottom > box.top - 8) {
-      focused.scrollIntoView?.({ block: 'center' })
+    // Room at the foot of the page, so even its last row can scroll clear of the alert; then lift the focused control.
+    document.body.classList.add('has-action-alert')
+    const frame = requestAnimationFrame(() => {
+      const focused = document.activeElement
+      const box = alert.current?.getBoundingClientRect()
+      if (focused instanceof HTMLElement && focused !== document.body && box && focused.getBoundingClientRect().bottom > box.top - 8) {
+        focused.scrollIntoView?.({ block: 'center' })
+      }
+    })
+    // Escape dismisses it and leaves focus where it was.
+    const onKeyDown = (event: KeyboardEvent) => {
+      // A sheet or panel with focus takes its own Escape.
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.activeElement?.closest('dialog, aside[aria-label]')) dismiss.current()
     }
-    return () => window.removeEventListener(shown, onShown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener(shown, onShown)
+      document.removeEventListener('keydown', onKeyDown)
+      cancelAnimationFrame(frame)
+      document.body.classList.remove('has-action-alert')
+    }
   }, [error, id])
 
   if (!error) return null
@@ -44,7 +61,14 @@ export function ActionAlert({ error, subject, onDismiss }: { error: unknown; sub
         <span className="font-medium">{subject}: </span>
         {staffProblem(error, 'That did not go through. Try again in a moment.')}
       </p>
-      <button type="button" aria-label="Dismiss" onClick={onDismiss} className="grid size-8 shrink-0 place-items-center rounded-sm text-muted hover:bg-surface hover:text-ink">
+      <button
+        type="button"
+        aria-label="Dismiss"
+        onClick={() => {
+          onDismiss()
+          if (acting.current?.isConnected) acting.current.focus()
+        }}
+        className="grid size-8 shrink-0 place-items-center rounded-sm text-muted hover:bg-surface hover:text-ink">
         <X size={16} strokeWidth={1.5} aria-hidden="true" />
       </button>
     </div>

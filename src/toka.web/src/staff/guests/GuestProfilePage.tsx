@@ -1,7 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { CircleAlert } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
-import { api, ApiProblem } from '../../app/api'
+import { api } from '../../app/api'
 import { formatDate } from '../../app/dates'
 import { formatMoney } from '../../app/format'
 import { statusLabel, type FloorStatus } from '../floor/floorApi'
@@ -10,6 +10,8 @@ import { allergens } from '../../guest/menu/allergens'
 import { useStaffMember } from '../auth'
 import { useDocumentTitle } from '../../app/useDocumentTitle'
 import { MissingRecord } from '../ui/MissingRecord'
+import { FormAlert } from '../ui/fields'
+import { staffProblem } from '../ui/problems'
 import { tagLabels, useAnonymiseGuest, useGuest, useGuestSearch, useMergeGuest, useUpdateGuest, type GuestProfile } from './guestsApi'
 
 /** One guest: what to remember when they arrive, their history, and (Managers) privacy requests. */
@@ -153,11 +155,7 @@ function GuestEditor({ guest }: { guest: GuestProfile }) {
         <span className="block font-medium">Notes</span>
         <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className="mt-1 w-full rounded-sm border border-rule bg-paper px-2 py-1" />
       </label>
-      {update.isError && (
-        <p role="alert" className="text-error">
-          {update.error instanceof ApiProblem ? update.error.title : 'Could not save.'}
-        </p>
-      )}
+      {update.isError && <FormAlert>{staffProblem(update.error, 'The notes could not be saved.')}</FormAlert>}
       <button type="submit" disabled={update.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
         Save
       </button>

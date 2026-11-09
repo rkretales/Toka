@@ -1,7 +1,9 @@
 import { useMutation } from '@tanstack/react-query'
 import { Link, useLocation } from '@tanstack/react-router'
 import { useId, useState, type FormEvent } from 'react'
-import { api, ApiProblem, fieldErrorsOf } from '../../app/api'
+import { FormAlert } from '../ui/fields'
+import { staffProblem } from '../ui/problems'
+import { api, fieldErrorsOf } from '../../app/api'
 
 /**
  * Where an invitation link lands: the new User chooses their own password, once. The email and
@@ -83,9 +85,7 @@ export function SetPasswordPage() {
               )}
             </div>
             {set.isError && !errors.password && (
-              <p role="alert" className="text-error">
-                {set.error instanceof ApiProblem ? set.error.title : 'The password could not be set.'}
-              </p>
+              <FormAlert>{staffProblem(set.error, 'The password could not be set.')}</FormAlert>
             )}
             <button type="submit" disabled={set.isPending} className="h-9 rounded-sm bg-ink px-4 font-medium text-paper disabled:opacity-60">
               Set password

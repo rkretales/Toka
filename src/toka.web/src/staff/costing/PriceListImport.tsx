@@ -1,6 +1,6 @@
 import { Upload } from 'lucide-react'
 import { useId, useState, type ChangeEvent } from 'react'
-import { ApiProblem } from '../../app/api'
+import { staffProblem } from '../ui/problems'
 import { useImportPriceList } from './costingApi'
 
 /**
@@ -34,8 +34,8 @@ export function PriceListImport() {
       ]
         .filter(Boolean)
         .join(' ')
-    : upload.error instanceof ApiProblem
-      ? upload.error.title
+    : upload.isError
+      ? staffProblem(upload.error, 'The price list could not be read.')
       : ''
 
   return (

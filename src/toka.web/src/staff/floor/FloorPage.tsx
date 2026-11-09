@@ -1,5 +1,5 @@
 import { CircleAlert, CircleCheck, Clock, Phone, UserCheck } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { formatMoney } from '../../app/format'
 import { BillForm } from './BillForm'
 import { FloorPlan } from './FloorPlan'
@@ -45,11 +45,20 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
   const days = useOpenDays('dining-room')
   // A sheet that finishes its task closes; focus goes to the line that says what was done, since the
   // button that opened it may itself have been in a sheet that is gone (Waitlist → Book).
+  // The browser puts focus back when a sheet closes; once it has, focus moves on to the notice.
+  const focusNotice = useRef(false)
+  const afterSheet = () => {
+    if (!focusNotice.current) return
+    focusNotice.current = false
+    document.getElementById('floor-notice')?.focus()
+  }
   const done = (message: string) => {
     setNotice(message)
+    focusNotice.current = true
     setSheet(null)
-    requestAnimationFrame(() => document.getElementById('floor-notice')?.focus())
   }
+  // Booked from the waitlist, but taking them off it failed: the host must know they are still listed.
+  const [waitlistName, setWaitlistName] = useState('')
 
   if (day.isPending) return <p className="text-muted">Loading the floor…</p>
   if (day.isError) return <p role="alert">The floor could not be loaded. Refresh to try again.</p>
@@ -71,11 +80,7 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
           <div className="w-44 text-s-xs">
             <DateInput label="Date" value={date} onChange={onDateChange} />
           </div>
-          <p id="floor-notice" role="status" tabIndex={-1} className="flex min-w-0 flex-1 items-center gap-1.5 pb-1.5 font-medium outline-none">
-            {notice && <CircleCheck size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0 text-success" />}
-            {notice}
-          </p>
-          <p className="tabular pb-1.5 text-muted">
+          <p className="tabular ml-auto pb-1.5 text-muted">
             {bookings.length} bookings, {covers} covers
           </p>
           <div role="group" aria-label="Host tools" className="flex w-full flex-wrap gap-2 sm:w-auto">
@@ -101,6 +106,12 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
             </button>
           </div>
         </header>
+
+        <p id="floor-notice" role="status" tabIndex={-1} className="flex items-start gap-1.5 font-medium outline-none empty:hidden">
+          {notice && <CircleCheck size={16} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0 text-success" />}
+          {notice}
+        </p>
+        <ActionAlert error={markWaitlist.error} subject={`${waitlistName || 'The guest'} is still on the waitlist`} onDismiss={() => markWaitlist.reset()} />
 
         <ActionAlert error={setStatus.error} subject={`${failedAs?.label ?? 'Change'} for ${failedOn?.guestName ?? 'this booking'}`} onDismiss={() => setStatus.reset()} />
 
@@ -191,7 +202,7 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
         </div>
       </div>
 
-      <Sheet label={billFor ? `Bill: ${billFor.guestName}` : 'Bill'} open={billFor !== null} onClose={() => setBillFor(null)}>
+      <Sheet label={billFor ? `Bill: ${billFor.guestName}` : 'Bill'} open={billFor !== null} onClose={() => setBillFor(null)} onClosed={afterSheet}>
         {billFor && (
           <BillForm
             key={billFor.id}
@@ -199,26 +210,29 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
             onCancel={() => setBillFor(null)}
             onClosed={(bill) => {
               setNotice(`Bill closed: ${formatMoney(bill.gross, 'en')} for ${billFor.guestName}`)
-              requestAnimationFrame(() => document.getElementById('floor-notice')?.focus())
+              focusNotice.current = true
               setBillFor(null)
             }}
           />
         )}
       </Sheet>
-      <Sheet label="Phone booking" open={sheet === 'phone'} onClose={() => setSheet(null)}>
+      <Sheet label="Phone booking" open={sheet === 'phone'} onClose={() => setSheet(null)} onClosed={afterSheet}>
         <PhoneBookingForm
           key={fromWaitlist?.id ?? 'new'}
           date={date}
           from={fromWaitlist ?? undefined}
           onBooked={(message) => {
             // A booking made from the waitlist takes the guest off it.
-            if (fromWaitlist) markWaitlist.mutate({ id: fromWaitlist.id, status: 'booked' })
+            if (fromWaitlist) {
+              setWaitlistName(fromWaitlist.name)
+              markWaitlist.mutate({ id: fromWaitlist.id, status: 'booked' })
+            }
             setFromWaitlist(null)
             done(message)
           }}
         />
       </Sheet>
-      <Sheet label="Seat a walk-in" open={sheet === 'walk-in'} onClose={() => setSheet(null)}>
+      <Sheet label="Seat a walk-in" open={sheet === 'walk-in'} onClose={() => setSheet(null)} onClosed={afterSheet}>
         <WalkInForm onSeated={(name, tables) => done(`Walk-in seated: ${name} at ${tables.join(' + ')}`)} />
       </Sheet>
       <Sheet label="Waitlist" open={sheet === 'waitlist'} onClose={() => setSheet(null)}>

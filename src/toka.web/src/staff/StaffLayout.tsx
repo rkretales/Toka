@@ -6,6 +6,7 @@ import { ThemeToggle } from '../app/ThemeToggle'
 import { useDisclosure } from '../app/useDisclosure'
 import { useDocumentTitle } from '../app/useDocumentTitle'
 import { useRestaurant } from '../guest/booking/bookingApi'
+import { useFocusOnNavigate } from '../app/useFocusOnNavigate'
 import { useSignOut, useStaffMember, type StaffRole } from './auth'
 
 /** Each Role sees only the screens it may use; the API enforces the same rules. */
@@ -34,6 +35,7 @@ export function StaffLayout() {
   const navigate = useNavigate()
   const { open, buttonProps } = useDisclosure('staff-screens')
   const pathname = useRouterState({ select: (state) => state.location.pathname })
+  useFocusOnNavigate(pathname, '#staff-main')
   // A screen in the navigation names the tab; a page below one (a guest, an event) names itself.
   const screen = [...staffNavigation, testingItem].find((item) => pathname === item.to || pathname === `${item.to}/`)
   // An address no screen answers to is named by the not-found page shown inside.

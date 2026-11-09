@@ -37,7 +37,7 @@ describe('phone bookings on the floor', () => {
     await user.selectOptions(await within(form).findByLabelText('Time'), '19:00')
     await user.click(within(form).getByRole('button', { name: 'Book' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Booked TK-9ZZZ for Mika Tanaka. Note: this guest already has another booking that day.')
+    expect(await screen.findByRole('status')).toHaveTextContent('Booked TK-9ZZZ for Mika Tanaka, Tue 10 Nov at 19:00. Note: this guest already has another booking that day.')
     expect(posted).toMatchObject({ area: 'dining-room', date: '2026-11-10', time: '19:00', partySize: 2, guest: { name: 'Mika Tanaka', email: 'mika@example.com' }, allergies: ['sesame'] })
   })
 

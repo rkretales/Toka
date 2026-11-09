@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { ThemeToggle } from '../app/ThemeToggle'
 import { useDisclosure } from '../app/useDisclosure'
 import { PageTitleContext } from './pageTitle'
+import { useFocusOnNavigate } from '../app/useFocusOnNavigate'
 import { useDocumentTitle } from '../app/useDocumentTitle'
 
 const navItems = [
@@ -39,6 +40,7 @@ export function GuestLayout({ children }: { children?: ReactNode }) {
   const { open, buttonProps } = useDisclosure('site-nav')
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const [ownTitle, setOwnTitle] = useState<string | null>(null)
+  useFocusOnNavigate(pathname, '#main')
   useDocumentTitle(`${ownTitle ?? pageTitle(pathname, children !== undefined, t)} · Tōka 灯花`)
 
   return (
