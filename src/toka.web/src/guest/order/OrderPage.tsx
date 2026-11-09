@@ -80,6 +80,11 @@ export function OrderPage() {
   const change = (dishId: string, by: number) => setQuantities((current) => ({ ...current, [dishId]: Math.max(0, (current[dishId] ?? 0) + by) }))
 
   const basket = quote.data
+  // The server prices lines under their English names; the basket names them as the menu above does.
+  const dishName = (dishId: string | null, fallback: string) => {
+    const dish = (menu.data?.sections ?? []).flatMap((section) => section.dishes).find((d) => d.id === dishId)
+    return dish ? primary(dish.name) : fallback
+  }
   const form = useRef<HTMLFormElement>(null)
   const [tried, setTried] = useState(false)
   const count = items.reduce((sum, item) => sum + item.quantity, 0)
@@ -222,7 +227,7 @@ export function OrderPage() {
               {basket.lines.filter((l) => l.kind === 'Dish').map((l) => (
                 <div key={`${l.dishId}`} className="flex justify-between py-2">
                   <dt>
-                    {l.quantity} × {l.name}
+                    {l.quantity} × {dishName(l.dishId, l.name)}
                   </dt>
                   <dd>{formatMoney(l.gross, language)}</dd>
                 </div>
