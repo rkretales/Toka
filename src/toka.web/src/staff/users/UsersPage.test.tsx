@@ -45,6 +45,7 @@ describe('staff users', () => {
     // Choosing a role sends nothing yet; Save does.
     expect(calls).toEqual([])
     await user.click(within(lena).getByRole('button', { name: 'Save role for Lena Fischer' }))
+    expect(await screen.findByText("Lena Fischer's role is now Kitchen.")).toBeInTheDocument()
     await user.click(within(lena).getByRole('button', { name: 'Disable Lena Fischer' }))
     // Disabling signs them out, so it asks first; keeping them leaves focus on Disable.
     await user.click(within(lena).getByRole('button', { name: 'Keep Lena Fischer' }))
@@ -87,6 +88,7 @@ describe('staff users', () => {
     await user.click(await screen.findByRole('button', { name: 'Resend invitation to Ola Berg' }))
 
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/api/staff/users/u5/invitation', body: null }))
+    expect(await screen.findByText('Invitation sent again to Ola Berg.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Resend invitation to Mika Laine' })).not.toBeInTheDocument() // disabled
   })
 

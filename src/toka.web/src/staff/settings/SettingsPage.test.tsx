@@ -79,6 +79,79 @@ describe('settings', () => {
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'DELETE', path: '/api/staff/closures/c1', body: null }))
   })
 
+  it('checks a VAT rate before sending, says a saved rate, and keeps focus on Save', async () => {
+    const user = userEvent.setup()
+    await renderApp('/staff/settings')
+    const vat = await screen.findByRole('table', { name: 'VAT categories' })
+    const food = within(vat).getByLabelText('Food rate (%)')
+
+    await user.clear(food)
+    await user.click(within(vat).getByRole('button', { name: 'Save Food' }))
+    expect(food).toHaveAttribute('aria-invalid', 'true')
+    expect(food).toHaveAccessibleDescription('Enter a rate from 0 to 100.')
+    expect(food).toHaveFocus()
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(0)
+
+    await user.type(food, '10')
+    expect(food).not.toHaveAttribute('aria-invalid')
+    const save = within(vat).getByRole('button', { name: 'Save Food' })
+    await user.click(save)
+    expect(await screen.findByText('Food VAT is now 10%.')).toBeInTheDocument()
+    expect(save).toHaveFocus()
+  })
+
+  it('names a VAT rate that was not saved, and why', async () => {
+    server.use(http.put('/api/staff/settings/vat-categories/:code', () => HttpResponse.json({ title: 'Service Unavailable', status: 503 }, { status: 503 })))
+    const user = userEvent.setup()
+    await renderApp('/staff/settings')
+    const vat = await screen.findByRole('table', { name: 'VAT categories' })
+
+    await user.click(within(vat).getByRole('button', { name: 'Save Alcohol' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Alcohol VAT: \S/)
+    expect(within(vat).getByRole('button', { name: 'Save Alcohol' })).toHaveFocus()
+  })
+
+  it('checks the restaurant details before sending, and says when they are saved', async () => {
+    const user = userEvent.setup()
+    await renderApp('/staff/settings')
+    const details = await screen.findByRole('form', { name: 'Restaurant' })
+
+    await user.clear(within(details).getByLabelText('Name'))
+    await user.click(within(details).getByRole('button', { name: 'Save restaurant details' }))
+    expect(within(details).getByLabelText('Name')).toHaveFocus()
+    expect(within(details).getByLabelText('Name')).toHaveAttribute('aria-invalid', 'true')
+    expect(calls).toHaveLength(0)
+
+    await user.type(within(details).getByLabelText('Name'), 'Tōka')
+    const save = within(details).getByRole('button', { name: 'Save restaurant details' })
+    await user.click(save)
+    expect(await screen.findByText('Restaurant details saved.')).toBeInTheDocument()
+    expect(save).toHaveFocus()
+  })
+
+  it('names a closure that could not be removed, and moves focus on once one is', async () => {
+    server.use(
+      http.get('/api/staff/closures', () =>
+        HttpResponse.json([
+          { id: 'c1', date: '2026-09-17', service: 'Lunch', reason: 'Staff training' },
+          { id: 'c3', date: '2026-12-24', service: null, reason: '' },
+        ]),
+      ),
+      http.delete('/api/staff/closures/c1', () => HttpResponse.json({ title: 'Service Unavailable', status: 503 }, { status: 503 })),
+    )
+    const user = userEvent.setup()
+    await renderApp('/staff/settings')
+    const closures = await screen.findByRole('table', { name: 'Closures' })
+
+    // Three-letter months, as everywhere else.
+    await user.click(await within(closures).findByRole('button', { name: 'Remove the closure on 17 Sep 2026' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Remove the closure on 17 Sep 2026: \S/)
+
+    await user.click(within(closures).getByRole('button', { name: 'Remove the closure on 24 Dec 2026' }))
+    expect(await screen.findByText('Closure on 24 Dec 2026 removed.')).toBeInTheDocument()
+    await vi.waitFor(() => expect(within(closures).getByRole('button', { name: 'Remove the closure on 17 Sep 2026' })).toHaveFocus())
+  })
+
   it('has no detectable accessibility violations', async () => {
     const { container } = await renderApp('/staff/settings')
     await screen.findByRole('form', { name: 'Restaurant' })

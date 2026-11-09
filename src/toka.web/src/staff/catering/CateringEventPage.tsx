@@ -35,7 +35,13 @@ function EventActions({ eventId, status }: { eventId: string; status: CateringSt
   return (
     <section aria-label="Event actions" className="flex flex-wrap items-center gap-2">
       {next && (
-        <button type="button" onClick={() => move.mutate(next.to)} disabled={move.isPending} className="h-8 rounded-sm bg-ink px-3 text-s-xs font-medium text-paper disabled:opacity-60">
+        // Busy, not disabled, while it goes; once through, focus goes to the status line, which now says the new status.
+        <button
+          type="button"
+          onClick={() => move.isPending || move.mutate(next.to, { onSuccess: () => requestAnimationFrame(() => document.getElementById('event-status')?.focus()) })}
+          aria-disabled={move.isPending || undefined}
+          className="h-8 rounded-sm bg-ink px-3 text-s-xs font-medium text-paper aria-disabled:opacity-60"
+        >
           {next.label}
         </button>
       )}
@@ -46,7 +52,7 @@ function EventActions({ eventId, status }: { eventId: string; status: CateringSt
             <span id="event-cancel-question" tabIndex={-1} className="font-medium outline-none">
               Cancel this event? The refund follows the 14-day rule.
             </span>
-            <button type="button" onClick={() => move.mutate('cancelled', { onSettled: backToCancel })} className="h-8 rounded-sm border border-error px-2 text-s-xs text-error">
+            <button type="button" onClick={() => move.isPending || move.mutate('cancelled', { onSettled: backToCancel })} aria-disabled={move.isPending || undefined} className="h-8 rounded-sm border border-error px-2 text-s-xs text-error aria-disabled:opacity-60">
               Yes, cancel
             </button>
             <button type="button" onClick={backToCancel} className="h-8 rounded-sm px-2 text-s-xs underline">
@@ -93,7 +99,7 @@ export function CateringEventPage({ eventId }: { eventId: string }) {
         <h1 className="text-s-xl font-semibold">
           {e.reference} · {e.guestName}
         </h1>
-        <p className="text-muted">
+        <p id="event-status" tabIndex={-1} className="text-muted outline-none">
           {statusLabels[e.status]} · {longDate(e.eventDate)} {e.startTime} · {e.guests} guests
         </p>
       </header>

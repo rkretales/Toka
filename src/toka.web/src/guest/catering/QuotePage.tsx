@@ -33,6 +33,8 @@ export function QuotePage({ token }: { token: string }) {
   const startAction = () => {
     for (const mutation of [accept, balance, change, cancel]) mutation.reset()
     setSameCount(false)
+    // Going on to something else closes the cancel question, as Keep does.
+    setConfirmingCancel(false)
   }
   // Asking "cancel this event?" moves focus to the question, as the booking page does.
   useEffect(() => {
@@ -49,6 +51,11 @@ export function QuotePage({ token }: { token: string }) {
   useEffect(() => {
     if (countRefused) document.querySelector<HTMLInputElement>('input[inputmode="numeric"][min="10"]')?.focus()
   }, [countRefused])
+  // Cancelled: the question and the Changes section go, so focus goes to the note saying it is done.
+  const nowCancelled = cancel.isSuccess && quote.data?.status === 'cancelled'
+  useEffect(() => {
+    if (nowCancelled) document.getElementById('cancelled-note')?.focus()
+  }, [nowCancelled])
   const language = i18n.language === 'ja' ? 'ja' : 'en'
   const money = (m: { amount: number; currency: string }) => formatMoney(m, language)
 
@@ -147,7 +154,9 @@ export function QuotePage({ token }: { token: string }) {
         </h2>
         <div className="col-span-12 mt-4 max-w-prose space-y-4 md:col-span-9 md:mt-0">
           {q.status === 'cancelled' ? (
-            <p>{t('quote.cancelledNote')}</p>
+            <p id="cancelled-note" role="status" tabIndex={-1} className="outline-none">
+              {t('quote.cancelledNote')}
+            </p>
           ) : (
             <>
               {q.depositPaid.amount > 0 && <p>{t('quote.depositPaid', { amount: money(q.depositPaid) })}</p>}
@@ -269,7 +278,7 @@ export function QuotePage({ token }: { token: string }) {
                   </div>
                 )}
                 <div className="mt-4 flex flex-wrap gap-4">
-                  <button type="button" onClick={() => cancel.mutate(undefined, { onSuccess: () => setConfirmingCancel(false) })} disabled={cancel.isPending} className="rounded-sm bg-ink px-5 py-3 text-paper hover:opacity-90 disabled:opacity-60">
+                  <button type="button" onClick={() => cancel.isPending || cancel.mutate(undefined, { onSuccess: () => setConfirmingCancel(false) })} aria-disabled={cancel.isPending || undefined} className="rounded-sm bg-ink px-5 py-3 text-paper hover:opacity-90 aria-disabled:opacity-60">
                     {t('quote.cancelYes')}
                   </button>
                   <button

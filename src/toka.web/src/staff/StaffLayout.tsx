@@ -10,6 +10,7 @@ import { useRestaurant } from '../guest/booking/bookingApi'
 import { useFocusOnNavigate } from '../app/useFocusOnNavigate'
 import { useSignOut, useStaffMember, type StaffRole } from './auth'
 import { NotForRole } from './NotForRole'
+import { ActionAlert } from './ui/ActionAlert'
 
 /** Each Role sees only the screens it may use; the API enforces the same rules. */
 const staffNavigation: { to: '/staff' | '/staff/floor' | '/staff/guests' | '/staff/kitchen' | '/staff/orders' | '/staff/catering' | '/staff/reports' | '/staff/menu' | '/staff/costing' | '/staff/sold-out' | '/staff/settings' | '/staff/users' | '/staff/testing'; label: string; roles: StaffRole[] }[] = [
@@ -125,11 +126,14 @@ export function StaffLayout() {
           <button
             type="button"
             aria-label="Sign out"
-            onClick={() => signOut.mutate(undefined, { onSuccess: () => void navigate({ to: '/staff/sign-in' }) })}
+            aria-disabled={signOut.isPending || undefined}
+            onClick={() => signOut.isPending || signOut.mutate(undefined, { onSuccess: () => void navigate({ to: '/staff/sign-in' }) })}
             className="grid size-8 place-items-center rounded-sm hover:bg-surface"
           >
             <LogOut size={18} strokeWidth={1.5} aria-hidden="true" />
           </button>
+          {/* Still signed in: said where the user is, and Sign out stays focused to try again. */}
+          <ActionAlert error={signOut.error} subject="Sign out" onDismiss={() => signOut.reset()} />
         </header>
         <main id="staff-main" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none">
           {closed ? <NotForRole screen={closed.label} roles={closed.roles} /> : <Outlet />}

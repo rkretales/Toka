@@ -124,6 +124,45 @@ describe('catering quote', () => {
     }
   })
 
+  it('says a cancelled event where focus lands, once the cancel goes through', async () => {
+    let cancelled = false
+    server.use(
+      http.get('/api/catering/quotes/tok', () => HttpResponse.json(cancelled ? quote({ status: 'cancelled', canAccept: false, canCancel: false }) : quote())),
+      http.delete('/api/catering/quotes/tok', () => {
+        cancelled = true
+        return HttpResponse.json({ refunded: eur(0) })
+      }),
+    )
+    const user = userEvent.setup()
+    await renderApp('/catering/quote/tok')
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel the event' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, cancel' }))
+
+    const note = await screen.findByText('This event is cancelled. Any refund due goes back to the card you paid with.')
+    await vi.waitFor(() => expect(note).toHaveFocus())
+  })
+
+  it('closes the cancel question when the guest goes on to change the count instead', async () => {
+    const confirmed = quote({ status: 'confirmed', canAccept: false, canPayBalance: true, canChangeGuests: true, depositPaid: eur(246), balance: eur(574), refundIfCancelled: eur(246) })
+    server.use(
+      http.get('/api/catering/quotes/tok', () => HttpResponse.json(confirmed)),
+      http.delete('/api/catering/quotes/tok', () => HttpResponse.json({ status: 409, code: 'catering.too_late_to_cancel', title: 'Too late to cancel.' }, { status: 409, headers: { 'Content-Type': 'application/problem+json' } })),
+      http.patch('/api/catering/quotes/tok', () => HttpResponse.json({ ...confirmed, guests: 25, version: { ...confirmed.version, number: 3 } })),
+    )
+    const user = userEvent.setup()
+    await renderApp('/catering/quote/tok')
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel the event' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, cancel' }))
+    await screen.findByRole('alert')
+
+    await user.clear(screen.getByLabelText('Guests'))
+    await user.type(screen.getByLabelText('Guests'), '25')
+    expect(screen.queryByRole('group', { name: 'Cancel this event?' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancel the event' })).toBeInTheDocument()
+  })
+
   it('has no detectable accessibility violations', async () => {
     server.use(http.get('/api/catering/quotes/tok', () => HttpResponse.json(quote())))
     const { container } = await renderApp('/catering/quote/tok')

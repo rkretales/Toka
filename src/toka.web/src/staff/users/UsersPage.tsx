@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api, fieldErrorsOf } from '../../app/api'
 import { useStaffMember, type StaffRole } from '../auth'
-import { ActionAlert } from '../ui/ActionAlert'
+import { ActionAlert, SavedNote } from '../ui/ActionAlert'
 import { focusFirstInvalid, staffProblem } from '../ui/problems'
 import { FormAlert, SelectField, TextField } from '../ui/fields'
 
@@ -30,6 +30,8 @@ export function UsersPage() {
   const [confirmingDisable, setConfirmingDisable] = useState<string | null>(null)
   // Roles chosen but not yet saved, by user id.
   const [drafts, setDrafts] = useState<Record<string, StaffRole>>({})
+  // What a row action just did, said politely where the user is.
+  const [saved, setSaved] = useState('')
   const focusSoon = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus())
 
   return (
@@ -47,6 +49,7 @@ export function UsersPage() {
           onDismiss={() => setDisabled.reset()}
         />
         <ActionAlert error={resend.error} subject={`Invitation to ${nameOf(resend.variables)}`} onDismiss={() => resend.reset()} />
+        <SavedNote message={saved} onDismiss={() => setSaved('')} />
         {/*
           * On a phone each row stacks into three lines (name and status, email, role and actions)
           * instead of five columns. The roles are spelled out because some browsers drop a table's
@@ -103,6 +106,7 @@ export function UsersPage() {
                                 {
                                   onSuccess: () => {
                                     setDrafts(({ [u.id]: _saved, ...rest }) => rest)
+                                    setSaved(`${u.name}'s role is now ${role}.`)
                                     focusSoon(`role-${u.id}`)
                                   },
                                 },
@@ -124,7 +128,7 @@ export function UsersPage() {
                     className={`py-1 text-right max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:justify-end max-sm:gap-y-1 max-sm:py-0 ${confirmingDisable === u.id ? 'max-sm:col-span-2 max-sm:justify-start max-sm:text-left' : 'max-sm:[grid-area:actions]'}`}
                   >
                     {!own && u.invited && !u.disabled && (
-                      <button type="button" onClick={() => resend.mutate(u.id)} className="mr-2 h-8 rounded-sm border border-rule px-2 text-s-xs">
+                      <button type="button" onClick={() => resend.isPending || resend.mutate(u.id, { onSuccess: () => setSaved(`Invitation sent again to ${u.name}.`) })} className="mr-2 h-8 rounded-sm border border-rule px-2 text-s-xs">
                         Resend invitation to {u.name}
                       </button>
                     )}

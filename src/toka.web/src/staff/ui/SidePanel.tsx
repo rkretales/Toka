@@ -24,10 +24,10 @@ export function SidePanelLayout({ panel, children }: { panel: ReactNode; childre
 }
 
 /**
- * The editor for one row of a long table (DESIGN.md: a side panel, not a sheet). It is not modal:
- * the table stays usable beside it, and choosing another row swaps what the panel shows. Inside a
- * SidePanelLayout it is a sticky column from md up (narrower on a tablet); below md it slides in over
- * the page, full width. As a column it is 4rem shorter than the screen, the space the top bar and the
+ * The editor for one row of a long table (DESIGN.md: a side panel, not a sheet). From md up it is
+ * not modal: the table stays usable beside it, and choosing another row swaps what the panel shows.
+ * Inside a SidePanelLayout it is a sticky column from md up (narrower on a tablet); below md it slides
+ * in over the page, full width, and the page behind is inert until it closes. As a column it is 4rem shorter than the screen, the space the top bar and the
  * page's padding take before the page scrolls, so its foot (a form's sticky Save bar) is in view
  * from the start, not only once the page has scrolled.
  *
@@ -38,6 +38,36 @@ export function SidePanel({ label, onClose, children }: { label: string; onClose
   const panel = useRef<HTMLElement>(null)
   // Read while rendering, before the effect below moves focus: this is the button that opened it.
   const [opener] = useState(() => document.activeElement as HTMLElement | null)
+
+  // Below md it covers the page, so the page behind is inert while it is open: Tab and a screen
+  // reader stay in the panel rather than reaching controls hidden under it (WCAG 2.4.11). From md up
+  // it sits beside the page and the page stays usable. Declared before the focus effect, so on close
+  // the page is live again before focus goes back to the opener.
+  useEffect(() => {
+    const narrow = window.matchMedia?.('(max-width: 47.999rem)')
+    if (!narrow) return
+    let undo = () => {}
+    const apply = () => {
+      undo()
+      undo = () => {}
+      if (!narrow.matches || !panel.current) return
+      const made: Element[] = []
+      for (let node: Element | null = panel.current; node?.parentElement && node !== document.body; node = node.parentElement) {
+        for (const sibling of Array.from(node.parentElement.children)) {
+          if (sibling === node || sibling.hasAttribute('inert') || sibling instanceof HTMLScriptElement) continue
+          sibling.setAttribute('inert', '')
+          made.push(sibling)
+        }
+      }
+      undo = () => made.forEach((element) => element.removeAttribute('inert'))
+    }
+    apply()
+    narrow.addEventListener('change', apply)
+    return () => {
+      narrow.removeEventListener('change', apply)
+      undo()
+    }
+  }, [])
 
   useEffect(() => {
     // It is already in view (fixed, or sticky beside the page), so focusing it must not scroll the page.

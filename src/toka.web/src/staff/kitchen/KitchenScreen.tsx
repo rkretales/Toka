@@ -7,6 +7,7 @@ import { useRestaurant } from '../../guest/booking/bookingApi'
 import { ActionAlert } from '../ui/ActionAlert'
 import { SidewaysFrame } from '../ui/SidewaysFrame'
 import { isOpen, kitchenKey, useKitchenOrders, type Ticket } from './kitchenApi'
+import { lateness } from '../ui/lateness'
 
 const columns = [
   { status: 'placed', title: 'New' },
@@ -108,7 +109,7 @@ export function KitchenScreen() {
                         {late > 0 && (
                           <p className="flex items-center gap-1 text-s-xs font-semibold whitespace-nowrap text-error">
                             <AlarmClock size={14} strokeWidth={1.5} aria-hidden="true" />
-                            {`${late} min late`}
+                            {`${lateness(late)} late`}
                           </p>
                         )}
                       </header>

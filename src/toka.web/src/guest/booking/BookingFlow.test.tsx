@@ -148,7 +148,7 @@ describe('guest booking flow', () => {
 
     await user.click(screen.getByRole('button', { name: '予約する' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('エラーが発生しました。しばらくしてからもう一度お試しください。')
+    expect(await screen.findByRole('alert')).toHaveTextContent('エラーが発生しました。しばらくしてからもう⁠一度お試しください。')
   })
 
   it('takes a deposit on the simulated pay page, then shows the confirmed booking', async () => {

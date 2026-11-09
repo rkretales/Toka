@@ -138,7 +138,7 @@ describe('staff catering', () => {
     signInAs('Manager')
     const moves: unknown[] = []
     server.use(
-      http.get('/api/staff/catering/e1', () => HttpResponse.json({ ...detail, status: 'balance-paid' })),
+      http.get('/api/staff/catering/e1', () => HttpResponse.json({ ...detail, status: moves.length ? 'delivered' : 'balance-paid' })),
       http.post('/api/staff/catering/e1/status', async ({ request }) => {
         moves.push(await request.json())
         return new HttpResponse(null, { status: 204 })
@@ -151,6 +151,8 @@ describe('staff catering', () => {
 
     await vi.waitFor(() => expect(moves).toEqual([{ status: 'delivered' }]))
     expect(screen.queryByRole('form', { name: 'New quote version' })).not.toBeInTheDocument()
+    // The new status is where focus lands, not the page behind a button that changed under it.
+    await vi.waitFor(() => expect(document.activeElement).toHaveTextContent(/^Delivered ·/))
   })
 
   it('has no detectable accessibility violations', async () => {

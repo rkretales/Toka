@@ -183,14 +183,16 @@ export function OrderPage() {
               <h2 className="font-serif text-g-xl">{primary(section.name)}</h2>
               <ul className="mt-3 divide-y divide-rule border-y border-rule">
                 {section.dishes.map((dish) => (
-                  <li key={dish.id} className="flex items-center gap-4 py-3">
-                    <span className="min-w-0 flex-1">
+                  // On a narrow phone the name takes a line of its own, with price and count beneath it, so a
+                  // dish name is never squeezed into a column a few characters wide.
+                  <li key={dish.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                    <span className="min-w-0 flex-1 max-[26rem]:basis-full">
                       <span className="block font-serif">{primary(dish.name)}</span>
                       {dish.allergens.length > 0 && (
                         <span className="block text-g-sm text-muted">{t('menu.contains', { list: dish.allergens.map((a) => (language === 'ja' ? t(`allergen.${a}`) : t(`allergen.${a}`).toLowerCase())).join(language === 'ja' ? '、' : ', ') })}</span>
                       )}
                     </span>
-                    <span className="tabular">{formatMoney(dish.grossPrice, language)}</span>
+                    <span className="tabular max-[26rem]:mr-auto">{formatMoney(dish.grossPrice, language)}</span>
                     {dish.soldOut ? (
                       <span className="text-g-sm text-muted">{t('order.soldOut')}</span>
                     ) : (

@@ -161,6 +161,29 @@ describe('guest book', () => {
     await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Anonymise' })).toHaveFocus())
   })
 
+  it('says when the notes are saved, and keeps focus on Save', async () => {
+    signInAs('Host')
+    serve(false)
+    let saved: unknown
+    server.use(
+      http.put('/api/staff/guests/g1', async ({ request }) => {
+        saved = await request.json()
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const user = userEvent.setup()
+    await renderApp('/staff/guests/g1')
+
+    const form = await screen.findByRole('form', { name: 'Guest notes' })
+    await user.click(within(form).getByRole('checkbox', { name: 'Press' }))
+    const save = within(form).getByRole('button', { name: 'Save' })
+    await user.click(save)
+
+    expect(await screen.findByText('Notes for Mika Tanaka saved.')).toBeInTheDocument()
+    expect(saved).toMatchObject({ tags: ['vip', 'press'] })
+    await vi.waitFor(() => expect(within(screen.getByRole('form', { name: 'Guest notes' })).getByRole('button', { name: 'Save' })).toHaveFocus())
+  })
+
   it('has no detectable accessibility violations', async () => {
     signInAs('Manager')
     serve(true)

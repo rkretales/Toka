@@ -10,6 +10,7 @@ import { staffProblem } from '../ui/problems'
 import { useOpenDays, useRestaurant } from '../../guest/booking/bookingApi'
 import { ActionAlert } from '../ui/ActionAlert'
 import { DateInput, FormAlert } from '../ui/fields'
+import { lateness } from '../ui/lateness'
 
 /** The likely next step first; it is the one outlined button, the others are quieter. */
 const actionsFor: Record<string, { status: FloorStatus; label: string }[]> = {
@@ -190,7 +191,7 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
                   {lateBy(b) > 0 && (
                     <span className="flex items-center gap-1 text-s-xs font-medium">
                       <Clock size={14} strokeWidth={1.5} aria-hidden="true" />
-                      Late {lateBy(b)} min
+                      Late {lateness(lateBy(b))}
                     </span>
                   )}
                 </td>

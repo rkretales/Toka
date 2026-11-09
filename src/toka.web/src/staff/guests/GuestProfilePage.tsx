@@ -12,7 +12,7 @@ import { useDocumentTitle } from '../../app/useDocumentTitle'
 import { MissingRecord } from '../ui/MissingRecord'
 import { FormAlert } from '../ui/fields'
 import { staffProblem } from '../ui/problems'
-import { ActionAlert } from '../ui/ActionAlert'
+import { ActionAlert, SavedNote } from '../ui/ActionAlert'
 import { focusSoon } from '../ui/focusSoon'
 import { firstCell, TableFrame } from '../ui/table'
 import { tagLabels, useAnonymiseGuest, useGuest, useGuestSearch, useMergeGuest, useUpdateGuest, type GuestProfile } from './guestsApi'
@@ -107,7 +107,8 @@ export function GuestProfilePage({ guestId }: { guestId: string }) {
       </div>
 
       <aside className="space-y-6">
-        <GuestEditor key={`${g.id}-${g.tags.join()}`} guest={g} />
+        {/* Keyed on the guest only: a save that changes the tags keeps the form, and focus on its Save. */}
+        <GuestEditor key={g.id} guest={g} />
         {isManager && <PrivacyActions guest={g} />}
       </aside>
     </section>
@@ -120,11 +121,13 @@ function GuestEditor({ guest }: { guest: GuestProfile }) {
   const [chosen, setChosen] = useState(guest.allergies)
   const [notes, setNotes] = useState(guest.notes)
   const [preferences, setPreferences] = useState(guest.preferences)
+  const [saved, setSaved] = useState('')
   const toggle = (list: string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    update.mutate({ tags, allergies: chosen, notes, preferences })
+    if (update.isPending) return
+    update.mutate({ tags, allergies: chosen, notes, preferences }, { onSuccess: () => setSaved(`Notes for ${guest.name} saved.`) })
   }
 
   return (
@@ -159,9 +162,11 @@ function GuestEditor({ guest }: { guest: GuestProfile }) {
         <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className="mt-1 w-full rounded-sm border border-rule bg-paper px-2 py-1" />
       </label>
       {update.isError && <FormAlert>{staffProblem(update.error, 'The notes could not be saved.')}</FormAlert>}
-      <button type="submit" disabled={update.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
+      {/* Busy, not disabled, while saving: focus stays on Save, and the saved note says it went through. */}
+      <button type="submit" aria-disabled={update.isPending || undefined} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 aria-disabled:opacity-60">
         Save
       </button>
+      <SavedNote message={saved} onDismiss={() => setSaved('')} />
     </form>
   )
 }
