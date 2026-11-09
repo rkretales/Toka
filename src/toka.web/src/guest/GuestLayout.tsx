@@ -1,5 +1,6 @@
 import { Link, Outlet } from '@tanstack/react-router'
 import { Menu, X } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ThemeToggle } from '../app/ThemeToggle'
 import { useDisclosure } from '../app/useDisclosure'
@@ -12,7 +13,8 @@ const navItems = [
 
 const bookButton = 'rounded-sm bg-shu px-3 py-1.5 text-shu-fg transition-opacity duration-150 ease-[var(--ease-out)] hover:opacity-90'
 
-export function GuestLayout() {
+/** The guest site's frame; a page outside the route tree (the not-found page) passes its content in. */
+export function GuestLayout({ children }: { children?: ReactNode }) {
   const { t, i18n } = useTranslation()
   const otherLanguage = i18n.language === 'ja' ? 'en' : 'ja'
   const { open, buttonProps } = useDisclosure('site-nav')
@@ -53,7 +55,7 @@ export function GuestLayout() {
               <li key={item.to} className="border-b border-rule md:border-0">
                 <Link
                   to={item.to}
-                  className="block py-3 text-muted underline-offset-4 hover:text-ink hover:underline md:py-1 [&.active]:text-ink"
+                  className="block py-3 text-muted underline-offset-4 hover:text-ink hover:underline md:py-1 [&.active]:text-shu"
                 >
                   {t(item.key)}
                 </Link>
@@ -79,7 +81,7 @@ export function GuestLayout() {
       </header>
 
       <main id="main" className="mx-auto max-w-6xl px-6 md:px-10">
-        <Outlet />
+        {children ?? <Outlet />}
       </main>
 
       <footer className="mx-auto mt-24 max-w-6xl px-6 text-g-sm text-muted md:px-10">

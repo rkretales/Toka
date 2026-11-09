@@ -279,7 +279,7 @@ export function OrderPage() {
             <GuestField label={t('order.phone')} name="guest.phone" hint={t('order.phoneHint')} error={errors['guest.phone']}>
               {(id, describedBy, bad) => <input id={id} type="tel" autoComplete="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />}
             </GuestField>
-            <GuestField label={t('order.notes')}>{(id) => <input id={id} value={notes} onChange={(e) => setNotes(e.target.value)} className={guestControl} />}</GuestField>
+            <GuestField label={t('order.notes')} optional>{(id) => <input id={id} value={notes} onChange={(e) => setNotes(e.target.value)} className={guestControl} />}</GuestField>
           </fieldset>
 
           {basket?.requiresAgeCheck && (

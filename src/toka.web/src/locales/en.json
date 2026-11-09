@@ -124,7 +124,11 @@
       "Lunch": "lunch",
       "Dinner": "dinner"
     },
-    "loadingTimes": "Loading times…"
+    "loadingTimes": "Loading times…",
+    "serviceTitle": {
+      "Lunch": "Lunch",
+      "Dinner": "Dinner"
+    }
   },
   "pay": {
     "title": "Pay {{amount}}",
@@ -136,7 +140,14 @@
     "decline": "Simulate a declined payment",
     "declined": "The payment was declined. Try again, or choose another method.",
     "expired": "This payment request has expired, so the booking was released. Please book again.",
-    "paid": "Paid"
+    "paid": "Paid",
+    "for": {
+      "booking-deposit": "Deposit for booking {{reference}}",
+      "order": "Order {{reference}}",
+      "catering-deposit": "Deposit for catering {{reference}}",
+      "catering-balance": "Balance for catering {{reference}}"
+    },
+    "refundRule": "Cancel at least 48 hours before and the deposit is refunded in full; after that it is kept."
   },
   "manage": {
     "title": "Your booking",
@@ -177,7 +188,9 @@
     "nextTitle": "Before you come",
     "emailed": "We have emailed you these details with this link, so you can change or cancel later.",
     "hold": "We hold the table for 30 minutes after the booked time.",
-    "calendar": "Add to calendar"
+    "calendar": "Add to calendar",
+    "booked": "You are booked",
+    "bookAgain": "Book another table"
   },
   "order": {
     "title": "Delivery and takeaway",
@@ -254,7 +267,9 @@
     "messageHint": "The occasion, dietary needs, access for the van.",
     "send": "Send enquiry",
     "thanks": "Thank you",
-    "thanksBody": "Your enquiry {{reference}} has reached us. We will email a quote within two working days."
+    "thanksBody": "Your enquiry {{reference}} has reached us. We will email a quote within two working days.",
+    "next": "Meanwhile, see the menu",
+    "summary": "{{date}}, {{guests}} guests"
   },
   "quote": {
     "loading": "Loading your quote…",
@@ -321,7 +336,8 @@
     "guests": "Enter the number of guests.",
     "basket": "Add something from the menu first.",
     "age": "Confirm that you are 18 or older.",
-    "field": "Please check this field."
+    "field": "Please check this field.",
+    "optional": "optional"
   },
   "problem": {
     "booking": {
@@ -351,5 +367,10 @@
       "below_minimum": "Delivery to this address has a minimum order.",
       "sold_out": "Something in your basket has just sold out."
     }
+  },
+  "notFound": {
+    "title": "We could not find that page",
+    "body": "The link may be old, or the address mistyped. These may help:",
+    "home": "Home"
   }
 }

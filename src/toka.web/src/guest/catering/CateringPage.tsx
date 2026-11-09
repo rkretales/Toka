@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { checkContact, focusFirstError, problemMessage, serverFieldErrors, type FieldErrors } from '../forms'
@@ -69,6 +70,18 @@ export function CateringPage() {
       <section className="border-t border-rule pt-12 md:pt-16">
         <h1 className="font-serif text-g-3xl font-light">{t('catering.thanks')}</h1>
         <p className="mt-4 max-w-prose leading-relaxed text-muted">{t('catering.thanksBody', { reference: send.data.reference })}</p>
+        <p className="mt-6 border-y border-rule py-4">
+          {t('catering.summary', {
+            date: new Intl.DateTimeFormat(language === 'ja' ? 'ja-JP' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${event.date}T12:00:00`)),
+            guests: event.guests,
+          })}
+          {packageId && <span className="block text-muted">{primary((packages.data ?? []).find((p) => p.id === packageId)?.name ?? { en: '', ja: '' })}</span>}
+        </p>
+        <p className="mt-6">
+          <Link to="/menu" className="underline underline-offset-4">
+            {t('catering.next')}
+          </Link>
+        </p>
       </section>
     )
   }
@@ -157,7 +170,7 @@ export function CateringPage() {
           <GuestField label={t('book.phone')} name="guest.phone" error={errors['guest.phone']}>
             {(id, describedBy, bad) => <input id={id} type="tel" autoComplete="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />}
           </GuestField>
-          <GuestField label={t('catering.message')} hint={t('catering.messageHint')}>
+          <GuestField label={t('catering.message')} optional hint={t('catering.messageHint')}>
             {(id, describedBy) => <textarea id={id} rows={3} value={message} onChange={(e) => setMessage(e.target.value)} aria-describedby={describedBy} className={`${guestControl} h-auto py-2`} />}
           </GuestField>
           {refusal && <FormAlert>{refusal}</FormAlert>}

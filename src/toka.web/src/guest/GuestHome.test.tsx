@@ -51,6 +51,14 @@ describe('guest home', () => {
     expect(screen.getByRole('button', { name: 'English' })).toBeInTheDocument()
   })
 
+  it('keeps a lost visitor inside the site, with a way on', async () => {
+    await renderApp('/no-such-page')
+
+    expect(await screen.findByRole('heading', { name: 'We could not find that page' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Book a table' }).length).toBeGreaterThan(0)
+  })
+
   it('has no detectable accessibility violations', async () => {
     const { container } = await renderApp('/')
 

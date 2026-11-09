@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { formatMoney } from '../../app/format'
 import { ApiProblem } from '../../app/api'
 import { problemMessage } from '../forms'
-import { partySizes, rememberPaymentFor, useAvailability, useCancelBooking, useChangeBooking, useManagedBooking, useOpenDays, type ManagedBooking } from './bookingApi'
+import { partySizes, rememberPaymentFor, takeJustBooked, useAvailability, useCancelBooking, useChangeBooking, useManagedBooking, useOpenDays, type ManagedBooking } from './bookingApi'
 import { DateField } from '../../app/DateField'
 import { GuestField, guestControl } from './GuestField'
 
@@ -43,6 +43,7 @@ export function ManageBookingPage({ token }: { token: string }) {
   const cancel = useCancelBooking(token)
   const [mode, setMode] = useState<'view' | 'change' | 'cancel'>('view')
   const [openedAt] = useState(() => Date.now())
+  const [justBooked] = useState(() => takeJustBooked(token))
 
   if (booking.isPending)
     return (
@@ -61,7 +62,7 @@ export function ManageBookingPage({ token }: { token: string }) {
     <section aria-labelledby="manage-title" className="grid grid-cols-12 gap-x-6 border-t border-rule pt-12 md:pt-16">
       <div className="col-span-12 md:col-span-3">
         <h1 id="manage-title" className="font-serif text-g-2xl font-light">
-          {t('manage.title')}
+          {justBooked && booking.data?.status === 'confirmed' ? t('manage.booked') : t('manage.title')}
         </h1>
       </div>
       <div className="col-span-12 mt-6 md:col-span-6 md:mt-0">
@@ -70,10 +71,14 @@ export function ManageBookingPage({ token }: { token: string }) {
             <span className="tabular tracking-wide">{b.reference}</span>
           </Row>
           <Row term={t('manage.when')}>
-            {when}, <span className="tabular">{b.localTime}</span>
+            {when}
+            {i18n.language === 'ja' ? ' ' : ', '}
+            <span className="tabular">{b.localTime}</span>
           </Row>
           <Row term={t('manage.where')}>
-            {t(`book.areas.${b.area}.name`)}, {t('manage.party', { count: b.partySize })}
+            {t(`book.areas.${b.area}.name`)}
+            {i18n.language === 'ja' ? '・' : ', '}
+            {t('manage.party', { count: b.partySize })}
           </Row>
           <Row term={t('manage.statusLabel')}>
             <span className="font-medium">{t(`manage.status.${b.status}`)}</span>
@@ -103,6 +108,13 @@ export function ManageBookingPage({ token }: { token: string }) {
         <p role="status" className="mt-6">
           {cancel.isSuccess && `${t('manage.cancelled')}${cancel.data.refunded.amount > 0 ? ` ${t('manage.refunding', { amount: money(cancel.data.refunded.amount) })}` : ''}`}
         </p>
+        {(cancel.isSuccess || ['cancelled', 'lapsed', 'completed', 'no-show'].includes(b.status)) && (
+          <p className="mt-4">
+            <Link to="/book" className="inline-block rounded-sm border border-ink px-5 py-3 hover:bg-surface">
+              {t('manage.bookAgain')}
+            </Link>
+          </p>
+        )}
 
         {changeable.includes(b.status) && mode === 'view' && (
           <div className="mt-6 flex flex-wrap gap-4">
@@ -196,7 +208,7 @@ function ChangeForm({ token, booking, onDone }: { token: string; booking: Manage
       <h2 id="change-title" className="font-serif text-g-lg">
         {t('manage.changeTitle')}
       </h2>
-      <div className="grid max-w-md grid-cols-3 gap-4">
+      <div className="grid max-w-md gap-4 sm:grid-cols-3">
         <GuestField label={t('book.date')}>
           {(id) => (
             <DateField

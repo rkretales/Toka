@@ -5,11 +5,18 @@ import { ApiProblem } from '../../app/api'
 import { formatMoney } from '../../app/format'
 import { rememberPaymentFor } from '../booking/bookingApi'
 import { GuestField, guestControl } from '../booking/GuestField'
-import { useAcceptQuote, useCancelCatering, useChangeGuests, useQuote, useRequestBalance, type PaymentDue } from './cateringApi'
+import { WithReference } from '../Titled'
+import { useAcceptQuote, useCancelCatering, useChangeGuests, usePackages, useQuote, useRequestBalance, type PaymentDue } from './cateringApi'
 
 /** The client's view of their Quote, reached by its Manage Link: the latest Version and what to do next. */
 export function QuotePage({ token }: { token: string }) {
   const { t, i18n } = useTranslation()
+  // Quote lines carry the package's English name; the Japanese site shows the package's own Japanese name.
+  const packages = usePackages()
+  const lineName = (name: string) => {
+    if (i18n.language !== 'ja') return name
+    return packages.data?.find((p) => p.name.en === name)?.name.ja || name
+  }
   const navigate = useNavigate()
   const quote = useQuote(token)
   const accept = useAcceptQuote(token)
@@ -43,7 +50,8 @@ export function QuotePage({ token }: { token: string }) {
   return (
     <article className="border-t border-rule pt-12 md:pt-16">
       <header className="grid grid-cols-12 gap-x-6">
-        <h1 className="col-span-12 font-serif text-g-3xl font-light md:col-span-5">{t('quote.title', { reference: q.reference })}</h1>
+        <h1 className="col-span-12 font-serif text-g-3xl font-light md:col-span-5"><WithReference text={(reference) => t('quote.title', { reference })} reference={q.reference} />
+        </h1>
         <dl className="col-span-12 mt-4 grid max-w-prose grid-cols-[8rem_1fr] gap-y-1 md:col-span-7 md:mt-3">
           <dt className="text-muted">{t('quote.when')}</dt>
           <dd>
@@ -87,7 +95,7 @@ export function QuotePage({ token }: { token: string }) {
             <tbody className="divide-y divide-rule">
               {v.lines.map((l) => (
                 <tr key={`${l.name}-${l.quantity}`}>
-                  <td className="py-2">{l.name}</td>
+                  <td className="py-2">{lineName(l.name)}</td>
                   <td className="py-2 text-right">{l.quantity}</td>
                   <td className="py-2 text-right">{money(l.unitPrice)}</td>
                   <td className="py-2 text-right">{money(l.gross)}</td>

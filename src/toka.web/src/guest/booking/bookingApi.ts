@@ -78,7 +78,7 @@ export const useJoinWaitlist = () =>
 
 export const useCreateBooking = () => useMutation({ mutationFn: (booking: NewBooking) => api<CreatedBooking>('/api/bookings', { method: 'POST', body: booking }) })
 
-const managedKey = (token: string) => ['booking', token] as const
+export const managedKey = (token: string) => ['booking', token] as const
 
 export const useManagedBooking = (token: string) => useQuery({ queryKey: managedKey(token), queryFn: () => api<ManagedBooking>(`/api/bookings/manage/${token}`) })
 
@@ -100,7 +100,33 @@ export function useChangeBooking(token: string) {
   })
 }
 
-export type PaymentView = { id: string; amount: Money; description: string; status: 'pending' | 'approved' | 'declined' | 'expired' }
+export type PaymentView = {
+  id: string
+  purpose?: 'booking-deposit' | 'order' | 'catering-deposit' | 'catering-balance'
+  amount: Money
+  description: string
+  status: 'pending' | 'approved' | 'declined' | 'expired'
+}
+
+/** Marks a booking as just made, so its page opens with "You are booked" once, not on every later visit. */
+export const markJustBooked = (token: string) => {
+  try {
+    sessionStorage.setItem(`toka:booked:${token}`, '1')
+  } catch {
+    // Without storage the page simply shows its usual title.
+  }
+}
+
+/** Whether the booking was just made in this tab; reading it clears it. */
+export const takeJustBooked = (token: string) => {
+  try {
+    const was = sessionStorage.getItem(`toka:booked:${token}`) === '1'
+    sessionStorage.removeItem(`toka:booked:${token}`)
+    return was
+  } catch {
+    return false
+  }
+}
 
 /** Shared with route loaders, which start it before the page's code has arrived. */
 export const restaurantQuery = {

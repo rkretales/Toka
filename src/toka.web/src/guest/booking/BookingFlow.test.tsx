@@ -65,7 +65,7 @@ describe('guest booking flow', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Sesame' }))
     await user.click(screen.getByRole('button', { name: 'Book' }))
 
-    expect(await screen.findByRole('heading', { name: 'Your booking' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'You are booked' })).toBeInTheDocument()
     expect(screen.getByText('TK-7KQ2')).toBeInTheDocument()
     expect(screen.getByText('Confirmed')).toBeInTheDocument()
     expect(posted).toMatchObject({ area: 'dining-room', date: '2026-11-10', time: '18:30', partySize: 2, language: 'en', allergies: ['sesame'], guest: { name: 'Mika Tanaka', email: 'mika@example.com' } })

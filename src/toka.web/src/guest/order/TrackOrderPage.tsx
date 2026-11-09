@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { formatMoney } from '../../app/format'
 import { subscribeOrder } from '../../app/live'
 import { rememberPaymentFor } from '../booking/bookingApi'
+import { WithReference } from '../Titled'
 import { useTrackedOrder } from './orderApi'
 
 const steps = ['placed', 'accepted', 'preparing', 'ready', 'out-for-delivery', 'completed']
@@ -27,7 +28,7 @@ export function TrackOrderPage({ token }: { token: string }) {
     <section aria-labelledby="track-title" className="grid grid-cols-12 gap-x-6 border-t border-rule pt-12 md:pt-16">
       <div className="col-span-12 md:col-span-4">
         <h1 id="track-title" className="font-serif text-g-2xl font-light">
-          {t('order.trackTitle', { reference: o.reference })}
+          <WithReference text={(reference) => t('order.trackTitle', { reference })} reference={o.reference} />
         </h1>
         <p className="mt-2 text-muted">{t('order.trackIntro')}</p>
         <p className="tabular mt-6">{t('order.readyFor', { time: o.slotTime })}</p>
@@ -40,7 +41,7 @@ export function TrackOrderPage({ token }: { token: string }) {
           <ol className="mt-6 space-y-2 border-l border-rule pl-4">
             {shownSteps.map((s, i) => (
               <li key={s} className={i <= reached ? 'text-ink' : 'text-muted'}>
-                <span aria-hidden="true" className="mr-2 inline-block size-2 align-middle" style={{ background: i <= reached ? 'var(--shu)' : 'var(--rule)' }} />
+                <span aria-hidden="true" className="mr-2 inline-block size-2 align-middle" style={{ background: i <= reached ? 'var(--ink)' : 'var(--rule)' }} />
                 {t(`order.status.${s}`)}
                 {i === reached && <span className="sr-only"> (now)</span>}
               </li>

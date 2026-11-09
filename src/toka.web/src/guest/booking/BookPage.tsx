@@ -6,7 +6,7 @@ import { checkContact, focusFirstError, problemMessage, serverFieldErrors, type 
 import { Calendar, CalendarSkeleton } from '../../app/Calendar'
 import { formatMoney, todayIn } from '../../app/format'
 import { allergens, type Allergen } from '../menu/allergens'
-import { counterCannotServe, depositPerGuest, partySizes, rememberPaymentFor, useAvailability, useCreateBooking, useJoinWaitlist, useOpenDays, useRestaurant, type Area } from './bookingApi'
+import { counterCannotServe, depositPerGuest, markJustBooked, partySizes, rememberPaymentFor, useAvailability, useCreateBooking, useJoinWaitlist, useOpenDays, useRestaurant, type Area } from './bookingApi'
 import { FormAlert, GuestField, guestControl } from './GuestField'
 
 const areas: Area[] = ['dining-room', 'counter', 'tatami-room']
@@ -74,6 +74,7 @@ export function BookPage() {
             rememberPaymentFor(booking.paymentId, `/booking/${booking.manageToken}`)
             void navigate({ to: '/pay/$paymentId', params: { paymentId: booking.paymentId } })
           } else {
+            markJustBooked(booking.manageToken)
             void navigate({ to: '/booking/$token', params: { token: booking.manageToken } })
           }
         },
@@ -196,7 +197,7 @@ export function BookPage() {
                 {errors.time && <FieldError id={`${timeLegendId}-error`}>{errors.time}</FieldError>}
                 {timesByService.map(({ service, offers }) => (
                 <div key={service}>
-                {timesByService.length > 1 && <p className="mb-2 text-g-sm text-muted">{t(`book.service.${service}`)}</p>}
+                {timesByService.length > 1 && <p className="mb-2 text-g-sm text-muted">{t(`book.serviceTitle.${service}`)}</p>}
                 <div className="flex flex-wrap gap-2">
                   {offers.map((offer) => (
                     <label
@@ -256,12 +257,12 @@ export function BookPage() {
                 <input id={id} type="email" autoComplete="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />
               )}
             </GuestField>
-            <GuestField label={t('book.phone')} name="guest.phone" hint={t('book.phoneHint')} error={errors['guest.phone']}>
+            <GuestField label={t('book.phone')} name="guest.phone" optional hint={t('book.phoneHint')} error={errors['guest.phone']}>
               {(id, describedBy, bad) => (
                 <input id={id} type="tel" autoComplete="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />
               )}
             </GuestField>
-            <GuestField label={t('book.occasion')} hint={t('book.occasionHint')}>
+            <GuestField label={t('book.occasion')} optional hint={t('book.occasionHint')}>
               {(id, describedBy) => <input id={id} value={occasion} onChange={(e) => setOccasion(e.target.value)} aria-describedby={describedBy} className={guestControl} />}
             </GuestField>
 
@@ -281,10 +282,10 @@ export function BookPage() {
                 ))}
               </div>
             </fieldset>
-            <GuestField label={t('book.dietaryNotes')}>
+            <GuestField label={t('book.dietaryNotes')} optional>
               {(id) => <textarea id={id} rows={2} value={dietaryNotes} onChange={(e) => setDietaryNotes(e.target.value)} className={`${guestControl} h-auto py-2`} />}
             </GuestField>
-            <GuestField label={t('book.seating')}>
+            <GuestField label={t('book.seating')} optional>
               {(id) => <input id={id} value={seatingPreference} onChange={(e) => setSeatingPreference(e.target.value)} className={guestControl} />}
             </GuestField>
           </div>

@@ -1,10 +1,10 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiProblem } from '../../app/api'
 import { formatMoney } from '../../app/format'
-import type { PaymentView } from './bookingApi'
+import { managedKey, markJustBooked, useManagedBooking, type PaymentView } from './bookingApi'
 
 /**
  * The simulated provider's pay page (ADR 0009). A real provider would host this; here it lets the
@@ -13,18 +13,34 @@ import type { PaymentView } from './bookingApi'
 export function PayPage({ paymentId, returnTo }: { paymentId: string; returnTo?: string }) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [method, setMethod] = useState<'card' | 'pay-by-bank' | ''>('')
   const payment = useQuery({ queryKey: ['payment', paymentId], queryFn: () => api<PaymentView>(`/api/payments/${paymentId}`) })
   const approve = useMutation({ mutationFn: () => api<PaymentView>(`/api/payments/${paymentId}/approve`, { method: 'POST', body: { method } }) })
   const decline = useMutation({ mutationFn: () => api<PaymentView>(`/api/payments/${paymentId}/decline`, { method: 'POST' }) })
 
-  if (payment.isPending) return <p className="border-t border-rule pt-12 text-muted">…</p>
+  if (payment.isPending)
+    return (
+      <p className="border-t border-rule pt-12 text-muted" aria-busy="true">
+        {t('menu.loading')}
+      </p>
+    )
   if (payment.isError) return <p role="alert" className="border-t border-rule pt-12">{t('manage.notFound')}</p>
 
   const amount = formatMoney(payment.data.amount, i18n.language)
   const returnToBooking = () => {
-    if (returnTo) void navigate({ href: returnTo })
+    if (!returnTo) return
+    if (returnTo.startsWith('/booking/')) {
+      const token = returnTo.slice('/booking/'.length)
+      // The summary above read the booking before it was paid; the booking page must not show that copy.
+      queryClient.removeQueries({ queryKey: managedKey(token) })
+      if (payment.data?.purpose === 'booking-deposit') markJustBooked(token)
+    }
+    void navigate({ href: returnTo })
   }
+  // The server describes a payment in English ("Deposit for TK-7KQ2"); the guest reads it in their language.
+  const reference = /T[KOC]-[A-Z0-9]+/.exec(payment.data.description)?.[0]
+  const description = payment.data.purpose && reference ? t(`pay.for.${payment.data.purpose}`, { reference }) : payment.data.description
 
   const pay = (event: FormEvent) => {
     event.preventDefault()
@@ -41,7 +57,8 @@ export function PayPage({ paymentId, returnTo }: { paymentId: string; returnTo?:
         <h1 id="pay-title" className="font-serif text-g-2xl font-light">
           {t('pay.title', { amount })}
         </h1>
-        <p className="mt-2 text-muted">{payment.data.description}</p>
+        <p className="mt-2 text-muted">{description}</p>
+        {returnTo?.startsWith('/booking/') && <BookingSummary token={returnTo.slice('/booking/'.length)} />}
         <p className="mt-6 border-l-2 border-rule pl-4 text-g-sm text-muted">{t('pay.simulated')}</p>
 
         <form onSubmit={pay} className="mt-8 space-y-6">
@@ -74,5 +91,22 @@ export function PayPage({ paymentId, returnTo }: { paymentId: string; returnTo?:
         </form>
       </div>
     </section>
+  )
+}
+
+/** What the deposit is for, at the moment of paying: the booking itself and the refund rule. */
+function BookingSummary({ token }: { token: string }) {
+  const { t, i18n } = useTranslation()
+  const booking = useManagedBooking(token)
+  if (!booking.data) return null
+  const b = booking.data
+  const japanese = i18n.language === 'ja'
+  const when = new Intl.DateTimeFormat(japanese ? 'ja-JP' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${b.localDate}T12:00:00`))
+  return (
+    <div className="mt-6 border-y border-rule py-4">
+      <p>{japanese ? `${when} ${b.localTime}` : `${when}, ${b.localTime}`}</p>
+      <p className="text-muted">{`${t(`book.areas.${b.area}.name`)}${japanese ? '・' : ', '}${t('manage.party', { count: b.partySize })}`}</p>
+      <p className="mt-3 text-g-sm text-muted">{t('pay.refundRule')}</p>
+    </div>
   )
 }

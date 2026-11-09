@@ -41,7 +41,7 @@ export function MenuPage() {
           <h2 id="set-menus-title" className="col-span-12 font-serif text-g-xl md:col-span-3">
             {t('menu.setMenus')}
           </h2>
-          <div className="col-span-12 mt-6 grid gap-12 md:col-span-9 md:mt-0 md:grid-cols-2">
+          <div className="col-span-12 mt-6 grid gap-12 md:col-span-9 md:mt-0 lg:grid-cols-2">
             {visibleSetMenus.map((setMenu) => (
               <SetMenuCard key={setMenu.id} setMenu={setMenu} />
             ))}
@@ -126,9 +126,9 @@ function SetMenuCard({ setMenu }: { setMenu: PublicSetMenu }) {
             <span lang="ja" aria-hidden="true" className="font-serif text-muted">
               {kanjiNumerals[index] ?? index + 1}
             </span>
-            <span>
-            {course.courseName && <span className="mr-3 text-g-sm text-muted">{primary(course.courseName)}</span>}
-            {primary(course.dish)}
+            <span className="grid gap-x-3 sm:grid-cols-[6.5rem_1fr]">
+            <span className="text-g-sm text-muted">{course.courseName ? primary(course.courseName) : ''}</span>
+            <span>{primary(course.dish)}</span>
             </span>
           </li>
         ))}

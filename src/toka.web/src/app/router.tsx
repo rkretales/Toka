@@ -10,8 +10,9 @@ import {
 import { GuestHome } from '../guest/GuestHome'
 import { GuestLayout } from '../guest/GuestLayout'
 import { MenuPage } from '../guest/menu/MenuPage'
+import { NotFoundPage } from '../guest/NotFoundPage'
 
-const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: Outlet })
+const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: Outlet, notFoundComponent: NotFoundPage })
 
 // Guest site -----------------------------------------------------------------------------------
 const guestRoute = createRoute({ getParentRoute: () => rootRoute, id: 'guest', component: GuestLayout })
