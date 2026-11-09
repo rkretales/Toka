@@ -13,7 +13,7 @@ const demoRoles: { role: StaffRole; description: string }[] = [
 ]
 
 export function SignInPage() {
-  useDocumentTitle('Staff sign-in · Tōka')
+  useDocumentTitle('Sign in · Tōka staff')
   const me = useStaffMember()
   const signIn = useSignIn()
   const demo = useRestaurant().data?.demo === true

@@ -1,13 +1,13 @@
 import { CircleAlert, CircleCheck, Clock, Phone, UserCheck } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
-import { formatMoney } from '../../app/format'
+import { formatMoney, nowIn, todayIn } from '../../app/format'
 import { BillForm } from './BillForm'
 import { FloorPlan } from './FloorPlan'
 import { PhoneBookingForm } from './PhoneBookingForm'
 import { Sheet } from './Sheet'
 import { statusLabel, useFloor, useSetStatus, useWaitlistStatus, useWalkIn, type FloorBooking, type FloorStatus, type WaitlistEntry } from './floorApi'
 import { staffProblem } from '../ui/problems'
-import { useOpenDays } from '../../guest/booking/bookingApi'
+import { useOpenDays, useRestaurant } from '../../guest/booking/bookingApi'
 import { ActionAlert } from '../ui/ActionAlert'
 import { DateInput, FormAlert } from '../ui/fields'
 
@@ -35,6 +35,11 @@ const isUnnamedWalkIn = (b: FloorBooking) => b.isWalkIn && b.guestName.trim().to
 /** The host stand: who is coming, where they sit, what is happening on each table. */
 export function FloorPage({ date, onDateChange }: { date: string; onDateChange: (date: string) => void }) {
   const { day, waitlist } = useFloor(date)
+  // On today's floor, a booking still to arrive after its time says by how much (as Today marks it Late).
+  const timeZone = useRestaurant().data?.timeZone
+  const now = timeZone && date === todayIn(timeZone) ? nowIn(timeZone) : null
+  const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+  const lateBy = (b: FloorBooking) => (now && (b.status === 'confirmed' || b.status === 'pending-payment') && b.localTime < now ? minutesOf(now) - minutesOf(b.localTime) : 0)
   const setStatus = useSetStatus()
   const [billFor, setBillFor] = useState<FloorBooking | null>(null)
   const [sheet, setSheet] = useState<'phone' | 'walk-in' | 'waitlist' | null>(null)
@@ -175,6 +180,12 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
                 </td>
                 <td role="cell" className={`${bookingCell} max-sm:col-start-2 max-sm:-col-end-1 max-sm:row-start-3 max-sm:self-center max-sm:justify-self-start`}>
                   {statusLabel[b.status]}
+                  {lateBy(b) > 0 && (
+                    <span className="flex items-center gap-1 text-s-xs font-medium">
+                      <Clock size={14} strokeWidth={1.5} aria-hidden="true" />
+                      Late {lateBy(b)} min
+                    </span>
+                  )}
                 </td>
                 <td role="cell" className="py-2 text-right whitespace-nowrap max-sm:col-start-2 max-sm:-col-end-1 max-sm:row-start-3 max-sm:justify-self-end max-sm:py-0">
                   {(actionsFor[b.status] ?? []).map((a, i) => (

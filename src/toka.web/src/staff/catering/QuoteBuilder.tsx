@@ -9,11 +9,15 @@ import { useSendQuote, useStaffPackages, type EventDetail, type QuoteLineInput }
 type Extra = { key: number; name: string; quantity: string; unitGross: string; vatCategory: string }
 
 const vatCategories = [
-  { code: 'food', label: 'Food 9%' },
-  { code: 'delivery-fee', label: 'Delivery 9%' },
-  { code: 'soft-drink', label: 'Soft drink 9%' },
-  { code: 'alcohol', label: 'Alcohol 21%' },
+  { code: 'food', label: 'Food 9%', rate: 9 },
+  { code: 'delivery-fee', label: 'Delivery 9%', rate: 9 },
+  { code: 'soft-drink', label: 'Soft drink 9%', rate: 9 },
+  { code: 'alcohol', label: 'Alcohol 21%', rate: 21 },
 ]
+const rateOf = (code: string) => vatCategories.find((c) => c.code === code)?.rate ?? 9
+
+/** A line's VAT in cents, split from its gross as the server does: the net rounded to the cent, the rest VAT. */
+const vatCents = (grossCents: number, rate: number) => grossCents - Math.round((grossCents * 100) / (100 + rate))
 
 /** Builds the next Quote Version: one Package for the guest count, plus free lines for delivery, staff or hire. */
 export function QuoteBuilder({ event }: { event: EventDetail }) {
@@ -37,16 +41,26 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
     for (const x of extras) {
       if (x.name.trim() === '') found[`name-${x.key}`] = 'Enter what the line is for.'
       if (!whole(x.quantity, 1, 1000)) found[`quantity-${x.key}`] = 'Enter a quantity from 1 to 1000.'
-      if (x.unitGross.trim() === '' || !(Number(x.unitGross) >= 0)) found[`price-${x.key}`] = 'Enter a price of €0 or more.'
+      if (x.unitGross.trim() === '' || !(Number(x.unitGross) > 0)) found[`price-${x.key}`] = 'Enter a price above €0.'
     }
     if (!packageId && extras.length === 0) found.package = 'Choose a package or add a line.'
     return found
   }
   const problems = tried ? check() : {}
+
+  // What the version will come to, before it is sent: every line that can be priced yet.
+  const priced = [
+    ...(chosen && whole(guests, 1, 1000) ? [{ cents: Math.round(chosen.package.pricePerGuest.amount * 100) * Number(guests), rate: rateOf(chosen.vatCategory) }] : []),
+    ...extras.filter((x) => whole(x.quantity, 1, 1000) && Number(x.unitGross) > 0).map((x) => ({ cents: Math.round(Number(x.unitGross) * 100) * Number(x.quantity), rate: rateOf(x.vatCategory) })),
+  ]
+  const currency = chosen?.package.pricePerGuest.currency ?? 'EUR'
+  const totalCents = priced.reduce((sum, l) => sum + l.cents, 0)
+  const vatTotalCents = priced.reduce((sum, l) => sum + vatCents(l.cents, l.rate), 0)
   const mark = (key: string) => (problems[key] ? [problems[key]] : undefined)
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
+    send.reset()
     setTried(true)
     if (Object.keys(check()).length > 0) {
       const form = e.currentTarget as HTMLFormElement
@@ -57,7 +71,17 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
       ...(packageId ? [{ packageId, quantity: Number(guests) }] : []),
       ...extras.map((x) => ({ name: x.name, quantity: Number(x.quantity), unitGross: Number(x.unitGross), vatCategory: x.vatCategory })),
     ]
-    send.mutate({ lines, note }, { onSuccess: () => setExtras([]) })
+    send.mutate(
+      { lines, note },
+      {
+        onSuccess: () => {
+          setExtras([])
+          setTried(false)
+          // The button was disabled while sending, so focus goes to what happened.
+          requestAnimationFrame(() => document.getElementById('quote-sent')?.focus())
+        },
+      },
+    )
   }
 
   return (
@@ -77,17 +101,17 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
       {chosen && <p className="tabular text-s-xs text-muted">Package line: {formatMoney({ amount: chosen.package.pricePerGuest.amount * Number(guests), currency: chosen.package.pricePerGuest.currency }, 'en')}</p>}
 
       {extras.map((x, i) => {
-        const n = i + (packageId ? 2 : 1)
+        const n = i + 1
         return (
           <fieldset key={x.key} className="grid max-w-2xl grid-cols-[1fr_1fr_auto] items-start gap-2 sm:grid-cols-[1fr_7.5rem_7rem_9rem_auto]">
-            <legend className="sr-only">Line {n}</legend>
+            <legend className="sr-only">Extra line {n}</legend>
             <div className="col-span-3 sm:col-span-1">
-              <TextField label={`Line ${n} name`} value={x.name} onChange={(e) => update(x.key, { name: e.target.value })} errors={mark(`name-${x.key}`)} />
+              <TextField label={`Extra line ${n} name`} value={x.name} onChange={(e) => update(x.key, { name: e.target.value })} errors={mark(`name-${x.key}`)} />
             </div>
-            <TextField label={`Line ${n} quantity`} type="number" min={1} value={x.quantity} onChange={(e) => update(x.key, { quantity: e.target.value })} errors={mark(`quantity-${x.key}`)} />
-            <TextField label={`Line ${n} price`} type="number" min={0} step="0.01" inputMode="decimal" value={x.unitGross} onChange={(e) => update(x.key, { unitGross: e.target.value })} errors={mark(`price-${x.key}`)} />
+            <TextField label={`Extra line ${n} quantity`} type="number" min={1} value={x.quantity} onChange={(e) => update(x.key, { quantity: e.target.value })} errors={mark(`quantity-${x.key}`)} />
+            <TextField label={`Extra line ${n} price`} type="number" min={0} step="0.01" inputMode="decimal" value={x.unitGross} onChange={(e) => update(x.key, { unitGross: e.target.value })} errors={mark(`price-${x.key}`)} />
             <div className="col-span-2 sm:col-span-1">
-            <SelectField label={`Line ${n} VAT`} value={x.vatCategory} onChange={(e) => update(x.key, { vatCategory: e.target.value })}>
+            <SelectField label={`Extra line ${n} VAT`} value={x.vatCategory} onChange={(e) => update(x.key, { vatCategory: e.target.value })}>
               {vatCategories.map((c) => (
                 <option key={c.code} value={c.code}>
                   {c.label}
@@ -102,7 +126,7 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
               </span>
               <button
                 type="button"
-                aria-label={`Remove line ${n}`}
+                aria-label={`Remove extra line ${n}`}
                 onClick={(event) => {
                   // Focus moves to the line that takes its place, or to Add a line when it was the last.
                   const form = event.currentTarget.closest('form')
@@ -123,7 +147,12 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
       <button
         type="button"
         data-add-line=""
-        onClick={() => setExtras([...extras, { key: Date.now() + extras.length, name: '', quantity: '1', unitGross: '', vatCategory: 'food' }])}
+        onClick={(event) => {
+          // The new line's name is the next thing to fill in, so focus goes there.
+          const form = event.currentTarget.closest('form')
+          setExtras([...extras, { key: Date.now() + extras.length, name: '', quantity: '1', unitGross: '', vatCategory: 'food' }])
+          requestAnimationFrame(() => [...(form?.querySelectorAll<HTMLElement>('fieldset') ?? [])].at(-1)?.querySelector<HTMLElement>('input')?.focus())
+        }}
         className="inline-flex h-8 items-center gap-1 rounded-sm border border-rule px-2 text-s-xs"
       >
         <Plus size={14} strokeWidth={1.5} aria-hidden="true" />
@@ -136,7 +165,17 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
       {send.isError && Object.keys(problems).length === 0 && (
         <FormAlert>{send.error instanceof ApiProblem && Object.values(send.error.errors)[0]?.[0] ? friendly(Object.values(send.error.errors)[0][0], 'line') : staffProblem(send.error, 'The quote could not be sent.')}</FormAlert>
       )}
-      {send.isSuccess && <p role="status">Version {send.data.number} sent to {event.guestEmail}.</p>}
+      {priced.length > 0 && (
+        <p className="tabular" aria-live="polite">
+          Total <span className="font-semibold">{formatMoney({ amount: totalCents / 100, currency }, 'en')}</span>
+          <span className="text-muted"> · of which VAT {formatMoney({ amount: vatTotalCents / 100, currency }, 'en')}</span>
+        </p>
+      )}
+      {send.isSuccess && (
+        <p id="quote-sent" role="status" tabIndex={-1} className="outline-none">
+          Version {send.data.number} sent to {event.guestEmail}.
+        </p>
+      )}
       <button type="submit" disabled={send.isPending} className="h-8 rounded-sm bg-ink px-3 text-s-xs font-medium text-paper disabled:opacity-60">
         Send quote
       </button>

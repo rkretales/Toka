@@ -118,6 +118,25 @@ describe('guest book', () => {
     await vi.waitFor(() => expect(anonymised).toBe(true))
   })
 
+  it('asks with focus on the question, and names the guest when anonymising fails', async () => {
+    signInAs('Manager')
+    serve(true)
+    server.use(http.post('/api/staff/guests/g1/anonymise', () => HttpResponse.json({ title: 'Service Unavailable', status: 503 }, { status: 503 })))
+    const user = userEvent.setup()
+    await renderApp('/staff/guests/g1')
+
+    await user.click(await screen.findByRole('button', { name: 'Anonymise' }))
+    const confirm = screen.getByRole('group', { name: /cannot be undone/i })
+    await vi.waitFor(() => expect(within(confirm).getByText(/cannot be undone/i)).toHaveFocus())
+    await user.click(within(confirm).getByRole('button', { name: 'Anonymise Mika Tanaka' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Anonymise Mika Tanaka/)
+    expect(within(confirm).getByRole('button', { name: 'Anonymise Mika Tanaka' })).toHaveFocus()
+
+    await user.click(within(confirm).getByRole('button', { name: 'Keep' }))
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Anonymise' })).toHaveFocus())
+  })
+
   it('has no detectable accessibility violations', async () => {
     signInAs('Manager')
     serve(true)

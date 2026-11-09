@@ -110,10 +110,15 @@ describe('staff catering', () => {
     expect(within(builder).getByLabelText('Package')).toHaveValue('p1')
     expect(within(builder).getByLabelText('Guests')).toHaveValue(20)
     await user.click(within(builder).getByRole('button', { name: 'Add a line' }))
-    await user.type(within(builder).getByLabelText('Line 2 name'), 'Delivery and set-up')
-    await user.type(within(builder).getByLabelText('Line 2 price'), '60')
-    await user.selectOptions(within(builder).getByLabelText('Line 2 VAT'), 'delivery-fee')
+    // The new line's name is next, so it has focus.
+    await vi.waitFor(() => expect(within(builder).getByLabelText('Extra line 1 name')).toHaveFocus())
+    await user.type(within(builder).getByLabelText('Extra line 1 name'), 'Delivery and set-up')
+    await user.type(within(builder).getByLabelText('Extra line 1 price'), '60')
+    await user.selectOptions(within(builder).getByLabelText('Extra line 1 VAT'), 'delivery-fee')
+    // What it comes to before it is sent: 20 × €38 + €60, VAT split from each at 9%.
+    expect(within(builder).getByText(/^Total/)).toHaveTextContent('Total €820.00 · of which VAT €67.70')
     await user.click(within(builder).getByRole('button', { name: 'Send quote' }))
+    await vi.waitFor(() => expect(within(builder).getByRole('status')).toHaveFocus())
 
     await vi.waitFor(() =>
       expect(sent).toEqual([

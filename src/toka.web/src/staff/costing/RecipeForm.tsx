@@ -146,7 +146,7 @@ function RecipeEditor({ dish, initial, onDone, onSaved }: { dish: DishCostRow; i
             </label>
             {/* Wide enough for a fraction of a bottle in full (0.142857), with the unit beside it. */}
             <div className="flex items-start gap-1.5">
-              <label className="block">
+              <label className="block w-[6.5rem]">
                 <span className="block text-s-xs font-medium">Quantity</span>
                 <input
                   inputMode="decimal"
@@ -156,7 +156,6 @@ function RecipeEditor({ dish, initial, onDone, onSaved }: { dish: DishCostRow; i
                   aria-describedby={problems.quantity ? `line-${row.key}-quantity` : undefined}
                   className="tabular mt-1 h-8 w-[6.5rem] rounded-sm border border-rule bg-paper px-2 text-right aria-invalid:border-error"
                 />
-                {problems.quantity && <LineError id={`line-${row.key}-quantity`}>{problems.quantity}</LineError>}
               </label>
               {/* The unit and the bin sit level with the fields, under an empty label line, even when a line shows an error. */}
               <span className="w-11 text-s-xs text-muted">
@@ -179,6 +178,12 @@ function RecipeEditor({ dish, initial, onDone, onSaved }: { dish: DishCostRow; i
                 <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>
             </span>
+            {/* The quantity's error runs under the whole line, so it reads in one go and moves nothing beside it. */}
+            {problems.quantity && (
+              <div className="-mt-1 basis-full">
+                <LineError id={`line-${row.key}-quantity`}>{problems.quantity}</LineError>
+              </div>
+            )}
           </li>
           )
         })}

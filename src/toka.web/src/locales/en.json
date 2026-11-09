@@ -184,7 +184,8 @@
     "holdUntil": {
       "booking-deposit": "Your table is held until {{time}}. Pay by then to confirm it.",
       "order": "Your order is held until {{time}}. Pay by then to send it to the kitchen."
-    }
+    },
+    "holdDay": "{{time}} on {{day}}"
   },
   "manage": {
     "title": "Your booking",

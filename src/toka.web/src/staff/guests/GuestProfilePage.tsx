@@ -12,6 +12,7 @@ import { useDocumentTitle } from '../../app/useDocumentTitle'
 import { MissingRecord } from '../ui/MissingRecord'
 import { FormAlert } from '../ui/fields'
 import { staffProblem } from '../ui/problems'
+import { ActionAlert } from '../ui/ActionAlert'
 import { tagLabels, useAnonymiseGuest, useGuest, useGuestSearch, useMergeGuest, useUpdateGuest, type GuestProfile } from './guestsApi'
 
 /** One guest: what to remember when they arrive, their history, and (Managers) privacy requests. */
@@ -177,6 +178,7 @@ function MergeDuplicate({ guest }: { guest: GuestProfile }) {
         <span className="block font-medium">Merge this profile into another</span>
         <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find the profile to keep" className="mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2" />
       </label>
+      <ActionAlert error={merge.error} subject={`Merge into ${others.find((m) => m.id === merge.variables)?.name ?? 'the other profile'}`} onDismiss={() => merge.reset()} />
       <ul className="text-s-xs">
         {others.map((m) => (
           <li key={m.id} className="flex items-center justify-between gap-2 py-1">
@@ -202,15 +204,22 @@ function PrivacyActions({ guest }: { guest: GuestProfile }) {
   const navigate = useNavigate()
   const [confirming, setConfirming] = useState(false)
   const questionId = useId()
+  const [exportError, setExportError] = useState<unknown>(null)
+  const focusSoon = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus())
 
   const download = async () => {
-    const data = await api<unknown>(`/api/staff/guests/${guest.id}/export`)
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `guest-${guest.id}.json`
-    link.click()
-    URL.revokeObjectURL(url)
+    setExportError(null)
+    try {
+      const data = await api<unknown>(`/api/staff/guests/${guest.id}/export`)
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `guest-${guest.id}.json`
+      link.click()
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      setExportError(error)
+    }
   }
 
   return (
@@ -221,28 +230,51 @@ function PrivacyActions({ guest }: { guest: GuestProfile }) {
         <button type="button" onClick={() => void download()} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
           Export data
         </button>
-        <button type="button" onClick={() => setConfirming(true)} className="h-8 rounded-sm px-3 text-error underline-offset-2 hover:underline">
+        <button
+          id="anonymise"
+          type="button"
+          onClick={() => {
+            setConfirming(true)
+            focusSoon(questionId)
+          }}
+          className="h-8 rounded-sm px-3 text-error underline-offset-2 hover:underline"
+        >
           Anonymise
         </button>
       </div>
-      <MergeDuplicate guest={guest} />
+      {/* The question opens under its button, with focus on it; Keep goes back to Anonymise. */}
       {confirming && (
         <div role="group" aria-labelledby={questionId} className="space-y-2 border-l-2 border-error pl-3">
-          <p id={questionId}>This removes {guest.name}&apos;s name, contact details, allergies and notes. It cannot be undone.</p>
-          <div className="flex gap-2">
+          <p id={questionId} tabIndex={-1} className="outline-none">
+            This removes {guest.name}&apos;s name, contact details, allergies and notes. It cannot be undone.
+          </p>
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => anonymise.mutate(undefined, { onSuccess: () => void navigate({ to: '/staff/guests' }) })}
+              onClick={() => {
+                if (!anonymise.isPending) anonymise.mutate(undefined, { onSuccess: () => void navigate({ to: '/staff/guests' }) })
+              }}
               className="h-8 rounded-sm bg-ink px-3 text-paper"
             >
               Anonymise {guest.name}
             </button>
-            <button type="button" onClick={() => setConfirming(false)} className="h-8 rounded-sm border border-rule px-3">
+            <button
+              type="button"
+              onClick={() => {
+                setConfirming(false)
+                anonymise.reset()
+                focusSoon('anonymise')
+              }}
+              className="h-8 rounded-sm border border-rule px-3"
+            >
               Keep
             </button>
           </div>
         </div>
       )}
+      <MergeDuplicate guest={guest} />
+      <ActionAlert error={anonymise.error} subject={`Anonymise ${guest.name}`} onDismiss={() => anonymise.reset()} />
+      <ActionAlert error={exportError} subject={`Export data for ${guest.name}`} onDismiss={() => setExportError(null)} />
     </section>
   )
 }

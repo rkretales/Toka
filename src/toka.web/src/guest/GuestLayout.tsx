@@ -32,6 +32,9 @@ function pageTitle(pathname: string, notFound: boolean, t: (key: string) => stri
 }
 
 const bookButton = 'rounded-sm bg-shu px-3 py-1.5 text-shu-fg transition-opacity duration-150 ease-[var(--ease-out)] hover:opacity-90'
+/** On a page that asks for one action of its own (paying, booking, ordering), the header's Book a table steps back to outlined. */
+const quietBookButton = 'rounded-sm border border-ink px-3 py-1.5 transition-colors duration-150 ease-[var(--ease-out)] hover:bg-surface'
+const ownAction = /^\/(book|order|pay|booking|catering)(\/|$)/
 
 /** The guest site's frame; a page outside the route tree (the not-found page) passes its content in. */
 export function GuestLayout({ children }: { children?: ReactNode }) {
@@ -61,7 +64,7 @@ export function GuestLayout({ children }: { children?: ReactNode }) {
             </span>
           </Link>
           <div className="flex items-center gap-1 md:hidden">
-            <Link to="/book" className={`${bookButton} text-g-sm`}>
+            <Link to="/book" className={`${ownAction.test(pathname) ? quietBookButton : bookButton} text-g-sm`}>
               {t('nav.book')}
             </Link>
             <button
@@ -86,7 +89,7 @@ export function GuestLayout({ children }: { children?: ReactNode }) {
               </li>
             ))}
             <li className="hidden md:list-item">
-              <Link to="/book" className={bookButton}>
+              <Link to="/book" className={ownAction.test(pathname) ? quietBookButton : bookButton}>
                 {t('nav.book')}
               </Link>
             </li>

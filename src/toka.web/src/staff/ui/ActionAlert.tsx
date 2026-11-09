@@ -68,13 +68,21 @@ function PinnedNote({ role, icon, onDismiss, children }: { role?: 'alert'; icon:
     window.addEventListener(shown, onShown)
     // Room at the foot of the page, so even its last row can scroll clear of the note; then lift the focused control.
     document.body.classList.add('has-action-alert')
-    const frame = requestAnimationFrame(() => {
+    // How far the focused control reaches down behind the note (with a little air), if at all.
+    const behind = () => {
+      const box = note.current?.getBoundingClientRect()
+      return acting.current && box ? acting.current.getBoundingClientRect().bottom - (box.top - 16) : 0
+    }
+    let frame = requestAnimationFrame(() => {
       const focused = document.activeElement
       acting.current = focused instanceof HTMLElement && focused !== document.body ? focused : null
-      const box = note.current?.getBoundingClientRect()
-      if (acting.current && box && acting.current.getBoundingClientRect().bottom > box.top - 8) {
-        acting.current.scrollIntoView?.({ block: 'center' })
-      }
+      if (behind() <= 0) return
+      acting.current?.scrollIntoView?.({ block: 'center' })
+      // A frame that scrolls itself may centre the control in the frame but not on the screen: then lift the page.
+      frame = requestAnimationFrame(() => {
+        const still = behind()
+        if (still > 0) window.scrollBy(0, still)
+      })
     })
     // Escape dismisses it and leaves focus where it was.
     const onKeyDown = (event: KeyboardEvent) => {

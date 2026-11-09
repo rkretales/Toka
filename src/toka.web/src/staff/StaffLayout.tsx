@@ -70,9 +70,17 @@ export function StaffLayout() {
       {/* A sidebar from lg up; below that a bar whose button unfolds the screens. */}
       <nav aria-label="Staff" className="border-b border-rule bg-surface px-3 py-1 lg:border-r lg:border-b-0 lg:py-4">
         <div className="flex items-center justify-between">
-          <Link to="/staff" activeOptions={{ exact: true }} className="block px-2 py-2 text-s-lg font-semibold lg:py-0">
+          <a
+            href="/staff"
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+              event.preventDefault()
+              void navigate({ to: '/staff' })
+            }}
+            className="block px-2 py-2 text-s-lg font-semibold lg:py-0"
+          >
             Tōka <span lang="ja">灯花</span>
-          </Link>
+          </a>
           <button {...buttonProps} aria-label="Staff screens" className="grid size-10 place-items-center rounded-sm hover:bg-paper lg:hidden">
             {open ? <X size={18} strokeWidth={1.5} aria-hidden="true" /> : <Menu size={18} strokeWidth={1.5} aria-hidden="true" />}
           </button>

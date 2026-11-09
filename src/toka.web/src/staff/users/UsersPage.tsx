@@ -90,7 +90,10 @@ export function UsersPage() {
                   <td role="cell" className="py-1 max-sm:[grid-area:status] max-sm:py-0 max-sm:text-right">
                     {own ? 'You' : u.disabled ? 'Disabled' : u.invited ? 'Invited' : 'Active'}
                   </td>
-                  <td role="cell" className="py-1 text-right max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:justify-end max-sm:gap-y-1 max-sm:[grid-area:actions] max-sm:py-0">
+                  <td
+                    role="cell"
+                    className={`py-1 text-right max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:justify-end max-sm:gap-y-1 max-sm:py-0 ${confirmingDisable === u.id ? 'max-sm:col-span-2 max-sm:justify-start max-sm:text-left' : 'max-sm:[grid-area:actions]'}`}
+                  >
                     {!own && u.invited && !u.disabled && (
                       <button type="button" onClick={() => resend.mutate(u.id)} className="mr-2 h-8 rounded-sm border border-rule px-2 text-s-xs">
                         Resend invitation to {u.name}
@@ -174,6 +177,8 @@ function InviteForm({ onInvited }: { onInvited: () => void }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
+    // A new attempt starts clean: no note left from the one before.
+    invite.reset()
     setTried(true)
     if (Object.keys(check()).length > 0) {
       focusFirstInvalid(e.currentTarget as HTMLFormElement)
@@ -183,6 +188,8 @@ function InviteForm({ onInvited }: { onInvited: () => void }) {
       onSuccess: () => {
         setForm({ name: '', email: '', role: form.role })
         setTried(false)
+        // The button was disabled while sending, so focus goes to what happened.
+        requestAnimationFrame(() => document.getElementById('invite-sent')?.focus())
       },
     })
   }
@@ -210,7 +217,11 @@ function InviteForm({ onInvited }: { onInvited: () => void }) {
       ) : (
         invite.isError && <FormAlert>{staffProblem(invite.error, 'The invitation could not be sent.')}</FormAlert>
       )}
-      {invite.isSuccess && <p role="status">Invitation sent to {invite.variables.email}.</p>}
+      {invite.isSuccess && (
+        <p id="invite-sent" role="status" tabIndex={-1} className="outline-none">
+          Invitation sent to {invite.variables.email}.
+        </p>
+      )}
     </form>
   )
 }

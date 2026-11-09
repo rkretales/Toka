@@ -53,9 +53,12 @@ export const firstCell =
   'max-xl:sticky max-xl:left-0 max-xl:z-[1] max-xl:bg-inherit group-data-[panel=open]/panel:sticky group-data-[panel=open]/panel:left-0 group-data-[panel=open]/panel:z-[1] group-data-[panel=open]/panel:bg-inherit'
 /**
  * The actions cell of a row (or the header), held at the right edge when the frame scrolls
- * sideways, with a soft shadow where the figures pass under it: a row's action never needs a scroll.
+ * sideways: a row's action never needs a scroll. Figures passing under it fade out at its edge,
+ * as the frame's own edge fades, rather than show a stray sliver (a lone "€").
  */
+// Written out in full: Tailwind finds class names by reading the source.
 export const lastCell =
-  'max-xl:sticky max-xl:right-0 max-xl:z-[1] max-xl:bg-inherit max-xl:shadow-[-12px_0_12px_-12px_oklch(0_0_0/0.3)] group-data-[panel=open]/panel:sticky group-data-[panel=open]/panel:right-0 group-data-[panel=open]/panel:z-[1] group-data-[panel=open]/panel:bg-inherit group-data-[panel=open]/panel:shadow-[-12px_0_12px_-12px_oklch(0_0_0/0.3)]'
+  'max-xl:sticky max-xl:right-0 max-xl:z-[1] max-xl:bg-inherit max-xl:before:pointer-events-none max-xl:before:absolute max-xl:before:inset-y-0 max-xl:before:right-full max-xl:before:w-6 max-xl:before:bg-linear-to-l max-xl:before:from-paper max-xl:before:to-transparent ' +
+  'group-data-[panel=open]/panel:sticky group-data-[panel=open]/panel:right-0 group-data-[panel=open]/panel:z-[1] group-data-[panel=open]/panel:bg-inherit group-data-[panel=open]/panel:before:pointer-events-none group-data-[panel=open]/panel:before:absolute group-data-[panel=open]/panel:before:inset-y-0 group-data-[panel=open]/panel:before:right-full group-data-[panel=open]/panel:before:w-6 group-data-[panel=open]/panel:before:bg-linear-to-l group-data-[panel=open]/panel:before:from-paper group-data-[panel=open]/panel:before:to-transparent'
 export const lastHeadCell = 'max-xl:right-0 max-xl:z-20 group-data-[panel=open]/panel:right-0 group-data-[panel=open]/panel:z-20'
 export const firstHeadCell = 'max-xl:left-0 max-xl:z-20 group-data-[panel=open]/panel:left-0 group-data-[panel=open]/panel:z-20'

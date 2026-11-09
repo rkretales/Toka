@@ -179,11 +179,6 @@
     outline: none;
   }
 
-  /* While an action alert is pinned to the foot of the screen, the page can scroll its last row clear of it. */
-  body.has-action-alert :is(#main, #staff-main) {
-    padding-bottom: 7rem;
-  }
-
   /* A field focused for an error scrolls into view with its label, not flush to the top edge. */
   [data-field] {
     scroll-margin-top: 5rem;
@@ -200,7 +195,6 @@
     word-break: auto-phrase;
     font-feature-settings: 'palt';
   }
-
   :focus-visible {
     outline: 2px solid var(--shu);
     outline-offset: 2px;
@@ -361,5 +355,35 @@ select:not([multiple]) {
   *::after {
     transition-property: opacity !important;
     animation: none !important;
+  }
+}
+
+/*
+ * While a note is pinned to the foot of the screen, the page can scroll its last row clear of it.
+ * Outside any layer on purpose: the main element's own padding utility would otherwise win.
+ */
+body.has-action-alert :is(#main, #staff-main) {
+  padding-bottom: 8rem;
+}
+
+/*
+ * Japanese display sizes step down: a full-width glyph carries the weight of a larger Latin one,
+ * and a heading that is a single word (お品書き, ケータリング, 見つかりません) must fit its column
+ * whole, since a phrase-aware break cannot split it anywhere a reader would. Outside any layer,
+ * because the theme's sizes are written into the utilities themselves.
+ */
+html:lang(ja) .text-g-3xl {
+  font-size: min(2.5rem, 10.5vw);
+}
+html:lang(ja) .text-g-2xl {
+  font-size: min(2.125rem, 9vw);
+}
+/* From md the heading sits in a column of the grid, about a third of the page wide. */
+@media (min-width: 48rem) {
+  html:lang(ja) .text-g-3xl {
+    font-size: min(2.5rem, 4.4vw);
+  }
+  html:lang(ja) .text-g-2xl {
+    font-size: min(2.125rem, 3.8vw);
   }
 }

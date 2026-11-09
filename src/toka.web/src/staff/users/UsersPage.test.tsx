@@ -94,7 +94,10 @@ describe('staff users', () => {
     await user.click(within(form).getByRole('button', { name: 'Send invitation' }))
 
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/api/staff/users', body: { name: 'Rui Costa', email: 'rui@toka.test', role: 'Host' } }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Invitation sent to rui@toka.test')
+    const sent = await within(form).findByRole('status')
+    expect(sent).toHaveTextContent('Invitation sent to rui@toka.test')
+    // The button was disabled while sending; focus goes to the note, not the page.
+    await vi.waitFor(() => expect(sent).toHaveFocus())
   })
 
   it('has no detectable accessibility violations', async () => {
