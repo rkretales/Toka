@@ -180,6 +180,10 @@
       "order": "Your order {{reference}} is with the kitchen. The link to follow it is in the email we sent.",
       "catering-deposit": "Your event {{reference}} is confirmed. The link to your quote is in the email we sent.",
       "catering-balance": "The balance for {{reference}} is paid. The link to your quote is in the email we sent."
+    },
+    "holdUntil": {
+      "booking-deposit": "Your table is held until {{time}}. Pay by then to confirm it.",
+      "order": "Your order is held until {{time}}. Pay by then to send it to the kitchen."
     }
   },
   "manage": {
@@ -360,7 +364,8 @@
     "expiredAsk": "Request a new quote",
     "cancelledNote": "This event is cancelled. Any refund due goes back to the card you paid with.",
     "guestsRange": "Enter a number of guests from 10 to 300.",
-    "nothingChanged": "That is the guest count we already have."
+    "nothingChanged": "That is the guest count we already have.",
+    "nextStep": "Next step"
   },
   "calendar": {
     "previousMonth": "Previous month",

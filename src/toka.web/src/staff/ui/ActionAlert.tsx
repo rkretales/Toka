@@ -1,5 +1,5 @@
-import { CircleAlert, X } from 'lucide-react'
-import { useEffect, useId, useRef } from 'react'
+import { CircleAlert, CircleCheck, X } from 'lucide-react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { staffProblem } from './problems'
 
 const shown = 'toka:action-alert'
@@ -13,30 +13,67 @@ const shown = 'toka:action-alert'
  * control that has focus, that control is scrolled clear of it (WCAG 2.4.11).
  */
 export function ActionAlert({ error, subject, onDismiss }: { error: unknown; subject: string; onDismiss: () => void }) {
-  const id = useId()
-  const alert = useRef<HTMLDivElement>(null)
+  if (!error) return null
+  return (
+    <PinnedNote role="alert" onDismiss={onDismiss} icon={<CircleAlert size={18} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0 text-error" />}>
+      <span className="font-medium">{subject}: </span>
+      {staffProblem(error, 'That did not go through. Try again in a moment.')}
+    </PinnedNote>
+  )
+}
+
+/**
+ * Says that what a side panel saved has been saved, once the panel has closed and focus is back on
+ * the row: pinned where the user is, like an ActionAlert, and announced politely. It goes by
+ * itself after a few seconds (it asks nothing of the user), or on Dismiss, Escape or the next note.
+ */
+export function SavedNote({ message, onDismiss }: { message: string; onDismiss: () => void }) {
   const dismiss = useRef(onDismiss)
-  // The control that had focus when the alert came: Dismiss hands focus back to it.
+  useEffect(() => {
+    dismiss.current = onDismiss
+  }, [onDismiss])
+  useEffect(() => {
+    if (!message) return
+    const timer = window.setTimeout(() => dismiss.current(), 6000)
+    return () => window.clearTimeout(timer)
+  }, [message])
+  // The live region is always there, so a screen reader hears the message when it arrives.
+  return (
+    <div role="status">
+      {message && (
+        <PinnedNote onDismiss={onDismiss} icon={<CircleCheck size={18} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0 text-success" />}>
+          {message}
+        </PinnedNote>
+      )}
+    </div>
+  )
+}
+
+/** The pinned box both share: one at a time, Escape and Dismiss close it, and the focused control is lifted clear. */
+function PinnedNote({ role, icon, onDismiss, children }: { role?: 'alert'; icon: ReactNode; onDismiss: () => void; children: ReactNode }) {
+  const id = useId()
+  const note = useRef<HTMLDivElement>(null)
+  const dismiss = useRef(onDismiss)
+  // The control that had focus when the note came: Dismiss hands focus back to it.
   const acting = useRef<HTMLElement | null>(null)
   useEffect(() => {
     dismiss.current = onDismiss
   }, [onDismiss])
 
   useEffect(() => {
-    if (!error) return
     window.dispatchEvent(new CustomEvent(shown, { detail: id }))
-    acting.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
     const onShown = (event: Event) => {
       if ((event as CustomEvent<string>).detail !== id) dismiss.current()
     }
     window.addEventListener(shown, onShown)
-    // Room at the foot of the page, so even its last row can scroll clear of the alert; then lift the focused control.
+    // Room at the foot of the page, so even its last row can scroll clear of the note; then lift the focused control.
     document.body.classList.add('has-action-alert')
     const frame = requestAnimationFrame(() => {
       const focused = document.activeElement
-      const box = alert.current?.getBoundingClientRect()
-      if (focused instanceof HTMLElement && focused !== document.body && box && focused.getBoundingClientRect().bottom > box.top - 8) {
-        focused.scrollIntoView?.({ block: 'center' })
+      acting.current = focused instanceof HTMLElement && focused !== document.body ? focused : null
+      const box = note.current?.getBoundingClientRect()
+      if (acting.current && box && acting.current.getBoundingClientRect().bottom > box.top - 8) {
+        acting.current.scrollIntoView?.({ block: 'center' })
       }
     })
     // Escape dismisses it and leaves focus where it was.
@@ -51,16 +88,12 @@ export function ActionAlert({ error, subject, onDismiss }: { error: unknown; sub
       cancelAnimationFrame(frame)
       document.body.classList.remove('has-action-alert')
     }
-  }, [error, id])
+  }, [id])
 
-  if (!error) return null
   return (
-    <div ref={alert} role="alert" className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-md items-start gap-2 rounded-md bg-paper p-3 text-s-base shadow-[var(--overlay-shadow)]">
-      <CircleAlert size={18} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0 text-error" />
-      <p className="min-w-0 flex-1">
-        <span className="font-medium">{subject}: </span>
-        {staffProblem(error, 'That did not go through. Try again in a moment.')}
-      </p>
+    <div ref={note} role={role} className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-md items-start gap-2 rounded-md bg-paper p-3 text-s-base shadow-[var(--overlay-shadow)]">
+      {icon}
+      <p className="min-w-0 flex-1">{children}</p>
       <button
         type="button"
         aria-label="Dismiss"

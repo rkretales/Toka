@@ -61,7 +61,10 @@ export function BookPage() {
     else if (time === '') errors.time = taken ? t('book.timeTaken') : t('form.time')
     return { ...errors, ...checkContact(guest, t, { phone: false }) }
   }
-  const clientErrors = tried || taken ? check() : {}
+  // Joining the waitlist needs only the guest's name and email, so it checks only those.
+  const [waitlistTried, setWaitlistTried] = useState(false)
+  const contactErrors = () => checkContact(guest, t, { phone: false })
+  const clientErrors = tried || taken ? check() : waitlistTried ? contactErrors() : {}
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -247,8 +250,16 @@ export function BookPage() {
                       <button
                         key={service}
                         type="button"
-                        disabled={guest.name.trim() === '' || guest.email.trim() === '' || waitlist.isPending}
-                        onClick={() => waitlist.mutate({ date, service, area, partySize, name: guest.name, email: guest.email, phone: guest.phone }, { onSuccess: () => requestAnimationFrame(() => document.getElementById('waitlisted')?.focus()) })}
+                        disabled={waitlist.isPending}
+                        onClick={() => {
+                          const missing = contactErrors()
+                          if (Object.keys(missing).length > 0) {
+                            setWaitlistTried(true)
+                            requestAnimationFrame(() => focusFirstError(form.current, missing))
+                            return
+                          }
+                          waitlist.mutate({ date, service, area, partySize, name: guest.name, email: guest.email, phone: guest.phone }, { onSuccess: () => requestAnimationFrame(() => document.getElementById('waitlisted')?.focus()) })
+                        }}
                         className="rounded-sm border border-ink px-4 py-2 hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {t('book.waitlistJoin', { service: t(`book.service.${service}`) })}

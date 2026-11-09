@@ -3,8 +3,9 @@ import { useEffect, useRef, type ReactNode } from 'react'
 
 /**
  * A panel that slides over the right of the screen for a task that interrupts the list, such as
- * taking a phone booking at the host stand. A native modal dialog: focus moves in and is kept
- * there, Escape closes it, and focus returns to the button that opened it. Its content mounts
+ * taking a phone booking at the host stand. A native modal dialog: focus moves in to its heading
+ * (the content's first h2) and is kept there, Escape closes it, and focus returns to the button
+ * that opened it. Its content mounts
  * only while it is open, so each opening starts fresh. Like every overlay it is lifted by one soft
  * shadow and has no border (DESIGN.md, Elevation).
  */
@@ -20,6 +21,12 @@ export function Sheet({ label, open, onClose, onClosed, children }: { label: str
     if (open && !element.open) {
       if (typeof element.showModal === 'function') element.showModal()
       else element.setAttribute('open', '')
+      // The dialog puts focus on Close; the heading says what opened instead, and Tab goes on into the form.
+      const heading = element.querySelector<HTMLElement>('h2')
+      if (heading) {
+        heading.tabIndex = -1
+        heading.focus()
+      }
     } else if (!open && element.open) {
       closingForPage.current = true
       if (typeof element.close === 'function') element.close()

@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatMoney, guestDate } from '../../app/format'
+import { formatMoney, guestDate, todayIn } from '../../app/format'
 import { problemMessage } from '../forms'
-import { partySizes, rememberPaymentFor, takeJustBooked, useAvailability, useCancelBooking, useChangeBooking, useManagedBooking, useOpenDays, type ManagedBooking } from './bookingApi'
+import { partySizes, rememberPaymentFor, takeJustBooked, useAvailability, useCancelBooking, useChangeBooking, useManagedBooking, useOpenDays, useRestaurant, type ManagedBooking } from './bookingApi'
 import { DateField } from '../../app/DateField'
 import { BrokenLink } from '../BrokenLink'
 import { FormAlert, GuestField, guestControl } from './GuestField'
@@ -230,6 +230,7 @@ function ChangeForm({ token, booking, onDone, onChanged }: { token: string; book
   const [partySize, setPartySize] = useState(booking.partySize)
   const times = useAvailability(booking.area, date, partySize)
   const days = useOpenDays(booking.area)
+  const restaurant = useRestaurant()
   const unchanged = date === booking.localDate && partySize === booking.partySize
   const money = (amount: number) => formatMoney({ amount, currency: booking.depositPaid.currency }, i18n.language)
 
@@ -279,6 +280,7 @@ function ChangeForm({ token, booking, onDone, onChanged }: { token: string; book
               min={days.data?.from ?? booking.localDate}
               max={days.data?.to ?? booking.localDate}
               isAvailable={(day) => day === booking.localDate || (days.data?.isOpen(day) ?? false)}
+              today={restaurant.data ? todayIn(restaurant.data.timeZone) : undefined}
             />
           )}
         </GuestField>

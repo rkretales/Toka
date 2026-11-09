@@ -10,6 +10,8 @@ type Props = {
   sections: MenuSection[]
   allergenCodes: readonly string[]
   onDone: () => void
+  /** Says what was saved, once the panel has closed (see SavedNote). */
+  onSaved: (message: string) => void
 }
 
 const channelOptions = [
@@ -17,7 +19,7 @@ const channelOptions = [
   { code: 'online', label: 'Delivery and takeaway' },
 ]
 
-export function DishForm({ dish, sections, allergenCodes, onDone }: Props) {
+export function DishForm({ dish, sections, allergenCodes, onDone, onSaved }: Props) {
   const vatCategories = useVatCategories()
   const save = useSaveDish()
   const archive = useArchiveDish()
@@ -46,7 +48,12 @@ export function DishForm({ dish, sections, allergenCodes, onDone }: Props) {
       focusFirstInvalid(event.currentTarget as HTMLFormElement)
       return
     }
-    save.mutate({ id: dish?.id, input: { ...input, grossPrice: Number(price.replace(',', '.')) } }, { onSuccess: onDone })
+    save.mutate({ id: dish?.id, input: { ...input, grossPrice: Number(price.replace(',', '.')) } }, {
+      onSuccess: () => {
+        onSaved(`${input.name.en} saved.`)
+        onDone()
+      },
+    })
   }
 
   const generalError = Object.keys(clientErrors).length > 0 ? 'Check the highlighted fields.' :
@@ -118,7 +125,14 @@ export function DishForm({ dish, sections, allergenCodes, onDone }: Props) {
           <button
             type="button"
             disabled={archive.isPending}
-            onClick={() => archive.mutate(dish.id, { onSuccess: onDone })}
+            onClick={() =>
+              archive.mutate(dish.id, {
+                onSuccess: () => {
+                  onSaved(`${dish.name.en} removed from the menu.`)
+                  onDone()
+                },
+              })
+            }
             className="ml-auto h-8 rounded-sm px-3 text-error underline-offset-2 hover:underline disabled:opacity-60"
           >
             Remove from menu

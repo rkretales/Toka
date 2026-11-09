@@ -11,7 +11,14 @@ import { useSidewaysScroll } from './useSidewaysScroll'
  * `SidePanelLayout`) the table is narrower than it would be on its own, so it scrolls the same way
  * at any width.
  */
-export function TableFrame({ children }: { children: ReactNode }) {
+export function TableFrame({
+  children,
+  edgeFade = true,
+}: {
+  children: ReactNode
+  /** Off when the table holds its actions column at the edge (`lastCell`), which shows the scroll itself. */
+  edgeFade?: boolean
+}) {
   const { frame, scroll, measure } = useSidewaysScroll()
   return (
     <div className="relative">
@@ -20,7 +27,7 @@ export function TableFrame({ children }: { children: ReactNode }) {
         {children}
       </div>
       {/* While more of the table lies to the right, its edge fades: the cue that it scrolls. */}
-      {scroll.more && <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-l from-paper to-transparent" />}
+      {edgeFade && scroll.more && <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-l from-paper to-transparent" />}
     </div>
   )
 }
@@ -44,4 +51,11 @@ export const figure = 'text-right whitespace-nowrap'
  */
 export const firstCell =
   'max-xl:sticky max-xl:left-0 max-xl:z-[1] max-xl:bg-inherit group-data-[panel=open]/panel:sticky group-data-[panel=open]/panel:left-0 group-data-[panel=open]/panel:z-[1] group-data-[panel=open]/panel:bg-inherit'
+/**
+ * The actions cell of a row (or the header), held at the right edge when the frame scrolls
+ * sideways, with a soft shadow where the figures pass under it: a row's action never needs a scroll.
+ */
+export const lastCell =
+  'max-xl:sticky max-xl:right-0 max-xl:z-[1] max-xl:bg-inherit max-xl:shadow-[-12px_0_12px_-12px_oklch(0_0_0/0.3)] group-data-[panel=open]/panel:sticky group-data-[panel=open]/panel:right-0 group-data-[panel=open]/panel:z-[1] group-data-[panel=open]/panel:bg-inherit group-data-[panel=open]/panel:shadow-[-12px_0_12px_-12px_oklch(0_0_0/0.3)]'
+export const lastHeadCell = 'max-xl:right-0 max-xl:z-20 group-data-[panel=open]/panel:right-0 group-data-[panel=open]/panel:z-20'
 export const firstHeadCell = 'max-xl:left-0 max-xl:z-20 group-data-[panel=open]/panel:left-0 group-data-[panel=open]/panel:z-20'

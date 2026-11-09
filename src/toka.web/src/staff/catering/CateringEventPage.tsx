@@ -24,6 +24,11 @@ const cancellable = new Set(['enquiry', 'quoted', 'expired', 'confirmed', 'balan
 function EventActions({ eventId, status }: { eventId: string; status: CateringStatus }) {
   const move = useMoveEvent(eventId)
   const [confirmingCancel, setConfirmingCancel] = useState(false)
+  const backToCancel = () => {
+    setConfirmingCancel(false)
+    // Back to Cancel event while it is still offered (kept, or the cancel failed); once cancelled, to the page heading.
+    requestAnimationFrame(() => (document.getElementById('event-cancel') ?? document.querySelector<HTMLElement>('main h1'))?.focus())
+  }
   const next = status === 'balance-paid' ? { to: 'delivered' as const, label: 'Mark delivered' } : status === 'delivered' ? { to: 'completed' as const, label: 'Mark completed' } : null
   if (!next && !cancellable.has(status)) return null
 
@@ -38,16 +43,26 @@ function EventActions({ eventId, status }: { eventId: string; status: CateringSt
       {cancellable.has(status) &&
         (confirmingCancel ? (
           <span role="group" aria-label="Cancel this event?" className="inline-flex flex-wrap items-center gap-2">
-            <span className="font-medium">Cancel this event? The refund follows the 14-day rule.</span>
-            <button type="button" onClick={() => move.mutate('cancelled', { onSettled: () => setConfirmingCancel(false) })} className="h-8 rounded-sm border border-error px-2 text-s-xs text-error">
+            <span id="event-cancel-question" tabIndex={-1} className="font-medium outline-none">
+              Cancel this event? The refund follows the 14-day rule.
+            </span>
+            <button type="button" onClick={() => move.mutate('cancelled', { onSettled: backToCancel })} className="h-8 rounded-sm border border-error px-2 text-s-xs text-error">
               Yes, cancel
             </button>
-            <button type="button" onClick={() => setConfirmingCancel(false)} className="h-8 rounded-sm px-2 text-s-xs underline">
+            <button type="button" onClick={backToCancel} className="h-8 rounded-sm px-2 text-s-xs underline">
               Keep it
             </button>
           </span>
         ) : (
-          <button type="button" onClick={() => setConfirmingCancel(true)} className="h-8 rounded-sm px-2 text-s-xs text-muted underline">
+          <button
+            id="event-cancel"
+            type="button"
+            onClick={() => {
+              setConfirmingCancel(true)
+              requestAnimationFrame(() => document.getElementById('event-cancel-question')?.focus())
+            }}
+            className="h-8 rounded-sm px-2 text-s-xs text-muted underline"
+          >
             Cancel event
           </button>
         ))}

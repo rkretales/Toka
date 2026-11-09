@@ -1,22 +1,26 @@
-import { CircleAlert, TriangleAlert } from 'lucide-react'
+import { BookOpen, CircleAlert, History, Plus, Tag, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { formatDate } from '../../app/dates'
 import { useMoneyFormat } from '../settingsApi'
 import { SidePanel, SidePanelLayout } from '../ui/SidePanel'
-import { cell, figure, firstCell, firstHeadCell, headCell, TableFrame } from '../ui/table'
+import { cell, figure, firstCell, firstHeadCell, headCell, lastCell, lastHeadCell, TableFrame } from '../ui/table'
 import { formatPercent as percent, useCostReport, useIngredients, useMarginAlerts, usePriceHistory, type DishCostRow, type Ingredient } from './costingApi'
 import { IngredientForm } from './IngredientForm'
 import { NewPriceForm } from './NewPriceForm'
 import { PriceListImport } from './PriceListImport'
+import { SavedNote } from '../ui/ActionAlert'
 import { RecipeForm } from './RecipeForm'
 
 type Panel = { kind: 'price' | 'history'; ingredient: Ingredient } | { kind: 'recipe'; dish: DishCostRow } | { kind: 'ingredient' } | null
 
 /** Row actions rank as on the floor: the likely next step outlined, the alternative quiet text. */
 const rowAction = {
-  primary: 'h-8 rounded-sm border border-ink px-2 text-s-xs font-medium hover:bg-surface',
-  secondary: 'h-8 rounded-sm px-2 text-s-xs text-muted underline underline-offset-2 hover:text-ink',
+  primary: 'h-8 rounded-sm border border-ink px-2 text-s-xs font-medium hover:bg-surface max-sm:inline-grid max-sm:w-8 max-sm:place-items-center max-sm:px-0',
+  secondary: 'h-8 rounded-sm px-2 text-s-xs text-muted underline underline-offset-2 hover:text-ink max-sm:inline-grid max-sm:w-8 max-sm:place-items-center max-sm:px-0',
 }
+
+/** A row action's words; on a phone its icon stands in (the button's label still names the row). */
+const actionText = 'max-sm:sr-only'
 
 const shortDate = (date: string) => formatDate(date, 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -27,6 +31,7 @@ export function CostingPage() {
   const ingredients = useIngredients()
   const money = useMoneyFormat()
   const [panel, setPanel] = useState<Panel>(null)
+  const [saved, setSaved] = useState('')
 
   if (report.isPending || alerts.isPending || ingredients.isPending) return <p className="text-muted">Loading costs…</p>
   if (report.isError || alerts.isError || ingredients.isError) return <p role="alert">Costs could not be loaded. Refresh to try again.</p>
@@ -43,10 +48,10 @@ export function CostingPage() {
       label={panel.kind === 'recipe' ? 'Recipe editor' : panel.kind === 'price' ? 'New price' : panel.kind === 'history' ? 'Price history' : 'New ingredient'}
       onClose={close}
     >
-      {panel.kind === 'price' && <NewPriceForm ingredient={panel.ingredient} today={today} onDone={close} />}
+      {panel.kind === 'price' && <NewPriceForm ingredient={panel.ingredient} today={today} onDone={close} onSaved={setSaved} />}
       {panel.kind === 'history' && <PriceHistory ingredient={panel.ingredient} onDone={close} />}
-      {panel.kind === 'recipe' && <RecipeForm dish={panel.dish} onDone={close} />}
-      {panel.kind === 'ingredient' && <IngredientForm today={today} onDone={close} />}
+      {panel.kind === 'recipe' && <RecipeForm dish={panel.dish} onDone={close} onSaved={setSaved} />}
+      {panel.kind === 'ingredient' && <IngredientForm today={today} onDone={close} onSaved={setSaved} />}
     </SidePanel>
   )
 
@@ -57,6 +62,7 @@ export function CostingPage() {
           <h1 className="text-s-xl font-semibold">Costing</h1>
           <p className="text-muted">Food cost is dish cost over the price excluding VAT, at the ingredient prices in effect today.</p>
         </header>
+        <SavedNote message={saved} onDismiss={() => setSaved('')} />
 
         <section aria-labelledby="alerts-title">
           <h2 id="alerts-title" className="text-s-lg font-semibold">
@@ -88,10 +94,10 @@ export function CostingPage() {
           <h2 id="costs-title" className="text-s-lg font-semibold">
             Dish costs
           </h2>
-          <TableFrame>
+          <TableFrame edgeFade={false}>
             <table aria-labelledby="costs-title" className={costTable(narrow)}>
               <CostColumns narrow={narrow} />
-              <CostHead narrow={narrow} />
+              <CostHead narrow={narrow} actions />
               <tbody>
                 {report.data.dishes.map((row) => (
                   <tr key={row.dishId} aria-label={row.name.en} className={`h-9 border-b border-rule ${panel?.kind === 'recipe' && panel.dish.dishId === row.dishId ? 'bg-surface' : 'bg-paper'}`}>
@@ -99,7 +105,7 @@ export function CostingPage() {
                     <td className={`${cell} ${figure}`}>{money(row.netPrice)}</td>
                     <td className={`${cell} ${figure}`}>{row.cost === null ? '—' : money(row.cost)}</td>
                     <CostFigures narrow={narrow} hasRecipe={row.hasRecipe} row={row} />
-                    <td className="py-0.5 pr-1 text-right">
+                    <td className={`py-0.5 pr-1 pl-2 text-right ${lastCell}`}>
                       {/* Without a recipe, writing one is the next step; otherwise it is there to look at. */}
                       <button
                         type="button"
@@ -107,7 +113,8 @@ export function CostingPage() {
                         onClick={() => setPanel({ kind: 'recipe', dish: row })}
                         className={`whitespace-nowrap ${row.hasRecipe ? rowAction.secondary : rowAction.primary}`}
                       >
-                        {row.hasRecipe ? 'Recipe' : 'Add recipe'}
+                        <span className={actionText}>{row.hasRecipe ? 'Recipe' : 'Add recipe'}</span>
+                        {row.hasRecipe ? <BookOpen size={16} strokeWidth={1.5} aria-hidden="true" className="sm:hidden" /> : <Plus size={16} strokeWidth={1.5} aria-hidden="true" className="sm:hidden" />}
                       </button>
                     </td>
                   </tr>
@@ -153,7 +160,7 @@ export function CostingPage() {
             </button>
           </header>
           <PriceListImport />
-          <TableFrame>
+          <TableFrame edgeFade={false}>
             <table aria-labelledby="ingredients-title" className="tabular w-full min-w-[36rem] border-collapse text-left">
               <thead>
                 <tr>
@@ -161,22 +168,24 @@ export function CostingPage() {
                   <th scope="col" className={`${headCell} w-20 text-right`}>Yield</th>
                   <th scope="col" className={`${headCell} w-36 text-right`}>Price</th>
                   <th scope="col" className={`${headCell} w-32`}>Since</th>
-                  <th scope="col" className={`${headCell} w-44`}><span className="sr-only">Actions</span></th>
+                  <th scope="col" className={`${headCell} ${lastHeadCell} w-44 max-sm:w-20`}><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
                 {ingredients.data.map((ingredient) => (
                   <tr key={ingredient.id} className={`h-9 border-b border-rule ${panel !== null && 'ingredient' in panel && panel.ingredient.id === ingredient.id ? 'bg-surface' : 'bg-paper'}`}>
-                    <td className={`${cell} ${firstCell}`}>{ingredient.name}</td>
+                    <td className={`${cell} ${firstCell} max-sm:max-w-32`}>{ingredient.name}</td>
                     <td className={`${cell} ${figure} text-muted`}>{ingredient.yieldPercent}%</td>
                     <td className={`${cell} ${figure}`}>{ingredient.currentPrice === null ? '—' : `${money(ingredient.currentPrice)} / ${ingredient.unit}`}</td>
                     <td className={`${cell} whitespace-nowrap text-muted`}>{ingredient.currentPriceFrom ? shortDate(ingredient.currentPriceFrom) : '—'}</td>
-                    <td className="space-x-1 py-0.5 pr-1 text-right whitespace-nowrap">
+                    <td className={`space-x-1 py-0.5 pr-1 pl-2 text-right whitespace-nowrap ${lastCell}`}>
                       <button type="button" aria-label={`Price history for ${ingredient.name}`} onClick={() => setPanel({ kind: 'history', ingredient })} className={rowAction.secondary}>
-                        History
+                        <span className={actionText}>History</span>
+                        <History size={16} strokeWidth={1.5} aria-hidden="true" className="sm:hidden" />
                       </button>
                       <button type="button" aria-label={`New price for ${ingredient.name}`} onClick={() => setPanel({ kind: 'price', ingredient })} className={rowAction.secondary}>
-                        New price
+                        <span className={actionText}>New price</span>
+                        <Tag size={16} strokeWidth={1.5} aria-hidden="true" className="sm:hidden" />
                       </button>
                     </td>
                   </tr>
@@ -196,23 +205,24 @@ export function CostingPage() {
  * and Status rather than scroll the figures under the pinned name: the food cost then carries the
  * status as a flag of its own, with the target in its tooltip.
  */
-const costTable = (narrow: boolean) => `tabular w-full table-fixed border-collapse text-left ${narrow ? 'min-w-[34rem]' : 'min-w-[50rem]'}`
+const costTable = (narrow: boolean) => `tabular w-full table-fixed border-collapse text-left max-sm:min-w-0 ${narrow ? 'min-w-[34rem]' : 'min-w-[45rem]'}`
 
 function CostColumns({ narrow }: { narrow: boolean }) {
   return (
     <colgroup>
-      <col />
+      {/* On a phone every column has its width (the table is as wide as they add up to), the name's narrowed. */}
+      <col className="max-sm:w-32" />
       <col className="w-24" />
       <col className="w-22" />
       <col className={narrow ? 'w-24' : 'w-22'} />
       {!narrow && <col className="w-18" />}
       {!narrow && <col className="w-36" />}
-      <col className="w-24" />
+      <col className="w-24 max-sm:w-11" />
     </colgroup>
   )
 }
 
-function CostHead({ narrow }: { narrow: boolean }) {
+function CostHead({ narrow, actions = false }: { narrow: boolean; /** The dish table's Recipe column, held at the right edge. */ actions?: boolean }) {
   return (
     <thead>
       <tr>
@@ -222,7 +232,7 @@ function CostHead({ narrow }: { narrow: boolean }) {
         <th scope="col" className={`${headCell} text-right`}>Food cost</th>
         {!narrow && <th scope="col" className={`${headCell} text-right`}>Target</th>}
         {!narrow && <th scope="col" className={headCell}>Status</th>}
-        <th scope="col" className={headCell}><span className="sr-only">Actions</span></th>
+        <th scope="col" className={actions ? `${headCell} ${lastHeadCell}` : headCell}><span className="sr-only">Actions</span></th>
       </tr>
     </thead>
   )

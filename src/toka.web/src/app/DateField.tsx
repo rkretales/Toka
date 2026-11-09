@@ -21,13 +21,15 @@ type DateFieldProps = {
   invalid?: boolean
   /** Shown, but not opened, while what it needs (such as the restaurant's today) is loading. */
   disabled?: boolean
+  /** The restaurant's today (yyyy-mm-dd), marked in the calendar; by default the browser's. */
+  today?: string
 }
 
 /**
  * A date as a button that opens a Calendar beneath it. The button carries the field's label and
  * shows the date written out in the site's language, never the browser's own mm/dd/yyyy.
  */
-export function DateField({ id, describedBy, value, onChange, min, max, isAvailable, start, className, compact = false, align = 'start', invalid, disabled = false }: DateFieldProps) {
+export function DateField({ id, describedBy, value, onChange, min, max, isAvailable, start, className, compact = false, align = 'start', invalid, disabled = false, today }: DateFieldProps) {
   const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -91,6 +93,7 @@ export function DateField({ id, describedBy, value, onChange, min, max, isAvaila
             isAvailable={isAvailable}
             start={start}
             compact={compact}
+            today={today}
             autoFocus
             onChange={(date) => {
               onChange(date)

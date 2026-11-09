@@ -132,7 +132,7 @@ export function QuotePage({ token }: { token: string }) {
 
       <section aria-labelledby="next-title" className="mt-12 grid grid-cols-12 gap-x-6 border-t border-rule pt-8">
         <h2 id="next-title" className="col-span-12 font-serif text-g-xl md:col-span-3">
-          {t('quote.payment')}
+          {q.status === 'expired' ? t('quote.nextStep') : t('quote.payment')}
         </h2>
         <div className="col-span-12 mt-4 max-w-prose space-y-4 md:col-span-9 md:mt-0">
           {q.status === 'cancelled' ? (

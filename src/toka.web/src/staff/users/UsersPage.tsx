@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api, fieldErrorsOf } from '../../app/api'
 import { useStaffMember, type StaffRole } from '../auth'
+import { ActionAlert } from '../ui/ActionAlert'
 import { focusFirstInvalid, staffProblem } from '../ui/problems'
 import { FormAlert, SelectField, TextField } from '../ui/fields'
 
@@ -24,7 +25,10 @@ export function UsersPage() {
     onSettled: refresh,
   })
   const resend = useMutation({ mutationFn: (id: string) => api<void>(`/api/staff/users/${id}/invitation`, { method: 'POST' }) })
-  const failed = changeRole.error ?? setDisabled.error ?? resend.error
+  const nameOf = (id: string | undefined) => users.data?.find((u) => u.id === id)?.name ?? 'this person'
+  // Disabling signs someone out, so the row asks first; the id of the row asking, if any.
+  const [confirmingDisable, setConfirmingDisable] = useState<string | null>(null)
+  const focusSoon = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus())
 
   return (
     <div className="space-y-8">
@@ -33,9 +37,14 @@ export function UsersPage() {
           Users
         </h1>
         <p className="text-s-xs text-muted">A change of role or a disabled account takes effect within a minute, also for someone already signed in.</p>
-        {failed && (
-          <FormAlert>{staffProblem(failed, 'That change did not go through.')}</FormAlert>
-        )}
+        {/* A failed row action names the person, pinned where the user is (see ActionAlert). */}
+        <ActionAlert error={changeRole.error} subject={`Role for ${nameOf(changeRole.variables?.id)}`} onDismiss={() => changeRole.reset()} />
+        <ActionAlert
+          error={setDisabled.error}
+          subject={`${setDisabled.variables?.disabled ? 'Disable' : 'Restore'} ${nameOf(setDisabled.variables?.id)}`}
+          onDismiss={() => setDisabled.reset()}
+        />
+        <ActionAlert error={resend.error} subject={`Invitation to ${nameOf(resend.variables)}`} onDismiss={() => resend.reset()} />
         {/*
           * On a phone each row stacks into three lines (name and status, email, role and actions)
           * instead of five columns. The roles are spelled out because some browsers drop a table's
@@ -87,15 +96,53 @@ export function UsersPage() {
                         Resend invitation to {u.name}
                       </button>
                     )}
-                    {!own && (
-                      <button
-                        type="button"
-                        onClick={() => setDisabled.mutate({ id: u.id, disabled: !u.disabled })}
-                        className={`h-8 rounded-sm px-2 text-s-xs ${u.disabled ? 'border border-rule' : 'text-muted underline'}`}
-                      >
-                        {u.disabled ? `Restore ${u.name}` : `Disable ${u.name}`}
-                      </button>
-                    )}
+                    {!own &&
+                      (confirmingDisable === u.id ? (
+                        <span role="group" aria-label={`Disable ${u.name}?`} className="inline-flex flex-wrap items-center justify-end gap-2">
+                          <span id={`disable-question-${u.id}`} tabIndex={-1} className="text-s-xs font-medium outline-none">
+                            Sign {u.name} out and disable?
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={`Yes, disable ${u.name}`}
+                            onClick={() => {
+                              setConfirmingDisable(null)
+                              setDisabled.mutate({ id: u.id, disabled: true })
+                              focusSoon(`disable-${u.id}`)
+                            }}
+                            className="h-8 rounded-sm border border-error px-2 text-s-xs text-error"
+                          >
+                            Yes, disable
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Keep ${u.name}`}
+                            onClick={() => {
+                              setConfirmingDisable(null)
+                              focusSoon(`disable-${u.id}`)
+                            }}
+                            className="h-8 rounded-sm px-2 text-s-xs underline"
+                          >
+                            Keep
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          id={`disable-${u.id}`}
+                          type="button"
+                          onClick={() => {
+                            if (u.disabled) {
+                              setDisabled.mutate({ id: u.id, disabled: false })
+                              return
+                            }
+                            setConfirmingDisable(u.id)
+                            focusSoon(`disable-question-${u.id}`)
+                          }}
+                          className={`h-8 rounded-sm px-2 text-s-xs ${u.disabled ? 'border border-rule' : 'text-muted underline'}`}
+                        >
+                          {u.disabled ? `Restore ${u.name}` : `Disable ${u.name}`}
+                        </button>
+                      ))}
                   </td>
                 </tr>
               )
@@ -103,7 +150,7 @@ export function UsersPage() {
           </tbody>
         </table>
         {users.isError && <p role="alert">Users could not be loaded.</p>}
-        {resend.isSuccess && <p role="status">A new invitation is on its way.</p>}
+        {resend.isSuccess && <p role="status">A new invitation is on its way to {nameOf(resend.variables)}.</p>}
       </section>
       <InviteForm onInvited={refresh} />
     </div>
@@ -132,7 +179,12 @@ function InviteForm({ onInvited }: { onInvited: () => void }) {
       focusFirstInvalid(e.currentTarget as HTMLFormElement)
       return
     }
-    invite.mutate(form, { onSuccess: () => setForm({ name: '', email: '', role: form.role }) })
+    invite.mutate(form, {
+      onSuccess: () => {
+        setForm({ name: '', email: '', role: form.role })
+        setTried(false)
+      },
+    })
   }
 
   return (

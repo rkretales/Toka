@@ -114,6 +114,7 @@ export function DateInput({ label, errors, hint, value, onChange, min = '2020-01
           min={min || '2020-01-01'}
           max={max || (today ? addDays(today, 730) : '2099-12-31')}
           start={today}
+          today={today}
           disabled={!today}
         />
       )}

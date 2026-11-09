@@ -108,7 +108,9 @@ describe('costing tools', () => {
     const file = new File(['name,price_per_unit,effective_from\nSea bream,19,2026-11-01\n'], 'prices.csv', { type: 'text/csv' })
     await user.upload(screen.getByLabelText('Import supplier price list (CSV)'), file)
 
-    expect(await screen.findByRole('status')).toHaveTextContent('2 prices imported. Not found: Wasabi root. Line 5: \'x\' is not a price.')
+    // The import's own status line (the page also keeps one for saved notes).
+    expect(await screen.findByText(/2 prices imported/)).toHaveAttribute('role', 'status')
+    expect(screen.getByText(/2 prices imported/)).toHaveTextContent('2 prices imported. Not found: Wasabi root. Line 5: \'x\' is not a price.')
     expect(postedCsv).toContain('Sea bream,19,2026-11-01')
     expect(screen.getByText('prices.csv')).toBeInTheDocument()
   })

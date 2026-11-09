@@ -24,6 +24,8 @@ type Props = {
   sections: MenuSection[]
   dishes: AdminDish[]
   onDone: () => void
+  /** Says what was saved, once the panel has closed (see SavedNote). */
+  onSaved: (message: string) => void
 }
 
 /** One course being edited. The key stays with the course when it moves, so its fields and messages move with it. */
@@ -36,7 +38,7 @@ const course = (dishId = '', name: Localized | null = null): Course => ({ key: +
 const iconButton = 'grid size-8 place-items-center rounded-sm text-muted hover:bg-surface hover:text-ink aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent'
 
 /** A Set Menu: its names, one price per guest, and the dishes it serves in order (R4). */
-export function SetMenuForm({ setMenu, sections, dishes, onDone }: Props) {
+export function SetMenuForm({ setMenu, sections, dishes, onDone, onSaved }: Props) {
   const titleId = useId()
   const coursesHintId = useId()
   const coursesErrorId = useId()
@@ -141,7 +143,12 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone }: Props) {
           courses: courses.map((c) => ({ dishId: c.dishId, courseName: c.en.trim() ? { en: c.en, ja: c.ja } : null })),
         },
       },
-      { onSuccess: onDone },
+      {
+        onSuccess: () => {
+          onSaved(`${name.en} saved.`)
+          onDone()
+        },
+      },
     )
   }
 
@@ -331,7 +338,14 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone }: Props) {
         <button
           type="button"
           disabled={archive.isPending}
-          onClick={() => archive.mutate(setMenu.id, { onSuccess: onDone })}
+          onClick={() =>
+            archive.mutate(setMenu.id, {
+              onSuccess: () => {
+                onSaved(`${setMenu.name.en} removed from the menu.`)
+                onDone()
+              },
+            })
+          }
           className="-ml-2 h-8 rounded-sm px-2 text-error underline-offset-2 hover:underline disabled:opacity-60"
         >
           Remove from menu

@@ -19,7 +19,7 @@ public static class PaymentEndpoints
     /// What a payment is for, in the restaurant's local date and time: enough for the pay page to say
     /// it wherever it is opened, without handing out the guest's manage or tracking link.
     /// </summary>
-    public sealed record PaymentFor(string Reference, DateOnly Date, string Time, Area? Area, int? PartySize, FulfilmentMethod? Method, DateTimeOffset? RefundableUntil = null);
+    public sealed record PaymentFor(string Reference, DateOnly Date, string Time, Area? Area, int? PartySize, FulfilmentMethod? Method, DateTimeOffset? RefundableUntil = null, DateTimeOffset? PayBy = null);
 
     public sealed record ApproveRequest([property: Required, RegularExpression("^(card|pay-by-bank)$")] string Method);
 
@@ -53,12 +53,13 @@ public static class PaymentEndpoints
                 if (booking is null) return null;
                 var (bookedOn, bookedAt) = Local(booking.StartsAt);
                 // The deposit comes back in full on cancelling before the lock (R19), so the pay page can say until when.
-                return new PaymentFor(booking.Reference, bookedOn, bookedAt, booking.Area, booking.PartySize, null, booking.DepositLockAt);
+                // The table stays held only while the deposit is paid within its window, so the pay page says until when.
+                return new PaymentFor(booking.Reference, bookedOn, bookedAt, booking.Area, booking.PartySize, null, booking.DepositLockAt, booking.PaymentDueBy);
             case PaymentPurpose.Order:
                 var order = await db.Orders.AsNoTracking().SingleOrDefaultAsync(o => o.Id == payment.SubjectId, ct);
                 if (order is null) return null;
                 var (orderedFor, slot) = Local(order.SlotStartsAt);
-                return new PaymentFor(order.Reference, orderedFor, slot, null, null, order.Method);
+                return new PaymentFor(order.Reference, orderedFor, slot, null, null, order.Method, PayBy: order.PaymentDueBy);
             default:
                 var cateringEvent = await db.CateringEvents.AsNoTracking().SingleOrDefaultAsync(e => e.Id == payment.SubjectId, ct);
                 return cateringEvent is null

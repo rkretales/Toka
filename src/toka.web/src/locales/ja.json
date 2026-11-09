@@ -180,6 +180,10 @@
       "order": "ご注文 {{reference}} を厨房にお伝えしました。状況を確認するリンクはお送りしたメールにございます。",
       "catering-deposit": "ケータリング {{reference}} が確定しました。お見積もりのリンクはお送りしたメールにございます。",
       "catering-balance": "ケータリング {{reference}} の残金のお支払いを承りました。お見積もりのリンクはお送りしたメールにございます。"
+    },
+    "holdUntil": {
+      "booking-deposit": "{{time}}までお席をお取りしています。それまでにお支払いいただくと、ご予約が確定します。",
+      "order": "{{time}}までご注文をお預かりしています。それまでにお支払いいただくと、厨房にお伝えします。"
     }
   },
   "manage": {
@@ -365,7 +369,8 @@
       "Equipment hire": "機材のレンタル"
     },
     "guestsRange": "人数は10名様から300名様の間でご入力ください。",
-    "nothingChanged": "すでにその人数で承っています。"
+    "nothingChanged": "すでにその人数で承っています。",
+    "nextStep": "次のご案内"
   },
   "calendar": {
     "previousMonth": "前の月",

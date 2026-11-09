@@ -1,5 +1,6 @@
 import { Link, Navigate, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import { LogOut, Menu, X } from 'lucide-react'
+import type { CSSProperties } from 'react'
 import { formatDate } from '../app/dates'
 import { todayIn } from '../app/format'
 import { ThemeToggle } from '../app/ThemeToggle'
@@ -59,6 +60,7 @@ export function StaffLayout() {
   }
   if (!me.data) return <Navigate to="/staff/sign-in" />
   const { role } = me.data
+  const screens = [...staffNavigation, ...(restaurant.data?.scenarios ? [testingItem] : [])].filter((item) => item.roles.includes(role))
 
   return (
     <div data-region="staff" className="min-h-dvh bg-paper text-s-base text-ink lg:grid lg:grid-cols-[13rem_1fr]">
@@ -75,10 +77,12 @@ export function StaffLayout() {
             {open ? <X size={18} strokeWidth={1.5} aria-hidden="true" /> : <Menu size={18} strokeWidth={1.5} aria-hidden="true" />}
           </button>
         </div>
-        <ul id="staff-screens" className={`${open ? 'grid' : 'hidden'} grid-cols-2 gap-1 pb-2 sm:grid-cols-4 lg:mt-6 lg:block lg:space-y-1 lg:pb-0`}>
-          {[...staffNavigation, ...(restaurant.data?.scenarios ? [testingItem] : [])]
-            .filter((item) => item.roles.includes(role))
-            .map((item) => (
+        <ul
+          id="staff-screens"
+          style={{ '--rows-2': Math.ceil(screens.length / 2), '--rows-4': Math.ceil(screens.length / 4) } as CSSProperties}
+          className={`${open ? 'grid' : 'hidden'} grid-flow-col grid-rows-[repeat(var(--rows-2),auto)] gap-1 pb-2 sm:grid-rows-[repeat(var(--rows-4),auto)] lg:mt-6 lg:block lg:space-y-1 lg:pb-0`}
+        >
+          {screens.map((item) => (
               <li key={item.to}>
                 <Link
                   to={item.to}

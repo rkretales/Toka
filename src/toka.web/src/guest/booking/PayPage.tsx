@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { api, ApiProblem } from '../../app/api'
 import { formatMoney, guestDate } from '../../app/format'
 import { problemMessage } from '../forms'
-import { managedKey, markJustBooked, type PaymentView } from './bookingApi'
+import { managedKey, markJustBooked, useRestaurant, type PaymentView } from './bookingApi'
 import { BrokenLink } from '../BrokenLink'
 import { FormAlert } from './GuestField'
 
@@ -75,7 +75,7 @@ export function PayPage({ paymentId, returnTo }: { paymentId: string; returnTo?:
           {description}
           {p.status === 'approved' && ` · ${amount}`}
         </p>
-        <Summary payment={p} showRefund={p.status === 'pending' || p.status === 'approved' || p.status === 'declined'} />
+        <Summary payment={p} showRefund={p.status === 'pending' || p.status === 'approved' || p.status === 'declined'} showHold={!expired && (p.status === 'pending' || p.status === 'declined')} />
 
         {p.status === 'approved' ? (
           <div className="mt-8">
@@ -135,32 +135,43 @@ export function PayPage({ paymentId, returnTo }: { paymentId: string; returnTo?:
 }
 
 /** What the payment is for, from the server, so it reads the same however the page was opened. */
-function Summary({ payment, showRefund }: { payment: PaymentView; showRefund: boolean }) {
+function Summary({ payment, showRefund, showHold }: { payment: PaymentView; showRefund: boolean; showHold: boolean }) {
   const { t, i18n } = useTranslation()
+  const timeZone = useRestaurant().data?.timeZone
   // When the page opened, for judging the refund deadline.
   const [openedAt] = useState(() => Date.now())
   const what = payment.for
   if (!what) return null
   const japanese = i18n.language === 'ja'
   const date = guestDate(what.date, i18n.language, 'long')
+  const locale = japanese ? 'ja-JP' : 'en-IE'
+  // Instants from the server, read on the restaurant's clock wherever the guest is.
+  const at = (instant: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(new Date(instant))
+  const hold = showHold && what.payBy && timeZone && (payment.purpose === 'booking-deposit' || payment.purpose === 'order') && (
+    <p className="mt-3 font-medium">{t(`pay.holdUntil.${payment.purpose}`, { time: at(what.payBy, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) })}</p>
+  )
   return (
     <div className="mt-6 border-y border-rule py-4">
       {payment.purpose === 'booking-deposit' ? (
         <>
           <p>{japanese ? `${date} ${what.time}` : `${date}, ${what.time}`}</p>
           {what.area && what.partySize && <p className="text-muted">{`${t(`book.areas.${what.area}.name`)}${japanese ? '・' : ', '}${t('manage.party', { count: what.partySize })}`}</p>}
+          {hold}
           {showRefund && (
           <p className="mt-3 text-g-sm text-muted">
             {!what.refundableUntil
               ? t('pay.refundRule')
               : new Date(what.refundableUntil).getTime() > openedAt
-                ? t('pay.refundUntil', { when: new Intl.DateTimeFormat(japanese ? 'ja-JP' : 'en-IE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(what.refundableUntil)) })
+                ? t('pay.refundUntil', { when: at(what.refundableUntil, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) })
                 : t('pay.noRefund')}
           </p>
           )}
         </>
       ) : payment.purpose === 'order' ? (
-        <p>{t('pay.forOrder', { method: t(`order.${what.method ?? 'takeaway'}`), date, time: what.time })}</p>
+        <>
+          <p>{t('pay.forOrder', { method: t(`order.${what.method ?? 'takeaway'}`), date, time: what.time })}</p>
+          {hold}
+        </>
       ) : (
         <p>{t('pay.forEvent', { date, time: what.time, guests: what.partySize ?? '' })}</p>
       )}

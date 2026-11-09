@@ -3,10 +3,11 @@ import { useState } from 'react'
 import { formatMoney } from '../../app/format'
 import { allergens } from '../../guest/menu/allergens'
 import { SidePanel, SidePanelLayout } from '../ui/SidePanel'
-import { cell, figure, firstCell, firstHeadCell, headCell, TableFrame } from '../ui/table'
+import { cell, figure, firstCell, firstHeadCell, headCell, lastCell, lastHeadCell, TableFrame } from '../ui/table'
 import { allergenList } from './allergenLabels'
 import { DishForm } from './DishForm'
 import { setMenuKinds, setMenuVatCategory, useDishes, useMenuSections, useSetMenus, useVatCategories, type AdminDish, type AdminSetMenu } from './menuAdminApi'
+import { SavedNote } from '../ui/ActionAlert'
 import { SetMenuForm } from './SetMenuForm'
 
 type Editing = { kind: 'dish'; dish?: AdminDish } | { kind: 'set-menu'; setMenu?: AdminSetMenu } | null
@@ -31,6 +32,7 @@ export function MenuEditorPage() {
   const setMenus = useSetMenus()
   const vatCategories = useVatCategories()
   const [editing, setEditing] = useState<Editing>(null)
+  const [saved, setSaved] = useState('')
 
   if (sections.isPending || dishes.isPending || setMenus.isPending) return <p className="text-muted">Loading the menu…</p>
   if (sections.isError || dishes.isError || setMenus.isError) return <p role="alert">The menu could not be loaded. Refresh to try again.</p>
@@ -49,9 +51,9 @@ export function MenuEditorPage() {
       onClose={close}
     >
       {editing.kind === 'dish' ? (
-        <DishForm dish={editing.dish} sections={sections.data} allergenCodes={allergens} onDone={close} />
+        <DishForm dish={editing.dish} sections={sections.data} allergenCodes={allergens} onDone={close} onSaved={setSaved} />
       ) : (
-        <SetMenuForm setMenu={editing.setMenu} sections={sections.data} dishes={dishes.data.filter((d) => !d.isArchived)} onDone={close} />
+        <SetMenuForm setMenu={editing.setMenu} sections={sections.data} dishes={dishes.data.filter((d) => !d.isArchived)} onDone={close} onSaved={setSaved} />
       )}
     </SidePanel>
   )
@@ -62,6 +64,7 @@ export function MenuEditorPage() {
         <h1 id="menu-title" className="text-s-xl font-semibold">
           Menu
         </h1>
+        <SavedNote message={saved} onDismiss={() => setSaved('')} />
 
         <section aria-labelledby="set-menus-title" className="space-y-2">
           <header className="flex flex-wrap items-center justify-between gap-3">
@@ -73,7 +76,7 @@ export function MenuEditorPage() {
               Add set menu
             </button>
           </header>
-          <TableFrame>
+          <TableFrame edgeFade={false}>
             <table aria-labelledby="set-menus-title" className="tabular w-full min-w-[38rem] border-collapse text-left">
               <thead>
                 <tr>
@@ -83,7 +86,7 @@ export function MenuEditorPage() {
                   <th scope="col" className={`${headCell} w-24 text-right`}>Net</th>
                   <th scope="col" className={`${headCell} w-20 text-right`}>Courses</th>
                   <th scope="col" className={`${headCell} w-24`}>VAT</th>
-                  <th scope="col" className={`${headCell} w-16`}><span className="sr-only">Actions</span></th>
+                  <th scope="col" className={`${headCell} ${lastHeadCell} w-16`}><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -107,7 +110,7 @@ export function MenuEditorPage() {
                     <td className={`${cell} ${figure} text-muted`}>{formatMoney(setMenu.netPricePerGuest, 'en')}</td>
                     <td className={`${cell} ${figure}`}>{setMenu.courses.length}</td>
                     <td className={`${cell} text-muted`}>{vatName(setMenuVatCategory(setMenu))}</td>
-                    <td className="px-3 py-0.5 text-right">
+                    <td className={`px-3 py-0.5 text-right ${lastCell}`}>
                       <button type="button" aria-label={`Edit ${setMenu.name.en}`} onClick={() => setEditing({ kind: 'set-menu', setMenu })} className={editButton}>
                         Edit
                       </button>
@@ -129,7 +132,7 @@ export function MenuEditorPage() {
               Add dish
             </button>
           </header>
-          <TableFrame>
+          <TableFrame edgeFade={false}>
             <table aria-labelledby="dishes-title" className="tabular w-full border-collapse text-left group-data-[panel=closed]/panel:min-w-[46rem] group-data-[panel=open]/panel:min-w-[38rem]">
               <thead>
                 <tr>
@@ -138,7 +141,7 @@ export function MenuEditorPage() {
                   <th scope="col" className={`${headCell} w-24 text-right`}>Net</th>
                   <th scope="col" className={headCell}>Allergens</th>
                   <th scope="col" className={`${headCell} w-36`}>Channels</th>
-                  <th scope="col" className={`${headCell} w-16`}><span className="sr-only">Actions</span></th>
+                  <th scope="col" className={`${headCell} ${lastHeadCell} w-16`}><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               {sections.data.map((section) => {
@@ -171,7 +174,7 @@ export function MenuEditorPage() {
                         <td className={`${cell} ${figure} text-muted`}>{formatMoney(dish.netPrice, 'en')}</td>
                         <td className={`${cell} text-muted`}>{allergenList(dish.allergens) || '—'}</td>
                         <td className={`${cell} whitespace-nowrap text-muted`}>{dish.channels.map((c) => channelLabels[c] ?? c).join(' · ')}</td>
-                        <td className="px-3 py-0.5 text-right">
+                        <td className={`px-3 py-0.5 text-right ${lastCell}`}>
                           <button type="button" aria-label={`Edit ${dish.name.en}`} onClick={() => setEditing({ kind: 'dish', dish })} className={editButton}>
                             Edit
                           </button>

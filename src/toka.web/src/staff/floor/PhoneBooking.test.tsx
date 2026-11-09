@@ -28,6 +28,8 @@ describe('phone bookings on the floor', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Phone booking' }))
     const form = await screen.findByRole('form', { name: 'Phone booking' })
+    // The sheet opens on its heading, so it is announced by name before its first field.
+    expect(within(form).getByRole('heading', { name: 'Phone booking' })).toHaveFocus()
     await user.type(within(form).getByLabelText('Name'), 'Mika Tanaka')
     await user.type(within(form).getByLabelText('Email'), 'mika@example.com')
     await user.tab()

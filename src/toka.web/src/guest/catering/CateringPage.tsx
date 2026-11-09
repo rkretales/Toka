@@ -138,7 +138,7 @@ export function CateringPage() {
             <GuestField label={t('book.date')} name="eventDate" error={errors.eventDate}>
               {(id, describedBy, bad) =>
                 earliest ? (
-                  <DateField id={id} className={guestControl} describedBy={describedBy} invalid={bad} value={event.date} onChange={(date) => setEvent({ ...event, date })} min={earliest} max={addDays(earliest, 365)} />
+                  <DateField id={id} className={guestControl} describedBy={describedBy} invalid={bad} value={event.date} onChange={(date) => setEvent({ ...event, date })} min={earliest} max={addDays(earliest, 365)} today={restaurant.data ? todayIn(restaurant.data.timeZone) : undefined} />
                 ) : (
                   <p className={`${guestControl} animate-pulse bg-surface`} aria-busy="true" />
                 )

@@ -18,9 +18,11 @@ public sealed class DepositPaymentTests(TokaApiFactory api) : IClassFixture<Toka
         payment.Description.ShouldContain(booking.Reference);
         // What the guest is paying for, so the pay page can say it wherever it is opened from.
         var paidFor = payment.For.ShouldNotBeNull();
-        paidFor.ShouldBe(new PaymentForBody(booking.Reference, new DateOnly(2026, 11, 20), "18:00", "counter", 2, null, paidFor.RefundableUntil));
+        paidFor.ShouldBe(new PaymentForBody(booking.Reference, new DateOnly(2026, 11, 20), "18:00", "counter", 2, null, paidFor.RefundableUntil, paidFor.PayBy));
         // Refunded in full up to 48 hours before the sitting (18:00 Amsterdam is 17:00 UTC in November).
         paidFor.RefundableUntil.ShouldBe(new DateTimeOffset(2026, 11, 18, 17, 0, 0, TimeSpan.Zero));
+        // The table is held for 15 minutes while the guest pays, so the pay page can say until when.
+        paidFor.PayBy.ShouldBe(api.Clock.GetUtcNow() + TimeSpan.FromMinutes(15));
 
         (await client.PostAsJsonAsync($"/api/payments/{booking.PaymentId}/approve", new { method = "card" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
@@ -88,7 +90,7 @@ public sealed class DepositPaymentTests(TokaApiFactory api) : IClassFixture<Toka
 
     private sealed record TimeBody(string Time, int? SeatsLeft);
 
-    private sealed record PaymentForBody(string Reference, DateOnly Date, string Time, string? Area, int? PartySize, string? Method, DateTimeOffset? RefundableUntil);
+    private sealed record PaymentForBody(string Reference, DateOnly Date, string Time, string? Area, int? PartySize, string? Method, DateTimeOffset? RefundableUntil, DateTimeOffset? PayBy);
 
     private sealed record PaymentBody(Guid Id, MoneyBody Amount, string Description, string Status, PaymentForBody? For);
 

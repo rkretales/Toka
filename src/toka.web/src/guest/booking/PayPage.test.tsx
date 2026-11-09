@@ -6,7 +6,7 @@ import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
 
 const eur = (amount: number) => ({ amount, currency: 'EUR' })
-const forBooking = { reference: 'TK-7KQ2', date: '2026-11-12', time: '19:00', area: 'counter', partySize: 2, method: null }
+const forBooking = { reference: 'TK-7KQ2', date: '2026-11-12', time: '19:00', area: 'counter', partySize: 2, method: null, payBy: '2026-11-10T18:15:00Z' }
 
 function payment(status: string) {
   return { id: 'p1', purpose: 'booking-deposit', amount: eur(100), refunded: eur(0), description: 'Deposit for TK-7KQ2', status, method: null, for: forBooking }
@@ -29,6 +29,8 @@ describe('pay page opened from an email', () => {
     expect(screen.getByText('Thursday 12 November 2026, 19:00')).toBeInTheDocument()
     expect(screen.getByText('The counter, 2 guests')).toBeInTheDocument()
     expect(screen.getByText(/refunded in full/)).toBeInTheDocument()
+    // How long the table is held, in the restaurant's time (Amsterdam, an hour ahead of UTC in November).
+    expect(await screen.findByText('Your table is held until 19:15. Pay by then to confirm it.')).toBeInTheDocument()
 
     await user.click(screen.getByRole('radio', { name: 'Card' }))
     await user.click(screen.getByRole('button', { name: 'Pay €100.00' }))

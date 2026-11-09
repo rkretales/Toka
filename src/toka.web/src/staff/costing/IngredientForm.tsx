@@ -6,7 +6,7 @@ import { parseAmount, useCreateIngredient, type Ingredient } from './costingApi'
 const units: Ingredient['unit'][] = ['kg', 'litre', 'piece', 'bottle']
 
 /** A new Ingredient starts its Price History with its first price. */
-export function IngredientForm({ today, onDone }: { today: string; onDone: () => void }) {
+export function IngredientForm({ today, onDone, onSaved }: { today: string; onDone: () => void; onSaved: (message: string) => void }) {
   const titleId = useId()
   const create = useCreateIngredient()
   const [name, setName] = useState('')
@@ -18,7 +18,15 @@ export function IngredientForm({ today, onDone }: { today: string; onDone: () =>
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    create.mutate({ name, unit, yieldPercent: parseAmount(yieldPercent), pricePerUnit: parseAmount(price), effectiveFrom: from }, { onSuccess: onDone })
+    create.mutate(
+      { name, unit, yieldPercent: parseAmount(yieldPercent), pricePerUnit: parseAmount(price), effectiveFrom: from },
+      {
+        onSuccess: () => {
+          onSaved(`${name.trim()} added.`)
+          onDone()
+        },
+      },
+    )
   }
 
   return (

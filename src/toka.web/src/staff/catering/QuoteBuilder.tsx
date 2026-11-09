@@ -63,7 +63,7 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
   return (
     <form onSubmit={submit} noValidate aria-label="New quote version" className="space-y-3 border-t border-rule pt-4">
       <h2 className="text-s-base font-semibold">New quote version</h2>
-      <div className="grid max-w-2xl grid-cols-[1fr_7rem] gap-3">
+      <div className="grid max-w-2xl grid-cols-[minmax(0,1fr)_5rem] gap-3 sm:grid-cols-[1fr_7rem]">
         <SelectField label="Package" value={packageId} onChange={(e) => setPackageId(e.target.value)} errors={mark('package')}>
           <option value="">No package</option>
           {(packages.data ?? []).map((p) => (
@@ -79,11 +79,14 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
       {extras.map((x, i) => {
         const n = i + (packageId ? 2 : 1)
         return (
-          <fieldset key={x.key} className="grid max-w-2xl grid-cols-[1fr_5rem_7rem_9rem_auto] items-end gap-2">
+          <fieldset key={x.key} className="grid max-w-2xl grid-cols-[1fr_1fr_auto] items-start gap-2 sm:grid-cols-[1fr_7.5rem_7rem_9rem_auto]">
             <legend className="sr-only">Line {n}</legend>
-            <TextField label={`Line ${n} name`} value={x.name} onChange={(e) => update(x.key, { name: e.target.value })} errors={mark(`name-${x.key}`)} />
+            <div className="col-span-3 sm:col-span-1">
+              <TextField label={`Line ${n} name`} value={x.name} onChange={(e) => update(x.key, { name: e.target.value })} errors={mark(`name-${x.key}`)} />
+            </div>
             <TextField label={`Line ${n} quantity`} type="number" min={1} value={x.quantity} onChange={(e) => update(x.key, { quantity: e.target.value })} errors={mark(`quantity-${x.key}`)} />
             <TextField label={`Line ${n} price`} type="number" min={0} step="0.01" inputMode="decimal" value={x.unitGross} onChange={(e) => update(x.key, { unitGross: e.target.value })} errors={mark(`price-${x.key}`)} />
+            <div className="col-span-2 sm:col-span-1">
             <SelectField label={`Line ${n} VAT`} value={x.vatCategory} onChange={(e) => update(x.key, { vatCategory: e.target.value })}>
               {vatCategories.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -91,14 +94,35 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
                 </option>
               ))}
             </SelectField>
-            <button type="button" aria-label={`Remove line ${n}`} onClick={() => setExtras(extras.filter((e) => e.key !== x.key))} className="grid size-8 place-items-center rounded-sm border border-rule">
-              <X size={14} strokeWidth={1.5} aria-hidden="true" />
-            </button>
+            </div>
+            <div>
+              {/* An empty label line, so the button sits level with the fields whatever the type size. */}
+              <span aria-hidden="true" className="invisible block font-medium">
+                &nbsp;
+              </span>
+              <button
+                type="button"
+                aria-label={`Remove line ${n}`}
+                onClick={(event) => {
+                  // Focus moves to the line that takes its place, or to Add a line when it was the last.
+                  const form = event.currentTarget.closest('form')
+                  setExtras(extras.filter((e) => e.key !== x.key))
+                  requestAnimationFrame(() => {
+                    const next = form?.querySelectorAll<HTMLElement>('fieldset')[i]?.querySelector<HTMLElement>('input')
+                    ;(next ?? form?.querySelector<HTMLElement>('[data-add-line]'))?.focus()
+                  })
+                }}
+                className="mt-1 grid size-8 place-items-center rounded-sm border border-rule"
+              >
+                <X size={14} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            </div>
           </fieldset>
         )
       })}
       <button
         type="button"
+        data-add-line=""
         onClick={() => setExtras([...extras, { key: Date.now() + extras.length, name: '', quantity: '1', unitGross: '', vatCategory: 'food' }])}
         className="inline-flex h-8 items-center gap-1 rounded-sm border border-rule px-2 text-s-xs"
       >

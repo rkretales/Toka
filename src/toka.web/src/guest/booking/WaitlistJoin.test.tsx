@@ -29,4 +29,26 @@ describe('waitlist on the booking page', () => {
     )
     expect(await screen.findByText(/on the waitlist/i)).toBeInTheDocument()
   })
+
+  it('asks for the name and email when joining without them, and sends nothing', async () => {
+    let posted = false
+    server.use(
+      http.get('/api/availability', () => HttpResponse.json([{ time: '18:00', service: 'Dinner', available: false, seatsLeft: 0 }])),
+      http.post('/api/waitlist', () => {
+        posted = true
+        return HttpResponse.json({ id: 'w1' }, { status: 201 })
+      }),
+    )
+    const user = userEvent.setup()
+    await renderApp('/book')
+
+    await user.click(await screen.findByRole('radio', { name: /counter/i }))
+    await user.click(await screen.findByRole('button', { name: 'Friday 20 November 2026' }))
+    await user.click(await screen.findByRole('button', { name: 'Join the waitlist for dinner' }))
+
+    expect(await screen.findByText('Enter your name.')).toBeInTheDocument()
+    expect(screen.getByText('Enter your email address.')).toBeInTheDocument()
+    await vi.waitFor(() => expect(screen.getByLabelText('Name')).toHaveFocus())
+    expect(posted).toBe(false)
+  })
 })

@@ -43,6 +43,11 @@ describe('staff users', () => {
     const lena = within(table).getByRole('row', { name: /Lena Fischer/ })
     await user.selectOptions(within(lena).getByLabelText('Role for Lena Fischer'), 'Kitchen')
     await user.click(within(lena).getByRole('button', { name: 'Disable Lena Fischer' }))
+    // Disabling signs them out, so it asks first; keeping them leaves focus on Disable.
+    await user.click(within(lena).getByRole('button', { name: 'Keep Lena Fischer' }))
+    await vi.waitFor(() => expect(within(lena).getByRole('button', { name: 'Disable Lena Fischer' })).toHaveFocus())
+    await user.click(within(lena).getByRole('button', { name: 'Disable Lena Fischer' }))
+    await user.click(within(lena).getByRole('button', { name: 'Yes, disable Lena Fischer' }))
     const mika = within(table).getByRole('row', { name: /Mika Laine/ })
     expect(mika).toHaveTextContent('Disabled') // disabled outranks invited
     await user.click(within(mika).getByRole('button', { name: 'Restore Mika Laine' }))
@@ -54,6 +59,17 @@ describe('staff users', () => {
         { method: 'POST', path: '/api/staff/users/u3/enable', body: null },
       ]),
     )
+  })
+
+  it('names the person when a change of role fails', async () => {
+    server.use(http.put('/api/staff/users/:id/role', () => HttpResponse.json({ title: 'Server error', status: 500 }, { status: 500 })))
+    const user = userEvent.setup()
+    await renderApp('/staff/users')
+
+    const lena = await screen.findByRole('row', { name: /Lena Fischer/ })
+    await user.selectOptions(within(lena).getByLabelText('Role for Lena Fischer'), 'Kitchen')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Role for Lena Fischer/)
   })
 
   it('sends an invitation again to someone who has not set a password', async () => {

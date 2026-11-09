@@ -105,7 +105,7 @@ export type PaymentView = {
   purpose?: 'booking-deposit' | 'order' | 'catering-deposit' | 'catering-balance'
   amount: Money
   /** What it pays for, in the restaurant's local date and time. */
-  for?: { reference: string; date: string; time: string; area: Area | null; partySize: number | null; method: 'delivery' | 'takeaway' | null; refundableUntil?: string | null } | null
+  for?: { reference: string; date: string; time: string; area: Area | null; partySize: number | null; method: 'delivery' | 'takeaway' | null; refundableUntil?: string | null; /** Until when the booking or order is held for this payment. */ payBy?: string | null } | null
   description: string
   status: 'pending' | 'approved' | 'declined' | 'expired'
 }

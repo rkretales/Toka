@@ -6,7 +6,7 @@ import { staffProblem } from '../ui/problems'
 import { formatPercent as percent, parseAmount, usePricePreview, useSavePrice, type Ingredient, type NewPrice } from './costingApi'
 
 /** A new price is checked against every recipe that uses it before it is saved (R11). */
-export function NewPriceForm({ ingredient, today, onDone }: { ingredient: Ingredient; today: string; onDone: () => void }) {
+export function NewPriceForm({ ingredient, today, onDone, onSaved }: { ingredient: Ingredient; today: string; onDone: () => void; onSaved: (message: string) => void }) {
   const titleId = useId()
   const impactId = useId()
   const preview = usePricePreview(ingredient.id)
@@ -69,7 +69,14 @@ export function NewPriceForm({ ingredient, today, onDone }: { ingredient: Ingred
           <button
             type="button"
             disabled={save.isPending}
-            onClick={() => save.mutate(current, { onSuccess: onDone })}
+            onClick={() =>
+              save.mutate(current, {
+                onSuccess: () => {
+                  onSaved(`New price for ${ingredient.name} saved.`)
+                  onDone()
+                },
+              })
+            }
             className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60"
           >
             Save price
