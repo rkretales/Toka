@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Bike, IdCard, ShoppingBag } from 'lucide-react'
-import { useState } from 'react'
+import { AlarmClock, Bike, IdCard, ShoppingBag } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { api, ApiProblem } from '../../app/api'
-import { todayIn } from '../../app/format'
+import { nowIn, todayIn } from '../../app/format'
 import { useRestaurant } from '../../guest/booking/bookingApi'
 import { isOpen, kitchenKey, useKitchenOrders, type Ticket } from './kitchenApi'
 
@@ -32,12 +32,32 @@ function nextStep(t: Ticket): { status: string; label: string } | null {
   }
 }
 
+/** Minutes since midnight for an hh:mm time. */
+const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+
+/** The restaurant's time now, refreshed every half minute so a ticket turns late on its own. */
+function useClock(timeZone: string | undefined) {
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => setTick((tick) => tick + 1), 30_000)
+    return () => clearInterval(timer)
+  }, [])
+  return timeZone ? nowIn(timeZone) : ''
+}
+
+/** Still in the kitchen's hands and past its slot: how many minutes late, else nothing. */
+function lateBy(t: Ticket, now: string) {
+  if (!now || !['placed', 'accepted', 'preparing'].includes(t.status)) return 0
+  return Math.max(0, minutesOf(now) - minutesOf(t.slotTime))
+}
+
 /** The Kitchen Screen: today's paid orders by stage, in slot order, live. */
 export function KitchenScreen() {
   const queryClient = useQueryClient()
   const restaurant = useRestaurant()
   const date = restaurant.data ? todayIn(restaurant.data.timeZone) : ''
   const board = useKitchenOrders(date)
+  const now = useClock(restaurant.data?.timeZone)
   const move = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api<void>(`/api/staff/orders/${id}/status`, { method: 'POST', body: { status } }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: kitchenKey }),
@@ -71,10 +91,19 @@ export function KitchenScreen() {
               <div className="space-y-2">
                 {tickets.map((t) => {
                   const next = nextStep(t)
+                  const late = lateBy(t, now)
                   return (
-                    <article key={t.id} aria-label={t.reference} className="border border-rule bg-paper p-2">
+                    <article key={t.id} aria-label={t.reference} className={`border bg-paper p-2 ${late > 0 ? 'border-error border-l-4' : 'border-rule'}`}>
                       <header className="flex items-center justify-between gap-2">
-                        <span className="tabular text-s-lg font-semibold">{t.slotTime}</span>
+                        <span className="flex items-baseline gap-2">
+                          <span className="tabular text-s-xl font-semibold">{t.slotTime}</span>
+                          {late > 0 && (
+                            <span className="inline-flex items-center gap-1 text-s-xs font-semibold text-error">
+                              <AlarmClock size={14} strokeWidth={1.5} aria-hidden="true" />
+                              {`${late} min late`}
+                            </span>
+                          )}
+                        </span>
                         <span className="flex items-center gap-1 text-s-xs">
                           {t.method === 'delivery' ? <Bike size={14} strokeWidth={1.5} aria-hidden="true" /> : <ShoppingBag size={14} strokeWidth={1.5} aria-hidden="true" />}
                           {t.method === 'delivery' ? 'Delivery' : 'Takeaway'}
@@ -84,10 +113,11 @@ export function KitchenScreen() {
                         {t.reference} · {t.guestName} · <span className="whitespace-nowrap">{t.guestPhone}</span>
                       </p>
                       {t.address && <p className="text-s-xs">{t.address}</p>}
-                      <ul className="mt-1">
+                      {/* The dishes are what the pass reads from arm's length: larger than the rest. */}
+                      <ul className="mt-2 space-y-0.5 text-s-lg leading-snug">
                         {t.lines.map((l) => (
                           <li key={l.name}>
-                            {l.quantity} × {l.name}
+                            <span className="tabular font-semibold">{l.quantity} ×</span> {l.name}
                           </li>
                         ))}
                       </ul>

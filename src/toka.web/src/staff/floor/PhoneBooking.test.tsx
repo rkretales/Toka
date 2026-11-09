@@ -26,6 +26,7 @@ describe('phone bookings on the floor', () => {
     const user = userEvent.setup()
     await renderApp('/staff/floor?date=2026-11-10')
 
+    await user.click(await screen.findByRole('button', { name: 'Phone booking' }))
     const form = await screen.findByRole('form', { name: 'Phone booking' })
     await user.type(within(form).getByLabelText('Name'), 'Mika Tanaka')
     await user.type(within(form).getByLabelText('Email'), 'mika@example.com')

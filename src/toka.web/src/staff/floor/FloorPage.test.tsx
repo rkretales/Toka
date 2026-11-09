@@ -159,8 +159,10 @@ describe('floor', () => {
   })
 
   it('flags waiting guests who could be seated now', async () => {
+    const user = userEvent.setup()
     await renderApp('/staff/floor?date=2026-11-10')
 
+    await user.click(await screen.findByRole('button', { name: /Waitlist \(1\)\s*Space now/ }))
     const waitlist = await screen.findByRole('list', { name: 'Waitlist' })
     expect(within(waitlist).getByText('Ren Ito')).toBeInTheDocument()
     expect(within(waitlist).getByText('Space now')).toBeInTheDocument()

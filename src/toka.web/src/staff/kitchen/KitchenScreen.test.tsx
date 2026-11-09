@@ -50,6 +50,26 @@ describe('kitchen screen', () => {
     await vi.waitFor(() => expect(posts).toEqual([{ id: 'o1', body: { status: 'accepted' } }]))
   })
 
+  it('marks a ticket that is past its time and not yet ready, in words', async () => {
+    // 18:42 in Amsterdam on Tuesday 10 November 2026.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-10T17:42:00Z') })
+    signInAs('Kitchen')
+    server.use(
+      http.get('/api/staff/kitchen/orders', () =>
+        HttpResponse.json([ticket('o1', 'TO-LATE', 'preparing', 'takeaway', { slotTime: '18:30' }), ticket('o2', 'TO-SOON', 'accepted', 'takeaway', { slotTime: '19:00' }), ticket('o3', 'TO-DONE', 'ready', 'takeaway', { slotTime: '18:15' })]),
+      ),
+    )
+    try {
+      await renderApp('/staff/kitchen')
+
+      expect(await screen.findByRole('article', { name: 'TO-LATE' })).toHaveTextContent('12 min late')
+      expect(screen.getByRole('article', { name: 'TO-SOON' })).not.toHaveTextContent('late')
+      expect(screen.getByRole('article', { name: 'TO-DONE' })).not.toHaveTextContent('late')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('has no detectable accessibility violations', async () => {
     signInAs('Kitchen')
     server.use(http.get('/api/staff/kitchen/orders', () => HttpResponse.json([ticket('o1', 'TO-AAAA', 'ready')])))

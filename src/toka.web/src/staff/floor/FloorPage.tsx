@@ -1,10 +1,11 @@
-import { CircleAlert, Clock, UserCheck } from 'lucide-react'
+import { CircleAlert, Clock, Phone, UserCheck } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { ApiProblem } from '../../app/api'
 import { formatMoney } from '../../app/format'
 import { BillForm } from './BillForm'
 import { FloorPlan } from './FloorPlan'
 import { PhoneBookingForm } from './PhoneBookingForm'
+import { Sheet } from './Sheet'
 import { statusLabel, useFloor, useSetStatus, useWaitlistStatus, useWalkIn, type FloorBooking, type FloorStatus } from './floorApi'
 import { DateInput } from '../ui/fields'
 
@@ -28,7 +29,12 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
   const { day, waitlist } = useFloor(date)
   const setStatus = useSetStatus()
   const [billFor, setBillFor] = useState<FloorBooking | null>(null)
+  const [sheet, setSheet] = useState<'phone' | 'walk-in' | 'waitlist' | null>(null)
   const [notice, setNotice] = useState('')
+  const done = (message: string) => {
+    setNotice(message)
+    setSheet(null)
+  }
 
   if (day.isPending) return <p className="text-muted">Loading the floor…</p>
   if (day.isError) return <p role="alert">The floor could not be loaded. Refresh to try again.</p>
@@ -36,9 +42,12 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
   const bookings = day.data.bookings.filter((b) => b.status !== 'cancelled')
   const covers = bookings.filter((b) => b.status !== 'no-show').reduce((sum, b) => sum + b.partySize, 0)
   const failure = setStatus.error instanceof ApiProblem ? setStatus.error.title : null
+  const waiting = (waitlist.data ?? []).filter((w) => w.status === 'waiting' || w.status === 'contacted')
+  const tool = 'inline-flex h-8 items-center gap-1.5 rounded-sm border border-rule px-3 text-s-xs font-medium hover:bg-surface'
 
+  // The tasks that interrupt the list open as sheets, so the plan and the bookings keep the full width.
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_24rem]">
+    <div>
       <div className="min-w-0 space-y-6">
         <header className="flex flex-wrap items-end gap-x-4 gap-y-2">
           <h1 className="text-s-xl font-semibold">Floor</h1>
@@ -51,6 +60,21 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
           <p className="tabular pb-1.5 text-muted">
             {bookings.length} bookings, {covers} covers
           </p>
+          <div role="group" aria-label="Host tools" className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <button type="button" onClick={() => setSheet('phone')} className={tool}>
+              <Phone size={14} strokeWidth={1.5} aria-hidden="true" />
+              Phone booking
+            </button>
+            <button type="button" onClick={() => setSheet('walk-in')} className={tool}>
+              <UserCheck size={14} strokeWidth={1.5} aria-hidden="true" />
+              Seat a walk-in
+            </button>
+            <button type="button" onClick={() => setSheet('waitlist')} className={tool}>
+              <Clock size={14} strokeWidth={1.5} aria-hidden="true" />
+              {`Waitlist (${waiting.length})`}
+              {waiting.some((w) => w.canSeatNow) && <span className="ml-1 rounded-sm bg-ink px-1 text-paper">Space now</span>}
+            </button>
+          </div>
         </header>
 
         {failure && (
@@ -62,7 +86,8 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
 
         <FloorPlan resources={day.data.resources} bookings={bookings} />
 
-        <table aria-label="Bookings" className="tabular w-full border-collapse text-left">
+        <div className="overflow-x-auto">
+        <table aria-label="Bookings" className="tabular w-full min-w-[44rem] border-collapse text-left">
           <thead className="border-b border-rule text-s-xs text-muted">
             <tr>
               <th scope="col" className="py-1 pr-3 font-medium">Time</th>
@@ -78,7 +103,7 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
             {bookings.map((b) => (
               <tr key={b.id} aria-label={`${b.localTime} ${b.guestName}`} className="border-b border-rule align-top">
                 <td className="py-2 pr-3">{b.localTime}</td>
-                <td className="py-2 pr-3">
+                <td className="py-2 pr-3 whitespace-nowrap">
                   <span className="font-medium">{b.guestName}</span>
                   {b.isWalkIn && <span className="ml-2 text-s-xs text-muted">walk-in</span>}
                   <span className="block text-s-xs text-muted">{b.reference}</span>
@@ -123,9 +148,10 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
             ))}
           </tbody>
         </table>
+        </div>
       </div>
 
-      <aside aria-label="Host tools" className="space-y-6">
+      <Sheet label={billFor ? `Bill: ${billFor.guestName}` : 'Bill'} open={billFor !== null} onClose={() => setBillFor(null)}>
         {billFor && (
           <BillForm
             key={billFor.id}
@@ -137,10 +163,16 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
             }}
           />
         )}
-        <PhoneBookingForm date={date} onBooked={setNotice} />
-        <WalkInForm onSeated={(name, tables) => setNotice(`Walk-in seated: ${name} at ${tables.join(' + ')}`)} />
+      </Sheet>
+      <Sheet label="Phone booking" open={sheet === 'phone'} onClose={() => setSheet(null)}>
+        <PhoneBookingForm date={date} onBooked={done} />
+      </Sheet>
+      <Sheet label="Seat a walk-in" open={sheet === 'walk-in'} onClose={() => setSheet(null)}>
+        <WalkInForm onSeated={(name, tables) => done(`Walk-in seated: ${name} at ${tables.join(' + ')}`)} />
+      </Sheet>
+      <Sheet label="Waitlist" open={sheet === 'waitlist'} onClose={() => setSheet(null)}>
         <Waitlist entries={waitlist.data ?? []} />
-      </aside>
+      </Sheet>
     </div>
   )
 }
@@ -157,7 +189,7 @@ function WalkInForm({ onSeated }: { onSeated: (name: string, tables: string[]) =
   }
 
   return (
-    <form aria-labelledby="walk-in-title" onSubmit={submit} className="space-y-2 border border-rule p-3">
+    <form aria-labelledby="walk-in-title" onSubmit={submit} className="space-y-3">
       <h2 id="walk-in-title" className="flex items-center gap-2 font-semibold">
         <UserCheck size={16} strokeWidth={1.5} aria-hidden="true" />
         Seat a walk-in
@@ -194,7 +226,7 @@ function WalkInForm({ onSeated }: { onSeated: (name: string, tables: string[]) =
 function Waitlist({ entries }: { entries: { id: string; name: string; service: string; area: string; partySize: number; status: string; canSeatNow: boolean; phone: string; email: string }[] }) {
   const update = useWaitlistStatus()
   return (
-    <section aria-labelledby="waitlist-title" className="border border-rule p-3">
+    <section aria-labelledby="waitlist-title">
       <h2 id="waitlist-title" className="flex items-center gap-2 font-semibold">
         <Clock size={16} strokeWidth={1.5} aria-hidden="true" />
         Waitlist

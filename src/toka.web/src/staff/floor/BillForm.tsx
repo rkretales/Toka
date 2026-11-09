@@ -35,7 +35,7 @@ export function BillForm({ booking, onClosed, onCancel }: { booking: FloorBookin
   }
 
   return (
-    <form aria-labelledby={titleId} onSubmit={submit} className="space-y-3 border border-rule bg-surface p-4">
+    <form aria-labelledby={titleId} onSubmit={submit} className="space-y-3">
       <h2 id={titleId} className="text-s-lg font-semibold">
         Bill: {booking.guestName}
       </h2>
@@ -43,7 +43,7 @@ export function BillForm({ booking, onClosed, onCancel }: { booking: FloorBookin
         {booking.partySize} covers, {booking.tables.join(' + ') || booking.area}
       </p>
       {menu.isPending && <p className="text-muted">Loading the menu…</p>}
-      <ul className="max-h-80 divide-y divide-rule overflow-y-auto border-y border-rule">
+      <ul className="max-h-[55dvh] divide-y divide-rule overflow-y-auto border-y border-rule">
         {items.map((item) => (
           <li key={item.key} className="flex h-9 items-center gap-2">
             <span className="min-w-0 flex-1 truncate">{item.name}</span>

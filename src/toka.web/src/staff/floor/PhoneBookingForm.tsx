@@ -58,7 +58,7 @@ export function PhoneBookingForm({ date, onBooked }: { date: string; onBooked: (
 
   const field = 'mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2'
   return (
-    <form aria-label="Phone booking" onSubmit={submit} className="space-y-2 border border-rule p-3">
+    <form aria-label="Phone booking" onSubmit={submit} className="space-y-3">
       <h2 className="flex items-center gap-2 font-semibold">
         <Phone size={16} strokeWidth={1.5} aria-hidden="true" />
         Phone booking for {formatDate(date, 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
