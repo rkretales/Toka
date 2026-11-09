@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ban } from 'lucide-react'
 import { api } from '../../app/api'
+import { ActionAlert } from '../ui/ActionAlert'
 import type { Localized } from '../../app/types'
 
 type KitchenDish = { id: string; name: Localized; sectionId: string; section: Localized; soldOut: boolean }
@@ -49,11 +50,8 @@ export function SoldOutPage() {
           </p>
         </div>
         <p className="text-muted">Tick a dish when it runs out; guests stop seeing it straight away. Every dish comes back at the start of the next day.</p>
-        {failed && (
-          <p role="alert" className="text-error">
-            {`${failed.name.en} could not be changed. Try again.`}
-          </p>
-        )}
+        {/* Where the cook is looking, naming the dish; the tick has gone back to how it was. */}
+        <ActionAlert error={toggle.error} subject={failed ? `${toggle.variables?.soldOut ? 'Sold out' : 'Back on'} for ${failed.name.en}` : 'Sold out'} onDismiss={() => toggle.reset()} />
       </header>
 
       <div className="grid items-start gap-x-8 gap-y-6 md:grid-cols-2 xl:grid-cols-3">

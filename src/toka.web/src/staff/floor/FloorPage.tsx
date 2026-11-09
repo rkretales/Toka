@@ -1,4 +1,4 @@
-import { CircleAlert, Clock, Phone, UserCheck } from 'lucide-react'
+import { CircleAlert, CircleCheck, Clock, Phone, UserCheck } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { formatMoney } from '../../app/format'
 import { BillForm } from './BillForm'
@@ -43,9 +43,12 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
   const markWaitlist = useWaitlistStatus()
   // Whether the dining room serves that day: on a closed day nobody waiting can be seated, and the sheet says why.
   const days = useOpenDays('dining-room')
+  // A sheet that finishes its task closes; focus goes to the line that says what was done, since the
+  // button that opened it may itself have been in a sheet that is gone (Waitlist → Book).
   const done = (message: string) => {
     setNotice(message)
     setSheet(null)
+    requestAnimationFrame(() => document.getElementById('floor-notice')?.focus())
   }
 
   if (day.isPending) return <p className="text-muted">Loading the floor…</p>
@@ -68,7 +71,8 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
           <div className="w-44 text-s-xs">
             <DateInput label="Date" value={date} onChange={onDateChange} />
           </div>
-          <p role="status" className="min-w-0 flex-1 pb-1.5 text-muted">
+          <p id="floor-notice" role="status" tabIndex={-1} className="flex min-w-0 flex-1 items-center gap-1.5 pb-1.5 font-medium outline-none">
+            {notice && <CircleCheck size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0 text-success" />}
             {notice}
           </p>
           <p className="tabular pb-1.5 text-muted">
@@ -195,6 +199,7 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
             onCancel={() => setBillFor(null)}
             onClosed={(bill) => {
               setNotice(`Bill closed: ${formatMoney(bill.gross, 'en')} for ${billFor.guestName}`)
+              requestAnimationFrame(() => document.getElementById('floor-notice')?.focus())
               setBillFor(null)
             }}
           />
@@ -309,6 +314,7 @@ function Waitlist({ entries, onBook, closedToday }: { entries: WaitlistEntry[]; 
         subject={`${update.variables?.status === 'removed' ? 'Remove' : 'Mark contacted'} for ${failedOn?.name ?? 'this guest'}`}
         onDismiss={() => update.reset()}
       />
+      {closedToday && entries.length > 0 && <p className="mt-1 text-muted">Closed today, so nobody waiting can be seated.</p>}
       {entries.length === 0 ? (
         <p className="mt-1 text-muted">Nobody is waiting for this day.</p>
       ) : (
@@ -317,7 +323,7 @@ function Waitlist({ entries, onBook, closedToday }: { entries: WaitlistEntry[]; 
             <li key={e.id} className="py-2">
               <p className="flex items-center justify-between gap-2">
                 <span className="font-medium">{e.name}</span>
-                {e.canSeatNow ? <span className="text-s-xs font-semibold">Space now</span> : <span className="text-s-xs text-muted">{closedToday ? 'Closed today' : 'Still full'}</span>}
+                {e.canSeatNow ? <span className="text-s-xs font-semibold">Space now</span> : !closedToday && <span className="text-s-xs text-muted">Still full</span>}
               </p>
               <p className="text-s-xs text-muted">
                 {e.service}, {e.area.replace('-', ' ')}, {e.partySize} guests · {e.phone || e.email}

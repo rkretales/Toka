@@ -6,7 +6,7 @@ import type { Localized } from '../../app/types'
 import { allergens as allergenOrder } from '../../guest/menu/allergens'
 import { FormAlert, SelectField, TextField } from '../ui/fields'
 import { allergenList } from './allergenLabels'
-import { staffProblem } from '../ui/problems'
+import { checkMenuItem, focusFirstInvalid, staffProblem } from '../ui/problems'
 import {
   setMenuKinds,
   setMenuVatCategory,
@@ -54,7 +54,9 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone }: Props) {
   const [noCourses, setNoCourses] = useState(false)
   // The courses whose name fields are unfolded; a course with a problem in its name is always open.
   const [naming, setNaming] = useState<ReadonlySet<number>>(() => new Set())
-  const errors = fieldErrorsOf(save.error)
+  const [tried, setTried] = useState(false)
+  const clientErrors = tried ? checkMenuItem(name, price, 'grossPricePerGuest') : {}
+  const errors = { ...fieldErrorsOf(save.error), ...clientErrors }
   const toggleNaming = (key: number) =>
     setNaming((open) => {
       const next = new Set(open)
@@ -120,7 +122,12 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone }: Props) {
     }
     setProblems(found)
     setNoCourses(courses.length === 0)
-    if (courses.length === 0 || Object.keys(found).length > 0) return
+    setTried(true)
+    // The name and price are checked with the courses, so one press names every problem.
+    if (courses.length === 0 || Object.keys(found).length > 0 || Object.keys(checkMenuItem(name, price, 'grossPricePerGuest')).length > 0) {
+      focusFirstInvalid(event.currentTarget as HTMLFormElement)
+      return
+    }
 
     save.mutate(
       {
@@ -145,7 +152,7 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone }: Props) {
         .filter(([field]) => field.startsWith('courses'))
         .flatMap(([, messages]) => messages)[0]
 
-  const generalError =
+  const generalError = Object.keys(clientErrors).length > 0 ? 'Check the highlighted fields.' :
     save.isError ? staffProblem(save.error, 'The changes could not be saved.') : archive.error instanceof ApiProblem ? (archive.error.detail ?? archive.error.title) : null
 
   return (

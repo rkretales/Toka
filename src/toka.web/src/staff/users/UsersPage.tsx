@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api, fieldErrorsOf } from '../../app/api'
 import { useStaffMember, type StaffRole } from '../auth'
-import { staffProblem } from '../ui/problems'
+import { focusFirstInvalid, staffProblem } from '../ui/problems'
 import { FormAlert, SelectField, TextField } from '../ui/fields'
 
 type StaffUser = { id: string; name: string; email: string; role: StaffRole; disabled: boolean; invited: boolean }
@@ -113,10 +113,25 @@ export function UsersPage() {
 function InviteForm({ onInvited }: { onInvited: () => void }) {
   const [form, setForm] = useState<{ name: string; email: string; role: StaffRole }>({ name: '', email: '', role: 'Host' })
   const invite = useMutation({ mutationFn: (body: typeof form) => api<{ id: string }>('/api/staff/users', { method: 'POST', body }), onSuccess: onInvited })
-  const errors = fieldErrorsOf(invite.error)
+  // Checked here before sending, as every staff form is.
+  const [tried, setTried] = useState(false)
+  const check = (): Record<string, string[]> => {
+    const found: Record<string, string[]> = {}
+    if (form.name.trim() === '') found.name = ['Enter their name.']
+    if (form.email.trim() === '') found.email = ['Enter their email address.']
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) found.email = ['Enter an email address like name@example.com.']
+    return found
+  }
+  const clientErrors = tried ? check() : {}
+  const errors = { ...fieldErrorsOf(invite.error), ...clientErrors }
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
+    setTried(true)
+    if (Object.keys(check()).length > 0) {
+      focusFirstInvalid(e.currentTarget as HTMLFormElement)
+      return
+    }
     invite.mutate(form, { onSuccess: () => setForm({ name: '', email: '', role: form.role }) })
   }
 
@@ -138,7 +153,11 @@ function InviteForm({ onInvited }: { onInvited: () => void }) {
           Send invitation
         </button>
       </div>
-      {invite.isError && <FormAlert>{staffProblem(invite.error, 'The invitation could not be sent.')}</FormAlert>}
+      {Object.keys(clientErrors).length > 0 ? (
+        <FormAlert>Check the highlighted fields.</FormAlert>
+      ) : (
+        invite.isError && <FormAlert>{staffProblem(invite.error, 'The invitation could not be sent.')}</FormAlert>
+      )}
       {invite.isSuccess && <p role="status">Invitation sent to {invite.variables.email}.</p>}
     </form>
   )

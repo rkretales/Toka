@@ -161,6 +161,29 @@ describe('staff menu editor', () => {
     })
   })
 
+  it('checks a new dish before sending it, naming each missing field and going to the first', async () => {
+    let posts = 0
+    server.use(
+      http.post('/api/staff/menu/dishes', () => {
+        posts++
+        return new HttpResponse(null, { status: 500 })
+      }),
+    )
+    const user = userEvent.setup()
+    await renderApp('/staff/menu')
+    await screen.findByRole('table', { name: 'Dishes' })
+
+    await user.click(screen.getByRole('button', { name: 'Add dish' }))
+    const form = screen.getByRole('form', { name: 'New dish' })
+    await user.click(within(form).getByRole('button', { name: 'Save dish' }))
+
+    expect(await within(form).findByText('Enter the English name.')).toBeInTheDocument()
+    expect(within(form).getByLabelText('Name (Japanese)')).toHaveAccessibleDescription('Enter the Japanese name.')
+    expect(within(form).getByLabelText('Price incl. VAT')).toHaveAccessibleDescription('Enter a price above €0.')
+    await vi.waitFor(() => expect(within(form).getByLabelText('Name (English)')).toHaveFocus())
+    expect(posts).toBe(0)
+  })
+
   it('shows the server validation message next to the field it is about', async () => {
     server.use(http.post('/api/staff/menu/dishes', () => problem({ 'name.ja': ['The Ja field is required.'] })))
     const user = userEvent.setup()
@@ -170,6 +193,7 @@ describe('staff menu editor', () => {
     await user.click(screen.getByRole('button', { name: 'Add dish' }))
     const form = screen.getByRole('form', { name: 'New dish' })
     await user.type(within(form).getByLabelText('Name (English)'), 'Scallop')
+    await user.type(within(form).getByLabelText('Name (Japanese)'), 'ほたて')
     await user.type(within(form).getByLabelText('Price incl. VAT'), '22')
     await user.click(within(form).getByRole('button', { name: 'Save dish' }))
 

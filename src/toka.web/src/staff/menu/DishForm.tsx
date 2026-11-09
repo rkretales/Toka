@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { ApiProblem, fieldErrorsOf } from '../../app/api'
 import { FormAlert, SelectField, TextField } from '../ui/fields'
 import { allergenLabel } from './allergenLabels'
-import { staffProblem } from '../ui/problems'
+import { checkMenuItem, focusFirstInvalid, staffProblem } from '../ui/problems'
 import { useArchiveDish, useSaveDish, useVatCategories, type AdminDish, type DishInput, type MenuSection } from './menuAdminApi'
 
 type Props = {
@@ -32,16 +32,24 @@ export function DishForm({ dish, sections, allergenCodes, onDone }: Props) {
     channels: dish?.channels ?? ['dine-in', 'online'],
   }))
   const [price, setPrice] = useState(dish ? String(dish.grossPrice.amount) : '')
-  const errors = fieldErrorsOf(save.error)
+  // Checked here before sending; the server's own field errors land on the same fields.
+  const [tried, setTried] = useState(false)
+  const clientErrors = tried ? checkMenuItem(input.name, price, 'grossPrice') : {}
+  const errors = { ...fieldErrorsOf(save.error), ...clientErrors }
 
   const toggleIn = (list: string[], code: string) => (list.includes(code) ? list.filter((c) => c !== code) : [...list, code])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    save.mutate({ id: dish?.id, input: { ...input, grossPrice: Number(price) } }, { onSuccess: onDone })
+    setTried(true)
+    if (Object.keys(checkMenuItem(input.name, price, 'grossPrice')).length > 0) {
+      focusFirstInvalid(event.currentTarget as HTMLFormElement)
+      return
+    }
+    save.mutate({ id: dish?.id, input: { ...input, grossPrice: Number(price.replace(',', '.')) } }, { onSuccess: onDone })
   }
 
-  const generalError =
+  const generalError = Object.keys(clientErrors).length > 0 ? 'Check the highlighted fields.' :
     save.isError ? staffProblem(save.error, 'The changes could not be saved.') : archive.error instanceof ApiProblem ? archive.error.detail ?? archive.error.title : null
 
   return (

@@ -32,3 +32,18 @@ export function staffProblem(error: unknown, fallback: string) {
   if (error.status >= 500 || error.code === 'request.unreadable') return 'That did not go through. Try again in a moment.'
   return error.title
 }
+
+/** A name in both languages and a price above nothing: what every menu item needs before it is sent. */
+export function checkMenuItem(name: { en: string; ja: string }, price: string, priceField: string): Record<string, string[]> {
+  const found: Record<string, string[]> = {}
+  if (name.en.trim() === '') found['name.en'] = ['Enter the English name.']
+  if (name.ja.trim() === '') found['name.ja'] = ['Enter the Japanese name.']
+  const amount = Number(price.replace(',', '.'))
+  if (price.trim() === '' || !(amount > 0)) found[priceField] = ['Enter a price above €0.']
+  return found
+}
+
+/** Moves focus to the first field marked invalid in the form, once the marks are drawn. */
+export function focusFirstInvalid(form: HTMLFormElement) {
+  requestAnimationFrame(() => form.querySelector<HTMLElement>('input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"], button[aria-invalid="true"]')?.focus())
+}
