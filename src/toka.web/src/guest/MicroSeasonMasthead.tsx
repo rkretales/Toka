@@ -36,7 +36,7 @@ export function MicroSeasonMasthead({ today }: { today: Date }) {
         </p>
         {i18n.language === 'ja' ? (
           // The Japanese site reads the name aloud in kana; the English gloss would only translate it back.
-          <p lang="ja" className="mt-3 font-serif text-g-xl leading-snug break-keep">
+          <p lang="ja" className="mt-3 font-serif text-g-lg leading-snug [word-break:auto-phrase] sm:text-g-xl">
             {season.kana}
           </p>
         ) : (

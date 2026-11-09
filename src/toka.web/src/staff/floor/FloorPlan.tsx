@@ -26,6 +26,9 @@ const looks: Record<Tone, { fill: string; text: string; stroke: number; dash?: s
 }
 
 const byNumber = new Intl.Collator('en', { numeric: true })
+
+/** The counter is one bar of eight seats sold by sitting, not a set of Tables, so it is counted rather than drawn. */
+const counterSeats = 8
 const areaOrder: Record<string, number> = { 'dining-room': 0, counter: 1, 'tatami-room': 2 }
 
 /** Dining room tables first, in number order (T2 before T10), then the tatami rooms. */
@@ -38,10 +41,15 @@ const tableOrder = (a: FloorResource, b: FloorResource) => (areaOrder[a.area] ??
 export function FloorPlan({ resources, bookings }: { resources: FloorResource[]; bookings: FloorBooking[] }) {
   const tables = [...resources].sort(tableOrder)
   const states = new Map(tables.map((r) => [r.code, stateOf(r.code, bookings)]))
+  const sittings = [...new Set(bookings.filter((b) => b.area === 'counter').map((b) => b.localTime))].sort()
+  const counterTaken = (time: string) =>
+    bookings.filter((b) => b.area === 'counter' && b.localTime === time && b.status !== 'no-show' && b.status !== 'cancelled').reduce((sum, b) => sum + b.partySize, 0)
   return (
     <div>
       <div className="space-y-2">
-        <svg role="img" aria-label="Floor plan of the dining room and tatami rooms" viewBox="0 0 100 60" className="w-full rounded-sm border border-rule bg-paper">
+        {/* On a phone the plan keeps a readable size and scrolls sideways rather than shrinking its labels. */}
+        <div className="overflow-x-auto">
+        <svg role="img" aria-label="Floor plan of the dining room and tatami rooms" viewBox="0 0 100 60" className="w-full max-w-[44rem] min-w-[34rem] rounded-sm border border-rule bg-paper">
           {tables.map((r) => {
             const state = states.get(r.code)!
             const look = looks[state.tone]
@@ -72,6 +80,7 @@ export function FloorPlan({ resources, bookings }: { resources: FloorResource[];
             )
           })}
         </svg>
+        </div>
         <ul aria-label="Key" className="flex flex-wrap gap-x-4 gap-y-1 text-s-xs text-muted">
           {(Object.keys(looks) as Tone[]).map((tone) => (
             <li key={tone} className="flex items-center gap-1.5">
@@ -82,6 +91,12 @@ export function FloorPlan({ resources, bookings }: { resources: FloorResource[];
             </li>
           ))}
         </ul>
+        {sittings.length > 0 && (
+          <p className="tabular text-s-xs">
+            <span className="font-semibold">Counter</span>
+            {sittings.map((time) => ` · ${time}: ${counterTaken(time)} of ${counterSeats} seats`).join('')}
+          </p>
+        )}
       </div>
       <ul aria-label="Tables" className="sr-only">
         {tables.map((r) => (

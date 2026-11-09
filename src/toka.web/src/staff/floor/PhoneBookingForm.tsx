@@ -1,24 +1,37 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Phone } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import i18n from '../../app/i18n'
 import { api, ApiProblem } from '../../app/api'
-import { useAvailability, useCreateBooking, type Area, type NewBooking } from '../../guest/booking/bookingApi'
-import { formatDate } from '../../app/dates'
+import { allergens, type Allergen } from '../../guest/menu/allergens'
+import { useAvailability, useCreateBooking, type Area } from '../../guest/booking/bookingApi'
 import { tagLabels } from '../guests/guestsApi'
+import type { WaitlistEntry } from './floorApi'
+import { DateInput } from '../ui/fields'
+
+/** The staff app is in English whatever language the guest site was last left in. */
+const english = i18n.getFixedT('en')
 
 /**
- * A host takes a booking by phone. Staff may book inside the online cutoff and seat up to 12 in
- * the dining room; the API warns, rather than refuses, when the caller already has a booking that day (R24).
+ * A host takes a booking by phone, for any day, with what the caller says about allergies and the
+ * evening, so it reaches the floor and the kitchen like an online booking. Staff may book inside
+ * the online cutoff and seat up to 12 in the dining room; the API warns, rather than refuses, when
+ * the caller already has a booking that day (R24).
  */
-export function PhoneBookingForm({ date, onBooked }: { date: string; onBooked: (message: string) => void }) {
+export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: string; from?: WaitlistEntry; onBooked: (message: string) => void }) {
   const queryClient = useQueryClient()
   const create = useCreateBooking()
-  const [area, setArea] = useState<Area>('dining-room')
-  const [partySize, setPartySize] = useState(2)
+  const [date, setDate] = useState(floorDate)
+  // From the waitlist, the guest's party, room and details are already known.
+  const [area, setArea] = useState<Area>((from?.area as Area | undefined) ?? 'dining-room')
+  const [partySize, setPartySize] = useState(from?.partySize ?? 2)
   const [time, setTime] = useState('')
-  const [guest, setGuest] = useState({ name: '', email: '', phone: '' })
+  const [guest, setGuest] = useState({ name: from?.name ?? '', email: from?.email ?? '', phone: from?.phone ?? '' })
+  const [chosenAllergies, setChosenAllergies] = useState<Allergen[]>([])
+  const [dietaryNotes, setDietaryNotes] = useState('')
+  const [notes, setNotes] = useState('')
   const times = useAvailability(area, date, partySize)
-  const [lookupEmail, setLookupEmail] = useState('')
+  const [lookupEmail, setLookupEmail] = useState(from?.email ?? '')
   // R29: when the caller is known, their allergies and preferences come with the booking.
   const known = useQuery({
     queryKey: ['staff', 'guest-lookup', lookupEmail],
@@ -28,6 +41,8 @@ export function PhoneBookingForm({ date, onBooked }: { date: string; onBooked: (
   })
   const offered = (times.data ?? []).filter((t) => t.available)
   const chosenTime = offered.some((t) => t.time === time) ? time : ''
+  const allergies = [...new Set([...chosenAllergies, ...((known.data?.allergies ?? []) as Allergen[])])]
+  const toggle = (allergen: Allergen) => setChosenAllergies((now) => (now.includes(allergen) ? now.filter((a) => a !== allergen) : [...now, allergen]))
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -40,16 +55,15 @@ export function PhoneBookingForm({ date, onBooked }: { date: string; onBooked: (
         guest,
         language: 'en',
         occasion: '',
-        allergies: (known.data?.allergies ?? []) as NewBooking['allergies'],
-        dietaryNotes: '',
+        allergies,
+        dietaryNotes,
         seatingPreference: known.data?.preferences ?? '',
-        notes: 'Taken by phone',
+        notes: ['Taken by phone', notes.trim()].filter(Boolean).join('. '),
       },
       {
         onSuccess: (booking) => {
           const warning = booking.warnings?.includes('same-guest-same-day') ? ' Note: this guest already has another booking that day.' : ''
           onBooked(`Booked ${booking.reference} for ${guest.name}.${warning}`)
-          setGuest({ name: '', email: '', phone: '' })
           void queryClient.invalidateQueries({ queryKey: ['staff', 'floor'] })
         },
       },
@@ -58,12 +72,13 @@ export function PhoneBookingForm({ date, onBooked }: { date: string; onBooked: (
 
   const field = 'mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2'
   return (
-    <form aria-label="Phone booking" onSubmit={submit} className="space-y-3">
-      <h2 className="flex items-center gap-2 font-semibold">
+    <form aria-label="Phone booking" onSubmit={submit} className="space-y-3 text-s-xs">
+      <h2 className="flex items-center gap-2 text-s-base font-semibold">
         <Phone size={16} strokeWidth={1.5} aria-hidden="true" />
-        Phone booking for {formatDate(date, 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+        {from ? `Book ${from.name} from the waitlist` : 'Phone booking'}
       </h2>
-      <div className="grid grid-cols-[1fr_4rem_5rem] gap-2 text-s-xs">
+      <DateInput label="Date" value={date} onChange={setDate} />
+      <div className="grid grid-cols-[1fr_4rem_5.5rem] gap-2">
         <label>
           <span className="block font-medium">Where</span>
           <select value={area} onChange={(e) => setArea(e.target.value as Area)} className={field}>
@@ -88,11 +103,12 @@ export function PhoneBookingForm({ date, onBooked }: { date: string; onBooked: (
           </select>
         </label>
       </div>
-      <label className="block text-s-xs">
+      {times.isSuccess && offered.length === 0 && <p className="text-muted">No times left for this party that day.</p>}
+      <label className="block">
         <span className="block font-medium">Name</span>
         <input value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} className={field} />
       </label>
-      <div className="grid grid-cols-2 gap-2 text-s-xs">
+      <div className="grid grid-cols-2 gap-2">
         <label>
           <span className="block font-medium">Email</span>
           <input type="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} onBlur={() => setLookupEmail(guest.email.trim())} className={field} />
@@ -103,21 +119,40 @@ export function PhoneBookingForm({ date, onBooked }: { date: string; onBooked: (
         </label>
       </div>
       {known.data && (
-        <p className="text-s-xs font-medium">
+        <p className="font-medium">
           {[
             `Returning guest, ${known.data.visits} visits`,
             ...known.data.tags.map((t) => tagLabels[t] ?? t),
-            ...(known.data.allergies.length ? [`Allergy: ${known.data.allergies.join(', ')}`] : []),
+            ...(known.data.allergies.length ? [`Allergy on file: ${known.data.allergies.map((a) => english(`allergen.${a}`)).join(', ')}`] : []),
             ...(known.data.preferences ? [known.data.preferences] : []),
           ].join(' · ')}
         </p>
       )}
+      <fieldset>
+        <legend className="font-medium">Allergies</legend>
+        <div className="mt-1 grid grid-cols-2 gap-x-3 sm:grid-cols-3">
+          {allergens.map((allergen) => (
+            <label key={allergen} className="inline-flex min-h-8 items-center gap-2">
+              <input type="checkbox" checked={allergies.includes(allergen)} onChange={() => toggle(allergen)} className="size-4" />
+              {english(`allergen.${allergen}`)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label className="block">
+        <span className="block font-medium">Dietary notes</span>
+        <input value={dietaryNotes} onChange={(e) => setDietaryNotes(e.target.value)} className={field} />
+      </label>
+      <label className="block">
+        <span className="block font-medium">Notes for the floor</span>
+        <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Occasion, seating, anything the caller asked" className={field} />
+      </label>
       {create.isError && (
-        <p role="alert" className="text-s-xs text-error">
+        <p role="alert" className="text-error">
           {create.error instanceof ApiProblem ? create.error.title : 'Could not book.'}
         </p>
       )}
-      <button type="submit" disabled={create.isPending || chosenTime === ''} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
+      <button type="submit" disabled={create.isPending || chosenTime === ''} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:bg-rule disabled:text-muted">
         Book
       </button>
     </form>

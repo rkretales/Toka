@@ -31,7 +31,9 @@ describe('phone bookings on the floor', () => {
     await user.type(within(form).getByLabelText('Name'), 'Mika Tanaka')
     await user.type(within(form).getByLabelText('Email'), 'mika@example.com')
     await user.tab()
-    expect(await within(form).findByText('Returning guest, 6 visits · VIP · Allergy: sesame · Counter seat')).toBeInTheDocument()
+    expect(await within(form).findByText('Returning guest, 6 visits · VIP · Allergy on file: Sesame · Counter seat')).toBeInTheDocument()
+    // What is on file is ticked for this booking, alongside anything the caller adds.
+    expect(within(form).getByRole('checkbox', { name: 'Sesame' })).toBeChecked()
     await user.selectOptions(await within(form).findByLabelText('Time'), '19:00')
     await user.click(within(form).getByRole('button', { name: 'Book' }))
 

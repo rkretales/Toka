@@ -41,7 +41,17 @@ export function TodayPage() {
 
   return (
     <div className="max-w-6xl space-y-8">
-      <h1 className="text-s-xl font-semibold">Today</h1>
+      <div>
+        <h1 className="text-s-xl font-semibold">Today</h1>
+        {restaurant.data.scenarios && (
+          <p className="text-s-xs text-muted">
+            Demo: today&apos;s service is test data, written for every day including closed ones.{' '}
+            <Link to="/staff/testing" className="underline underline-offset-2">
+              About the test data
+            </Link>
+          </p>
+        )}
+      </div>
       <Service date={today} frontOfHouse={frontOfHouse} />
       <div className="grid gap-8 lg:grid-cols-2">
         {frontOfHouse && <ComingNext date={today} now={nowIn(timeZone)} />}
@@ -170,7 +180,8 @@ function Orders({ date }: { date: string }) {
         <p role="alert">Orders could not be loaded. Refresh to try again.</p>
       ) : (
         <>
-          <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-sm border border-rule bg-rule sm:grid-cols-5">
+          {/* Two across on a phone with the fifth spanning the row, so no empty cell shows the rule colour. */}
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-sm border border-rule bg-rule sm:grid-cols-5 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
             {stages.map((stage) => (
               <Figure key={stage.status} term={stage.title} value={String(open.filter((t) => t.status === stage.status).length)} />
             ))}

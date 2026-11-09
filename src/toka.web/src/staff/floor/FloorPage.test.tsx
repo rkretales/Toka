@@ -166,6 +166,13 @@ describe('floor', () => {
     const waitlist = await screen.findByRole('list', { name: 'Waitlist' })
     expect(within(waitlist).getByText('Ren Ito')).toBeInTheDocument()
     expect(within(waitlist).getByText('Space now')).toBeInTheDocument()
+
+    // Booking from the waitlist starts a phone booking with what the guest already gave.
+    await user.click(within(waitlist).getByRole('button', { name: 'Book' }))
+    const form = await screen.findByRole('form', { name: 'Phone booking' })
+    expect(within(form).getByLabelText('Name')).toHaveValue('Ren Ito')
+    expect(within(form).getByLabelText('Email')).toHaveValue('ren@example.com')
+    expect(within(form).getByLabelText('Where')).toHaveValue('counter')
   })
 
   it('has no detectable accessibility violations', async () => {

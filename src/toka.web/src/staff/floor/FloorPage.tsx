@@ -6,7 +6,7 @@ import { BillForm } from './BillForm'
 import { FloorPlan } from './FloorPlan'
 import { PhoneBookingForm } from './PhoneBookingForm'
 import { Sheet } from './Sheet'
-import { statusLabel, useFloor, useSetStatus, useWaitlistStatus, useWalkIn, type FloorBooking, type FloorStatus } from './floorApi'
+import { statusLabel, useFloor, useSetStatus, useWaitlistStatus, useWalkIn, type FloorBooking, type FloorStatus, type WaitlistEntry } from './floorApi'
 import { DateInput } from '../ui/fields'
 
 /** The likely next step first; it is the one outlined button, the others are quieter. */
@@ -31,6 +31,8 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
   const [billFor, setBillFor] = useState<FloorBooking | null>(null)
   const [sheet, setSheet] = useState<'phone' | 'walk-in' | 'waitlist' | null>(null)
   const [notice, setNotice] = useState('')
+  const [fromWaitlist, setFromWaitlist] = useState<WaitlistEntry | null>(null)
+  const markWaitlist = useWaitlistStatus()
   const done = (message: string) => {
     setNotice(message)
     setSheet(null)
@@ -61,7 +63,14 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
             {bookings.length} bookings, {covers} covers
           </p>
           <div role="group" aria-label="Host tools" className="flex w-full flex-wrap gap-2 sm:w-auto">
-            <button type="button" onClick={() => setSheet('phone')} className={tool}>
+            <button
+              type="button"
+              onClick={() => {
+                setFromWaitlist(null)
+                setSheet('phone')
+              }}
+              className={tool}
+            >
               <Phone size={14} strokeWidth={1.5} aria-hidden="true" />
               Phone booking
             </button>
@@ -86,7 +95,8 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
 
         <FloorPlan resources={day.data.resources} bookings={bookings} />
 
-        <div className="overflow-x-auto">
+        {/* relative: the header's screen-reader text is absolutely placed and must stay inside the scroll frame. */}
+        <div className="relative overflow-x-auto">
         <table aria-label="Bookings" className="tabular w-full min-w-[44rem] border-collapse text-left">
           <thead className="border-b border-rule text-s-xs text-muted">
             <tr>
@@ -165,13 +175,29 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
         )}
       </Sheet>
       <Sheet label="Phone booking" open={sheet === 'phone'} onClose={() => setSheet(null)}>
-        <PhoneBookingForm date={date} onBooked={done} />
+        <PhoneBookingForm
+          key={fromWaitlist?.id ?? 'new'}
+          date={date}
+          from={fromWaitlist ?? undefined}
+          onBooked={(message) => {
+            // A booking made from the waitlist takes the guest off it.
+            if (fromWaitlist) markWaitlist.mutate({ id: fromWaitlist.id, status: 'booked' })
+            setFromWaitlist(null)
+            done(message)
+          }}
+        />
       </Sheet>
       <Sheet label="Seat a walk-in" open={sheet === 'walk-in'} onClose={() => setSheet(null)}>
         <WalkInForm onSeated={(name, tables) => done(`Walk-in seated: ${name} at ${tables.join(' + ')}`)} />
       </Sheet>
       <Sheet label="Waitlist" open={sheet === 'waitlist'} onClose={() => setSheet(null)}>
-        <Waitlist entries={waitlist.data ?? []} />
+        <Waitlist
+          entries={waiting}
+          onBook={(entry) => {
+            setFromWaitlist(entry)
+            setSheet('phone')
+          }}
+        />
       </Sheet>
     </div>
   )
@@ -223,7 +249,8 @@ function WalkInForm({ onSeated }: { onSeated: (name: string, tables: string[]) =
   )
 }
 
-function Waitlist({ entries }: { entries: { id: string; name: string; service: string; area: string; partySize: number; status: string; canSeatNow: boolean; phone: string; email: string }[] }) {
+/** A waiting guest is first contacted, then booked or let go; each shows only its next step. */
+function Waitlist({ entries, onBook }: { entries: WaitlistEntry[]; onBook: (entry: WaitlistEntry) => void }) {
   const update = useWaitlistStatus()
   return (
     <section aria-labelledby="waitlist-title">
@@ -242,13 +269,19 @@ function Waitlist({ entries }: { entries: { id: string; name: string; service: s
                 {e.canSeatNow ? <span className="text-s-xs font-semibold">Space now</span> : <span className="text-s-xs text-muted">Still full</span>}
               </p>
               <p className="text-s-xs text-muted">
-                {e.service}, {e.area.replace('-', ' ')}, {e.partySize} guests · {e.phone || e.email} · {e.status}
+                {e.service}, {e.area.replace('-', ' ')}, {e.partySize} guests · {e.phone || e.email}
+                {e.status === 'contacted' && ' · contacted'}
               </p>
-              <div className="mt-1 flex gap-1">
-                <button type="button" onClick={() => update.mutate({ id: e.id, status: 'contacted' })} className="h-8 rounded-sm border border-rule px-2 text-s-xs">
-                  Contacted
+              <div className="mt-1 flex flex-wrap gap-1">
+                <button type="button" onClick={() => onBook(e)} className={e.canSeatNow || e.status === 'contacted' ? rowAction.primary.replace('ml-1 ', '') : 'h-8 rounded-sm border border-rule px-2 text-s-xs hover:bg-surface'}>
+                  Book
                 </button>
-                <button type="button" onClick={() => update.mutate({ id: e.id, status: 'removed' })} className="h-8 rounded-sm px-2 text-s-xs text-muted underline">
+                {e.status === 'waiting' && (
+                  <button type="button" onClick={() => update.mutate({ id: e.id, status: 'contacted' })} className={rowAction.secondary.replace('ml-1 ', '')}>
+                    Mark contacted
+                  </button>
+                )}
+                <button type="button" onClick={() => update.mutate({ id: e.id, status: 'removed' })} className={rowAction.secondary.replace('ml-1 ', '')}>
                   Remove
                 </button>
               </div>
