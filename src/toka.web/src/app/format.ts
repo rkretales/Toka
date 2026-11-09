@@ -35,7 +35,12 @@ export function guestDate(date: string, language: string, length: 'long' | 'shor
       : japanese
         ? { month: 'long', day: 'numeric', weekday: 'short' }
         : { weekday: 'short', day: 'numeric', month: 'short' }
-  return new Intl.DateTimeFormat(japanese ? 'ja-JP' : 'en-IE', { ...options, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
+  const formatter = new Intl.DateTimeFormat(japanese ? 'ja-JP' : 'en-IE', { ...options, timeZone: 'UTC' })
+  const when = new Date(`${date}T12:00:00Z`)
+  if (japanese) return formatter.format(when)
+  // Some engines write "Mon, 9 Nov"; the site writes "Mon 9 Nov", as its date fields do.
+  const part = (type: Intl.DateTimeFormatPartTypes) => formatter.formatToParts(when).find((p) => p.type === type)?.value ?? ''
+  return [part('weekday'), part('day'), part('month'), length === 'long' ? part('year') : ''].filter(Boolean).join(' ')
 }
 
 /** A date with a time: "Friday 13 November 2026, 12:30" / 2026年11月13日(金) 12:30. */

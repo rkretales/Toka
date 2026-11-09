@@ -7,6 +7,7 @@ import { rememberPaymentFor } from '../booking/bookingApi'
 import { FormAlert, GuestField, guestControl } from '../booking/GuestField'
 import { problemMessage, serverFieldErrors } from '../forms'
 import { WithReference } from '../Titled'
+import { BrokenLink } from '../BrokenLink'
 import { useAcceptQuote, useCancelCatering, useChangeGuests, usePackages, useQuote, useRequestBalance, type PaymentDue } from './cateringApi'
 
 /** The client's view of their Quote, reached by its Manage Link: the latest Version and what to do next. */
@@ -41,13 +42,7 @@ export function QuotePage({ token }: { token: string }) {
   }
 
   if (quote.isPending) return <p className="border-t border-rule pt-12 text-muted">{t('quote.loading')}</p>
-  if (quote.isError) {
-    return (
-      <p role="alert" className="border-t border-rule pt-12">
-        {quote.error instanceof ApiProblem && quote.error.status === 404 ? t('quote.notFound') : t('menu.error')}
-      </p>
-    )
-  }
+  if (quote.isError) return <BrokenLink kind="catering" message={quote.error instanceof ApiProblem && quote.error.status === 404 ? t('quote.notFound') : t('form.failed')} />
 
   const q = quote.data
   const v = q.version
@@ -77,7 +72,7 @@ export function QuotePage({ token }: { token: string }) {
             {t('quote.version', { number: v.number })}
           </h2>
           <p className="mt-1 text-g-sm text-muted" role="status">
-            {t(`quote.status.${q.status}`, { date: new Intl.DateTimeFormat(language === 'ja' ? 'ja-JP' : 'en-GB', { day: 'numeric', month: 'long' }).format(new Date(v.expiresAt)) })}
+            {t(`quote.status.${q.status}`, { date: guestDate(v.expiresAt.slice(0, 10), language, 'short') })}
           </p>
         </div>
         <div className="col-span-12 mt-4 md:col-span-9 md:mt-0">

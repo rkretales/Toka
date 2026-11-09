@@ -5,6 +5,7 @@ import { api } from '../../app/api'
 import { nowIn, todayIn } from '../../app/format'
 import { useRestaurant } from '../../guest/booking/bookingApi'
 import { ActionAlert } from '../ui/ActionAlert'
+import { SidewaysFrame } from '../ui/SidewaysFrame'
 import { isOpen, kitchenKey, useKitchenOrders, type Ticket } from './kitchenApi'
 
 const columns = [
@@ -80,7 +81,7 @@ export function KitchenScreen() {
         onDismiss={() => move.reset()}
       />
       {/* One row, left to right in the order a ticket moves; it scrolls sideways rather than wrap. */}
-      <div className="grid auto-cols-[minmax(12rem,1fr)] grid-flow-col gap-3 overflow-x-auto pb-2">
+      <SidewaysFrame className="grid auto-cols-[minmax(12rem,1fr)] grid-flow-col gap-3 pb-2">
         {columns.map((column) => {
           const tickets = board.data.filter((t) => t.status === column.status)
           return (
@@ -153,7 +154,7 @@ export function KitchenScreen() {
             </section>
           )
         })}
-      </div>
+      </SidewaysFrame>
     </div>
   )
 }

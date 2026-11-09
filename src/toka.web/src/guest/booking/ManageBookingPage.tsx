@@ -5,6 +5,7 @@ import { formatMoney, guestDate } from '../../app/format'
 import { problemMessage } from '../forms'
 import { partySizes, rememberPaymentFor, takeJustBooked, useAvailability, useCancelBooking, useChangeBooking, useManagedBooking, useOpenDays, type ManagedBooking } from './bookingApi'
 import { DateField } from '../../app/DateField'
+import { BrokenLink } from '../BrokenLink'
 import { FormAlert, GuestField, guestControl } from './GuestField'
 
 const changeable = ['confirmed', 'pending-payment']
@@ -68,7 +69,7 @@ export function ManageBookingPage({ token }: { token: string }) {
         {t('menu.loading')}
       </p>
     )
-  if (booking.isError) return <p role="alert" className="border-t border-rule pt-12">{t('manage.notFound')}</p>
+  if (booking.isError) return <BrokenLink kind="booking" message={t('manage.notFound')} />
 
   const b = booking.data
   const money = (amount: number) => formatMoney({ amount, currency: b.depositPaid.currency }, i18n.language)

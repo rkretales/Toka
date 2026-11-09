@@ -6,6 +6,7 @@ import { formatMoney, guestDate } from '../../app/format'
 import { subscribeOrder } from '../../app/live'
 import { rememberPaymentFor } from '../booking/bookingApi'
 import { WithReference } from '../Titled'
+import { BrokenLink } from '../BrokenLink'
 import { useTrackedOrder } from './orderApi'
 
 const steps = ['placed', 'accepted', 'preparing', 'ready', 'out-for-delivery', 'completed']
@@ -23,12 +24,7 @@ export function TrackOrderPage({ token }: { token: string }) {
         {t('menu.loading')}
       </p>
     )
-  if (order.isError)
-    return (
-      <p role="alert" className="border-t border-rule pt-12">
-        {t('order.notFound')}
-      </p>
-    )
+  if (order.isError) return <BrokenLink kind="order" message={t('order.notFound')} />
 
   const o = order.data
   const finished = ['completed', 'rejected', 'cancelled', 'expired'].includes(o.status)

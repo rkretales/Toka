@@ -6,6 +6,7 @@ import { api, ApiProblem } from '../../app/api'
 import { formatMoney, guestDate } from '../../app/format'
 import { problemMessage } from '../forms'
 import { managedKey, markJustBooked, type PaymentView } from './bookingApi'
+import { BrokenLink } from '../BrokenLink'
 import { FormAlert } from './GuestField'
 
 /**
@@ -27,12 +28,7 @@ export function PayPage({ paymentId, returnTo }: { paymentId: string; returnTo?:
         {t('menu.loading')}
       </p>
     )
-  if (payment.isError)
-    return (
-      <p role="alert" className="border-t border-rule pt-12">
-        {t('pay.notFound')}
-      </p>
-    )
+  if (payment.isError) return <BrokenLink kind="booking" message={t('pay.notFound')} />
 
   const p = payment.data
   const amount = formatMoney(p.amount, i18n.language)

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useSidewaysScroll } from './useSidewaysScroll'
 
 /**
  * A staff table's frame (DESIGN.md: text left, numbers right, tabular numerals, sticky headers).
@@ -11,8 +12,17 @@ import type { ReactNode } from 'react'
  * at any width.
  */
 export function TableFrame({ children }: { children: ReactNode }) {
-  // relative: screen-reader-only text in the cells is placed against this frame, not the page.
-  return <div className="relative max-xl:max-h-[80dvh] max-xl:overflow-auto group-data-[panel=open]/panel:max-h-[80dvh] group-data-[panel=open]/panel:overflow-auto">{children}</div>
+  const { frame, scroll, measure } = useSidewaysScroll()
+  return (
+    <div className="relative">
+      {/* relative: screen-reader-only text in the cells is placed against this frame, not the page. */}
+      <div ref={frame} onScroll={measure} className="relative max-xl:max-h-[80dvh] max-xl:overflow-auto group-data-[panel=open]/panel:max-h-[80dvh] group-data-[panel=open]/panel:overflow-auto">
+        {children}
+      </div>
+      {/* While more of the table lies to the right, its edge fades: the cue that it scrolls. */}
+      {scroll.more && <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-l from-paper to-transparent" />}
+    </div>
+  )
 }
 
 /**
