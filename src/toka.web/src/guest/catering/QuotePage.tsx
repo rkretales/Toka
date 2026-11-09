@@ -55,7 +55,7 @@ export function QuotePage({ token }: { token: string }) {
         <dl className="col-span-12 mt-4 grid max-w-prose grid-cols-[8rem_1fr] gap-y-1 md:col-span-7 md:mt-3">
           <dt className="text-muted">{t('quote.when')}</dt>
           <dd>
-            {when}, {q.startTime}
+            {language === 'ja' ? `${when} ${q.startTime}` : `${when}, ${q.startTime}`}
           </dd>
           <dt className="text-muted">{t('quote.where')}</dt>
           <dd>{q.address}</dd>
