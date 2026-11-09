@@ -47,6 +47,7 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone }: Props) {
   const [description, setDescription] = useState<Localized>(setMenu?.description ?? { en: '', ja: '' })
   const [kind, setKind] = useState<SetMenuKind>(setMenu?.kind ?? 'kaiseki')
   const [price, setPrice] = useState(setMenu ? String(setMenu.grossPricePerGuest.amount) : '')
+  const [vatCategory, setVatCategory] = useState(setMenuVatCategory(setMenu))
   const [courses, setCourses] = useState<Course[]>(() => (setMenu ? setMenu.courses.map((c) => course(c.dish.id, c.courseName)) : [course()]))
   const [problems, setProblems] = useState<Record<number, CourseProblem>>({})
   const [noCourses, setNoCourses] = useState(false)
@@ -57,8 +58,6 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone }: Props) {
   const bySection = Map.groupBy(dishes, (d) => d.sectionId)
   const dishById = new Map([...dishes, ...offMenu].map((d) => [d.id, d]))
   const servedAllergens = new Set(courses.flatMap((c) => dishById.get(c.dishId)?.allergens ?? []))
-  const vatCode = setMenuVatCategory(setMenu)
-  const vat = vatCategories.data?.find((c) => c.code === vatCode)
 
   const focus = (selector: string) => form.current?.querySelector<HTMLElement>(selector)?.focus()
 
@@ -122,6 +121,7 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone }: Props) {
           description,
           kind,
           grossPricePerGuest: Number(price.replace(',', '.')),
+          vatCategory,
           courses: courses.map((c) => ({ dishId: c.dishId, courseName: c.en.trim() ? { en: c.en, ja: c.ja } : null })),
         },
       },
@@ -159,11 +159,13 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone }: Props) {
         </SelectField>
         <TextField label="Price per guest incl. VAT" inputMode="decimal" className="tabular mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2 text-right aria-invalid:border-error" value={price} onChange={(e) => setPrice(e.target.value)} errors={errors.grossPricePerGuest} />
       </div>
-      <dl>
-        <dt className="font-medium">VAT category</dt>
-        <dd className="mt-1">{vat ? `${vat.name} (${vat.ratePercent}%)` : vatCode}</dd>
-        <dd className="mt-1 text-s-xs text-muted">Every set menu is sold at the food rate.</dd>
-      </dl>
+      <SelectField label="VAT category" hint="Food for a kaiseki; a drinks pairing is sold as alcohol." value={vatCategory} onChange={(e) => setVatCategory(e.target.value)} errors={errors.vatCategory}>
+        {(vatCategories.data ?? [{ code: vatCategory, name: vatCategory, ratePercent: 0 }]).map((c) => (
+          <option key={c.code} value={c.code}>
+            {c.ratePercent ? `${c.name} (${c.ratePercent}%)` : c.name}
+          </option>
+        ))}
+      </SelectField>
 
       <fieldset aria-describedby={[coursesHintId, coursesError ? coursesErrorId : ''].filter(Boolean).join(' ')}>
         <legend className="font-medium">Courses</legend>

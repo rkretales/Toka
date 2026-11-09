@@ -59,6 +59,23 @@ public sealed class SetMenuTests(TokaApiFactory api) : IClassFixture<TokaApiFact
     }
 
     [Fact]
+    public async Task A_set_menu_takes_a_vat_category_and_refuses_one_that_does_not_exist()
+    {
+        var client = await api.CreateStaffClientAsync(StaffRole.Manager);
+        var dish = await new MenuBuilder(client).DishAsync("Sake pairing", "日本酒ペアリング", []);
+        object Request(string? vat) => new { name = new { en = "Pairing", ja = "ペアリング" }, kind = "omakase", grossPricePerGuest = 60m, vatCategory = vat, courses = new[] { new { dishId = dish.Id } } };
+
+        var created = await (await client.PostAsJsonAsync("/api/staff/menu/set-menus", Request("alcohol"), Ct)).Content.ReadFromJsonAsync<SetMenuBody>(Ct);
+        var unknown = await client.PostAsJsonAsync("/api/staff/menu/set-menus", Request("caviar"), Ct);
+        var unsaid = await (await client.PostAsJsonAsync("/api/staff/menu/set-menus", Request(null), Ct)).Content.ReadFromJsonAsync<SetMenuBody>(Ct);
+
+        created!.VatCategory.ShouldBe("alcohol");
+        unknown.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await unknown.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Errors!.Keys.ShouldBe(["vatCategory"]);
+        unsaid!.VatCategory.ShouldBe("food");
+    }
+
+    [Fact]
     public async Task Changing_a_set_menu_replaces_its_courses()
     {
         var client = await api.CreateStaffClientAsync(StaffRole.Manager);
@@ -113,5 +130,5 @@ public sealed class SetMenuTests(TokaApiFactory api) : IClassFixture<TokaApiFact
 
     private sealed record CourseBody(int Position, TextBody? CourseName, DishBody Dish);
 
-    private sealed record SetMenuBody(Guid Id, TextBody Name, string Kind, MoneyBody GrossPricePerGuest, MoneyBody NetPricePerGuest, List<string> Allergens, List<CourseBody> Courses);
+    private sealed record SetMenuBody(Guid Id, TextBody Name, string Kind, MoneyBody GrossPricePerGuest, MoneyBody NetPricePerGuest, string VatCategory, List<string> Allergens, List<CourseBody> Courses);
 }

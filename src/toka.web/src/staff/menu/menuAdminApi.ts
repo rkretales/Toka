@@ -54,6 +54,7 @@ export type SetMenuInput = {
   description: Localized
   kind: SetMenuKind
   grossPricePerGuest: number
+  vatCategory: string
   /** In serving order; a course name is given in both languages or not at all. */
   courses: { dishId: string; courseName: Localized | null }[]
 }

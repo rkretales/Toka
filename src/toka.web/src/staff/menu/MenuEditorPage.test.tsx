@@ -228,6 +228,7 @@ describe('staff menu editor', () => {
         description: { en: 'Five courses.', ja: '五品。' },
         kind: 'kaiseki',
         grossPricePerGuest: 98,
+        vatCategory: 'food',
         courses: [
           { dishId: 'd1', courseName: { en: 'Sashimi', ja: '向付' } },
           { dishId: 'd3', courseName: { en: 'Sweet', ja: '水菓子' } },
@@ -267,6 +268,7 @@ describe('staff menu editor', () => {
         description: { en: '', ja: '' },
         kind: 'omakase',
         grossPricePerGuest: 165,
+        vatCategory: 'food',
         courses: [{ dishId: 'd1', courseName: null }],
       }),
     )

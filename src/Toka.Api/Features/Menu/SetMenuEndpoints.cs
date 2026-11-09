@@ -18,7 +18,8 @@ public static class SetMenuEndpoints
         DescriptionDto? Description,
         SetMenuKind Kind,
         [property: Range(typeof(decimal), "0.01", "100000")] decimal GrossPricePerGuest,
-        [property: Required, MinLength(1)] CourseRequest[] Courses);
+        [property: Required, MinLength(1)] CourseRequest[] Courses,
+        string? VatCategory = null);
 
     public sealed record CourseResponse(int Position, LocalizedText? CourseName, DishResponse Dish);
 
@@ -29,6 +30,7 @@ public static class SetMenuEndpoints
         SetMenuKind Kind,
         Money GrossPricePerGuest,
         Money NetPricePerGuest,
+        string VatCategory,
         IReadOnlyList<string> Allergens,
         IReadOnlyList<CourseResponse> Courses);
 
@@ -105,6 +107,17 @@ public static class SetMenuEndpoints
             return Problems.Validation("courses", "Every course must be served by a dish that is on the menu.");
         }
 
+        // Unsaid, a set menu keeps its category (food when new); a pairing menu may be sold as alcohol.
+        if (request.VatCategory is { } vat && !await db.VatCategories.AnyAsync(c => c.Code == vat, ct))
+        {
+            return Problems.Validation("vatCategory", $"'{vat}' is not a VAT category.");
+        }
+
+        if (request.VatCategory is { } category)
+        {
+            setMenu.VatCategoryCode = category;
+        }
+
         setMenu.Name = request.Name.ToText();
         setMenu.Description = request.Description?.ToText() ?? LocalizedText.Empty;
         setMenu.Kind = request.Kind;
@@ -130,6 +143,7 @@ public static class SetMenuEndpoints
                 setMenu.Kind,
                 price.Gross,
                 price.Net,
+                setMenu.VatCategoryCode,
                 SetMenu.AllergensOf(courseDishes).ToCodes(),
                 [.. setMenu.Courses.Select(c => new CourseResponse(c.Position, c.CourseName, pricing.ToResponse(dishes[c.DishId])))]);
         })];
