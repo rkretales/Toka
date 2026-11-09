@@ -24,6 +24,7 @@ var api = builder.AddProject<Projects.Toka_Api>("api")
     .WithReference(database)
     .WithReference(mail)
     .WithEnvironment("Demo__Enabled", "true")
+    .WithEnvironment("Demo__Scenarios", "true")
     .WaitForCompletion(migrations)
     .WithHttpHealthCheck("/health");
 

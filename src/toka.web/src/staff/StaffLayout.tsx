@@ -2,10 +2,11 @@ import { Link, Navigate, Outlet, useNavigate } from '@tanstack/react-router'
 import { LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { ThemeToggle } from '../app/ThemeToggle'
+import { useRestaurant } from '../guest/booking/bookingApi'
 import { useSignOut, useStaffMember, type StaffRole } from './auth'
 
 /** Each Role sees only the screens it may use; the API enforces the same rules. */
-const staffNavigation: { to: '/staff' | '/staff/floor' | '/staff/guests' | '/staff/kitchen' | '/staff/orders' | '/staff/catering' | '/staff/reports' | '/staff/menu' | '/staff/costing' | '/staff/sold-out' | '/staff/settings' | '/staff/users'; label: string; roles: StaffRole[] }[] = [
+const staffNavigation: { to: '/staff' | '/staff/floor' | '/staff/guests' | '/staff/kitchen' | '/staff/orders' | '/staff/catering' | '/staff/reports' | '/staff/menu' | '/staff/costing' | '/staff/sold-out' | '/staff/settings' | '/staff/users' | '/staff/testing'; label: string; roles: StaffRole[] }[] = [
   { to: '/staff', label: 'Today', roles: ['Manager', 'Host', 'Kitchen'] },
   { to: '/staff/floor', label: 'Floor', roles: ['Manager', 'Host'] },
   { to: '/staff/guests', label: 'Guests', roles: ['Manager', 'Host'] },
@@ -20,8 +21,12 @@ const staffNavigation: { to: '/staff' | '/staff/floor' | '/staff/guests' | '/sta
   { to: '/staff/settings', label: 'Settings', roles: ['Manager'] },
 ]
 
+/** Demo only, when the API has its hand-testing data switched on. */
+const testingItem: (typeof staffNavigation)[number] = { to: '/staff/testing', label: 'Testing', roles: ['Manager', 'Host', 'Kitchen'] }
+
 export function StaffLayout() {
   const me = useStaffMember()
+  const restaurant = useRestaurant()
   const signOut = useSignOut()
   const navigate = useNavigate()
   const [today] = useState(() => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()))
@@ -50,7 +55,7 @@ export function StaffLayout() {
           Tōka <span lang="ja">灯花</span>
         </Link>
         <ul className="mt-6 space-y-1">
-          {staffNavigation
+          {[...staffNavigation, ...(restaurant.data?.scenarios ? [testingItem] : [])]
             .filter((item) => item.roles.includes(role))
             .map((item) => (
               <li key={item.to}>

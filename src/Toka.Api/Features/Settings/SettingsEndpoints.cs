@@ -19,7 +19,7 @@ public static class SettingsEndpoints
 
     public sealed record VatCategoryResponse(string Code, string Name, decimal RatePercent);
 
-    public sealed record PublicRestaurant(string Name, string Currency, string TimeZone, bool Demo);
+    public sealed record PublicRestaurant(string Name, string Currency, string TimeZone, bool Demo, bool Scenarios);
 
     /// <summary>Currency is fixed once the restaurant has prices; changing it would silently relabel every amount.</summary>
     public sealed record UpdateSettingsRequest(
@@ -44,7 +44,7 @@ public static class SettingsEndpoints
         routes.MapGet("/api/restaurant", async (RestaurantSettingsReader reader, IConfiguration configuration, CancellationToken ct) =>
         {
             var restaurant = await reader.GetAsync(ct);
-            return TypedResults.Ok(new PublicRestaurant(restaurant.Name, restaurant.Currency, restaurant.TimeZone, configuration.GetValue<bool>("Demo:Enabled")));
+            return TypedResults.Ok(new PublicRestaurant(restaurant.Name, restaurant.Currency, restaurant.TimeZone, configuration.GetValue<bool>("Demo:Enabled"), Features.Demo.DemoEndpoints.ScenariosOn(configuration)));
         }).WithTags("Settings").AllowAnonymous();
 
         return routes;

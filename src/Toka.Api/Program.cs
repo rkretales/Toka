@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using Toka.Api.Features.Bookings;
 using Toka.Api.Features.Catering;
+using Toka.Api.Features.Demo;
 using Toka.Api.Features.Reporting;
 using Toka.Api.Features.Costing;
 using Toka.Api.Features.Floor;
@@ -71,6 +72,7 @@ builder.Services.AddScoped<IPaymentHandler, CateringDepositHandler>();
 builder.Services.AddScoped<IPaymentHandler, CateringBalanceHandler>();
 builder.Services.AddScoped<ISweep, QuoteExpiry>();
 builder.Services.AddScoped<ISweep, BalanceReminders>();
+builder.Services.AddDemoScenarios(builder.Configuration);
 
 builder.Services.AddOpenApi();
 builder.Services.AddSingleton((builder.Configuration.GetSection("Delivery").Get<DeliveryOptions>() ?? new DeliveryOptions()).ToZones());
@@ -108,6 +110,7 @@ app.MapCateringEndpoints();
 app.MapCateringStaffEndpoints();
 app.MapQuoteEndpoints();
 app.MapReportingEndpoints();
+app.MapDemoEndpoints();
 app.MapHub<OrderTrackingHub>(OrderTrackingHub.Path).AllowAnonymous();
 app.MapHub<KitchenHub>(KitchenHub.Path).RequireAuthorization(StaffPolicies.Kitchen);
 // The API description is for building against it, not for the public internet.

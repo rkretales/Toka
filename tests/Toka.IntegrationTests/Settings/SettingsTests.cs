@@ -26,7 +26,7 @@ public sealed class SettingsTests(TokaApiFactory api) : IClassFixture<TokaApiFac
     {
         var restaurant = await api.CreateClient().GetFromJsonAsync<Dictionary<string, System.Text.Json.JsonElement>>("/api/restaurant", Ct);
 
-        restaurant!.Keys.Order().ShouldBe(["currency", "demo", "name", "timeZone"]);
+        restaurant!.Keys.Order().ShouldBe(["currency", "demo", "name", "scenarios", "timeZone"]);
         restaurant["currency"].GetString().ShouldBe("EUR");
     }
 

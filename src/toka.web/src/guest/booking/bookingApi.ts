@@ -103,7 +103,7 @@ export function useChangeBooking(token: string) {
 export type PaymentView = { id: string; amount: Money; description: string; status: 'pending' | 'approved' | 'declined' | 'expired' }
 
 export const useRestaurant = () =>
-  useQuery({ queryKey: ['restaurant'], queryFn: () => api<{ name: string; currency: string; timeZone: string; demo: boolean }>('/api/restaurant'), staleTime: Infinity })
+  useQuery({ queryKey: ['restaurant'], queryFn: () => api<{ name: string; currency: string; timeZone: string; demo: boolean; scenarios?: boolean }>('/api/restaurant'), staleTime: Infinity })
 
 /**
  * Where the pay page returns the guest: their booking or their order. The path carries a private
