@@ -27,6 +27,7 @@ export function QuotePage({ token }: { token: string }) {
   const [guests, setGuests] = useState<string | null>(null)
   const [confirmingCancel, setConfirmingCancel] = useState(false)
   const [guestsProblem, setGuestsProblem] = useState(false)
+  const [sameCount, setSameCount] = useState(false)
   // Asking "cancel this event?" moves focus to the question, as the booking page does.
   useEffect(() => {
     if (confirmingCancel) document.getElementById('cancel-question')?.focus()
@@ -150,11 +151,7 @@ export function QuotePage({ token }: { token: string }) {
           {q.canAccept && (
             <>
               <p className="text-muted">{t('quote.terms', { deposit: money(q.deposit), date: dueOn })}</p>
-              {accept.isError && (
-                <p role="alert" className="text-error">
-                  {accept.error instanceof ApiProblem ? accept.error.title : t('menu.error')}
-                </p>
-              )}
+              {accept.isError && <FormAlert>{problemMessage(accept.error, t)}</FormAlert>}
               <button type="button" disabled={accept.isPending} onClick={() => accept.mutate(v.number, { onSuccess: pay })} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:bg-rule disabled:text-muted">
                 {t('quote.accept', { amount: money(q.deposit) })}
               </button>
@@ -163,11 +160,7 @@ export function QuotePage({ token }: { token: string }) {
           {q.canPayBalance && (
             <>
               <p className="text-muted">{t('quote.balanceDue', { amount: money(q.balance), date: dueOn })}</p>
-              {balance.isError && (
-                <p role="alert" className="text-error">
-                  {balance.error instanceof ApiProblem ? balance.error.title : t('menu.error')}
-                </p>
-              )}
+              {balance.isError && <FormAlert>{problemMessage(balance.error, t)}</FormAlert>}
               <button type="button" disabled={balance.isPending} onClick={() => balance.mutate(undefined, { onSuccess: pay })} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:bg-rule disabled:text-muted">
                 {t('quote.payBalance', { amount: money(q.balance) })}
               </button>
@@ -195,7 +188,17 @@ export function QuotePage({ token }: { token: string }) {
                     return
                   }
                   setGuestsProblem(false)
-                  change.mutate(wanted, { onSuccess: () => setGuests(null) })
+                  if (wanted === q.guests) {
+                    setSameCount(true)
+                    return
+                  }
+                  setSameCount(false)
+                  change.mutate(wanted, {
+                    onSuccess: () => {
+                      setGuests(null)
+                      requestAnimationFrame(() => document.getElementById('guests-changed')?.focus())
+                    },
+                  })
                 }}
                 className="space-y-3"
               >
@@ -218,7 +221,12 @@ export function QuotePage({ token }: { token: string }) {
                   </GuestField>
                 </div>
                 {change.isError && !serverFieldErrors(change.error, t).guests && <FormAlert>{problemMessage(change.error, t)}</FormAlert>}
-                {change.isSuccess && <p role="status">{t('quote.changed', { number: change.data.version.number })}</p>}
+                {sameCount && <p role="status">{t('quote.nothingChanged')}</p>}
+                {change.isSuccess && !sameCount && (
+                  <p id="guests-changed" role="status" tabIndex={-1} className="outline-none">
+                    {t('quote.changed', { number: change.data.version.number })}
+                  </p>
+                )}
                 <button type="submit" disabled={change.isPending} className="rounded-sm border border-ink px-5 py-3 hover:bg-surface disabled:opacity-60">
                   {t('quote.updateGuests')}
                 </button>

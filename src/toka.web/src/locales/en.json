@@ -358,7 +358,8 @@
     "cancelNo": "Keep the event",
     "expiredAsk": "Request a new quote",
     "cancelledNote": "This event is cancelled. Any refund due goes back to the card you paid with.",
-    "guestsRange": "Enter a number of guests from 10 to 300."
+    "guestsRange": "Enter a number of guests from 10 to 300.",
+    "nothingChanged": "That is the guest count we already have."
   },
   "calendar": {
     "previousMonth": "Previous month",
@@ -394,12 +395,22 @@
       "party_size": "That party size cannot sit there. Please choose another room.",
       "not_a_start_time": "Please choose one of the times shown.",
       "counter_allergy": "The counter serves a fixed omakase that cannot avoid that allergen. Please book the dining room.",
-      "not_changeable": "This booking can no longer be changed online. Please call us."
+      "not_changeable": "This booking can no longer be changed online. Please call us.",
+      "not_found": "This booking link is not valid."
     },
     "catering": {
       "too_soon": "Catering needs at least 5 days’ notice. Please choose a later date.",
       "too_few_guests": "Catering starts at 10 guests.",
-      "too_many_guests": "For more than 300 guests, please call us."
+      "too_many_guests": "For more than 300 guests, please call us.",
+      "quote_changed": "We have sent a newer version of this quote. Please look at it before accepting.",
+      "quote_expired": "This quote has expired. Please ask us for a new one.",
+      "not_acceptable": "This quote has already been answered.",
+      "too_late_to_change": "The guest count can change until 72 hours before the event. Please call us.",
+      "guest_count": "Catering is for 10 to 300 guests, and at least the package minimum.",
+      "change_by_staff": "This quote has more than one package, so we change the numbers for you. Please reply to our email or call us.",
+      "started": "The event has started, so it can no longer be cancelled here. Please call us.",
+      "wrong_status": "That is not possible at this stage of the event.",
+      "not_found": "This catering link is not valid."
     },
     "order": {
       "slot_full": "That time is now full. Please choose another.",
@@ -412,12 +423,17 @@
       "basket_changed": "Your basket has changed since you saw it. Please check it and order again.",
       "below_minimum": "Delivery to this address has a minimum order.",
       "sold_out": "Something in your basket has just sold out."
+    },
+    "payment": {
+      "expired": "This payment request has expired. Please start again.",
+      "not_found": "This payment link is not valid."
     }
   },
   "notFound": {
     "title": "We could not find that page",
     "body": "The link may be old, or the address mistyped. These may help:",
-    "home": "Home"
+    "home": "Home",
+    "linkTitle": "This link does not work"
   },
   "meta": {
     "home": "Kaiseki, counter and tatami rooms",

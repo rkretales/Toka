@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../../test/axe'
+import i18n from '../../app/i18n'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
 
@@ -95,6 +96,32 @@ describe('catering quote', () => {
 
     await user.click(screen.getByRole('button', { name: 'Pay the €574.00 balance' }))
     expect(await screen.findByRole('heading', { name: 'Pay €574.00' })).toBeInTheDocument()
+  })
+
+  it('says a refused guest change in Japanese on the Japanese site, and takes focus there', async () => {
+    const confirmed = quote({ status: 'confirmed', canAccept: false, canPayBalance: true, canChangeGuests: true, depositPaid: eur(246), balance: eur(574), refundIfCancelled: eur(246), language: 'ja' })
+    server.use(
+      http.get('/api/catering/quotes/tok', () => HttpResponse.json(confirmed)),
+      http.patch('/api/catering/quotes/tok', () =>
+        HttpResponse.json({ status: 409, code: 'catering.too_late_to_change', title: 'The guest count can change until 72 hours before the event. Please call us.' }, { status: 409, headers: { 'Content-Type': 'application/problem+json' } }),
+      ),
+    )
+    await i18n.changeLanguage('ja')
+    try {
+      const user = userEvent.setup()
+      await renderApp('/catering/quote/tok')
+
+      const guests = await screen.findByLabelText('人数')
+      await user.clear(guests)
+      await user.type(guests, '25')
+      await user.click(screen.getByRole('button', { name: '人数を変更する' }))
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('人数の変更はイベントの72時間前までです。')
+      expect(alert).toHaveFocus()
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 
   it('has no detectable accessibility violations', async () => {

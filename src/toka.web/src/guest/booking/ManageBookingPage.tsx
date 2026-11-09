@@ -44,6 +44,10 @@ export function ManageBookingPage({ token }: { token: string }) {
   const [openedAt] = useState(() => Date.now())
   const [justBooked] = useState(() => takeJustBooked(token))
   const [changedNote, setChangedNote] = useState('')
+  // The cancel buttons are gone once it is cancelled: focus goes to the line that says so.
+  useEffect(() => {
+    if (cancel.isSuccess) document.getElementById('cancelled-note')?.focus()
+  }, [cancel.isSuccess])
   // A saved change closes the form; focus goes to the line that says what changed.
   useEffect(() => {
     if (changedNote) document.getElementById('changed-note')?.focus()
@@ -113,12 +117,12 @@ export function ManageBookingPage({ token }: { token: string }) {
         )}
 
         {cancel.isError && (
-          <p role="alert" className="mt-6 text-error">
-            {problemMessage(cancel.error, t)}
-          </p>
+          <div className="mt-6">
+            <FormAlert>{problemMessage(cancel.error, t)}</FormAlert>
+          </div>
         )}
 
-        <p role="status" className="mt-6">
+        <p id="cancelled-note" role="status" tabIndex={-1} className="mt-6 outline-none">
           {cancel.isSuccess && `${t('manage.cancelled')}${cancel.data.refunded.amount > 0 ? ` ${t('manage.refunding', { amount: money(cancel.data.refunded.amount) })}` : ''}`}
         </p>
         {(cancel.isSuccess || ['cancelled', 'lapsed', 'completed', 'no-show'].includes(b.status)) && (

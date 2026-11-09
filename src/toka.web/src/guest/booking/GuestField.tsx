@@ -1,5 +1,5 @@
 import { CircleAlert } from 'lucide-react'
-import { useId, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 export const guestControl = 'mt-1 h-11 w-full rounded-sm border border-rule bg-paper px-3 text-g-base aria-invalid:border-error'
@@ -38,10 +38,23 @@ export function GuestField({ label, hint, error, errors, name, optional = false,
   )
 }
 
-/** The line above a form's submit button that says something needs fixing, with an icon. */
-export function FormAlert({ children }: { children: ReactNode }) {
+/**
+ * The line that says something needs fixing, with an icon. When the server answers with a problem,
+ * focus moves here (or to the first field marked invalid in the same form), so it never falls to the
+ * page behind a button that was busy. `focus={false}` is for a warning that answers a choice the
+ * guest is still making, which must not take focus from it.
+ */
+export function FormAlert({ children, focus = true }: { children: ReactNode; focus?: boolean }) {
+  const alert = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (!focus) return
+    // The form's own check has already put focus on the first problem field: leave it there.
+    if (document.activeElement?.closest('[data-field]')) return
+    const invalid = alert.current?.closest('form')?.querySelector<HTMLElement>('[aria-invalid="true"]')
+    ;(invalid ?? alert.current)?.focus()
+  }, [children, focus])
   return (
-    <p role="alert" className="flex max-w-prose items-start gap-2 text-error">
+    <p ref={alert} role="alert" tabIndex={-1} className="flex max-w-prose items-start gap-2 text-error outline-none">
       <CircleAlert size={18} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0" />
       <span>{children}</span>
     </p>

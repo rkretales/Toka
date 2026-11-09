@@ -293,7 +293,7 @@ export function BookPage() {
 
         <div className="col-span-12 grid grid-cols-12 gap-x-6 border-t border-rule pt-8">
           <div className="col-span-12 space-y-4 md:col-span-9 md:col-start-4">
-            {counterConflict && <FormAlert>{t('book.counterAllergy')}</FormAlert>}
+            {counterConflict && <FormAlert focus={false}>{t('book.counterAllergy')}</FormAlert>}
             {!counterConflict && refusal && <FormAlert>{refusal}</FormAlert>}
             {deposit > 0 && <p className="max-w-prose text-muted">{t('book.deposit', { amount: money(deposit) })}</p>}
             <button
