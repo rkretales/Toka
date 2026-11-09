@@ -11,5 +11,8 @@ afterEach(() => {
   vi.useRealTimers()
   server.resetHandlers()
   cleanup()
+  // A basket, a theme or a just-booked mark left by one test must not leak into the next.
+  localStorage.clear()
+  sessionStorage.clear()
 })
 afterAll(() => server.close())

@@ -17,7 +17,7 @@
     "rooms": {
       "title": "Three ways to dine",
       "diningTitle": "The dining room",
-      "diningBody": "Seasonal kaiseki in eight or eleven courses, or dishes from the à la carte list. Tables for two to six.",
+      "diningBody": "Seasonal kaiseki in five or eight courses, or dishes from the à la carte list. Tables for two to six.",
       "diningPrice": "Kaiseki from €95",
       "counterTitle": "The counter",
       "counterBody": "Eight seats facing the chef. Omakase at two seatings, 18:00 and 20:45, Tuesday to Sunday.",
@@ -106,7 +106,7 @@
     "phone": "Phone",
     "phoneHint": "Only used if we need to reach you about this booking.",
     "occasion": "Occasion",
-    "occasionHint": "For example a birthday or anniversary. Optional.",
+    "occasionHint": "For example a birthday or anniversary.",
     "allergies": "Allergies in your party",
     "dietaryNotes": "Other dietary needs",
     "seating": "Seating preference",
@@ -207,7 +207,8 @@
     "hold": "We hold the table for 30 minutes after the booked time.",
     "calendar": "Add to calendar",
     "booked": "You are booked",
-    "bookAgain": "Book another table"
+    "bookAgain": "Book another table",
+    "holdCounter": "The omakase begins for everyone together; please arrive ten minutes before."
   },
   "order": {
     "title": "Delivery and takeaway",
@@ -333,7 +334,9 @@
     "cancelRefund": "{{amount}} will be refunded.",
     "cancelForfeit": "It is 14 days or less before the event, so the deposit of {{amount}} is not refunded.",
     "cancelYes": "Yes, cancel",
-    "cancelNo": "Keep the event"
+    "cancelNo": "Keep the event",
+    "expiredAsk": "Request a new quote",
+    "cancelledNote": "This event is cancelled. Any refund due goes back to the card you paid with."
   },
   "calendar": {
     "previousMonth": "Previous month",
@@ -393,5 +396,13 @@
     "title": "We could not find that page",
     "body": "The link may be old, or the address mistyped. These may help:",
     "home": "Home"
+  },
+  "meta": {
+    "home": "Kaiseki, counter and tatami rooms",
+    "order": "Your order",
+    "quote": "Your quote",
+    "pay": "Payment",
+    "booking": "Your booking",
+    "notFound": "Page not found"
   }
 }

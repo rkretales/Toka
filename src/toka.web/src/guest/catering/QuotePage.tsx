@@ -15,7 +15,7 @@ export function QuotePage({ token }: { token: string }) {
   const packages = usePackages()
   const lineName = (name: string) => {
     if (i18n.language !== 'ja') return name
-    return packages.data?.find((p) => p.name.en === name)?.name.ja || name
+    return packages.data?.find((p) => p.name.en === name)?.name.ja || t(`quote.extras.${name}`, { defaultValue: name })
   }
   const navigate = useNavigate()
   const quote = useQuote(token)
@@ -128,8 +128,19 @@ export function QuotePage({ token }: { token: string }) {
           {t('quote.payment')}
         </h2>
         <div className="col-span-12 mt-4 max-w-prose space-y-4 md:col-span-9 md:mt-0">
-          {q.depositPaid.amount > 0 && <p>{t('quote.depositPaid', { amount: money(q.depositPaid) })}</p>}
-          {q.balancePaid.amount > 0 && <p>{t('quote.balancePaid', { amount: money(q.balancePaid) })}</p>}
+          {q.status === 'cancelled' ? (
+            <p>{t('quote.cancelledNote')}</p>
+          ) : (
+            <>
+              {q.depositPaid.amount > 0 && <p>{t('quote.depositPaid', { amount: money(q.depositPaid) })}</p>}
+              {q.balancePaid.amount > 0 && <p>{t('quote.balancePaid', { amount: money(q.balancePaid) })}</p>}
+            </>
+          )}
+          {q.status === 'expired' && (
+            <a href={`mailto:reservations@toka.test?subject=${encodeURIComponent(`${q.reference}`)}`} className="inline-block rounded-sm border border-ink px-5 py-3 hover:bg-surface">
+              {t('quote.expiredAsk')}
+            </a>
+          )}
           {q.canAccept && (
             <>
               <p className="text-muted">{t('quote.terms', { deposit: money(q.deposit), date: dueOn })}</p>
@@ -159,7 +170,7 @@ export function QuotePage({ token }: { token: string }) {
         </div>
       </section>
 
-      {(q.canChangeGuests || q.canCancel) && (
+      {q.status !== 'expired' && (q.canChangeGuests || q.canCancel) && (
         <section aria-labelledby="changes-title" className="mt-12 grid grid-cols-12 gap-x-6 border-t border-rule pt-8">
           <h2 id="changes-title" className="col-span-12 font-serif text-g-xl md:col-span-3">
             {t('quote.changes')}

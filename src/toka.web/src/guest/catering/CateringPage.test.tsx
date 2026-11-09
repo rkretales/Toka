@@ -57,7 +57,7 @@ describe('catering enquiries', () => {
     await user.type(screen.getByLabelText('Phone'), '+00 800')
     await user.click(screen.getByRole('button', { name: 'Send enquiry' }))
 
-    expect(await screen.findByRole('heading', { name: 'Thank you' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Thank you' })).toHaveFocus()
     expect(screen.getByText(/TC-7KQ2MN/)).toBeInTheDocument()
     expect(sent[0]).toMatchObject({ packageId: 'p2', eventDate: '2026-11-20', guests: 24, startTime: '12:00', guest: { name: 'Hana Ito', email: 'hana@example.com' } })
   })

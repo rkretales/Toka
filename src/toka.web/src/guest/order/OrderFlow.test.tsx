@@ -128,6 +128,17 @@ describe('online ordering', () => {
     }
   })
 
+  it('keeps the basket when the page is reloaded, until the order is placed', async () => {
+    const user = userEvent.setup()
+    const first = await renderApp('/order')
+    await user.click(await screen.findByRole('button', { name: 'Add Salmon and roe bento' }))
+    first.unmount()
+
+    await renderApp('/order')
+
+    expect(await screen.findByRole('link', { name: /Review order/ })).toHaveTextContent('1 item')
+  })
+
   it('names what is missing before ordering and moves focus to it', async () => {
     const user = userEvent.setup()
     await renderApp('/order')

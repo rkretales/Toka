@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { checkContact, focusFirstError, problemMessage, serverFieldErrors, type FieldErrors } from '../forms'
 import { addDays } from '../../app/dates'
@@ -66,9 +66,10 @@ export function CateringPage() {
   }
 
   if (send.isSuccess) {
+    // The form is gone: focus moves to the thanks that replaced it (see ThanksHeading).
     return (
       <section className="border-t border-rule pt-12 md:pt-16">
-        <h1 className="font-serif text-g-3xl font-light">{t('catering.thanks')}</h1>
+        <ThanksHeading>{t('catering.thanks')}</ThanksHeading>
         <p className="mt-4 max-w-prose leading-relaxed text-muted">{t('catering.thanksBody', { reference: send.data.reference })}</p>
         <p className="mt-6 border-y border-rule py-4">
           {t('catering.summary', {
@@ -182,5 +183,16 @@ export function CateringPage() {
         </div>
       </form>
     </div>
+  )
+}
+
+/** The heading that replaces the sent form takes focus, so nobody is left on a button that no longer exists. */
+function ThanksHeading({ children }: { children: string }) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => heading.current?.focus(), [])
+  return (
+    <h1 ref={heading} tabIndex={-1} className="font-serif text-g-3xl font-light">
+      {children}
+    </h1>
   )
 }

@@ -13,6 +13,31 @@ import { FormAlert, GuestField, guestControl } from '../booking/GuestField'
 import { usePublicMenu } from '../menu/menuApi'
 import { useBasketQuote, useSlots, useSubmitOrder, type Method, type PricedBasket } from './orderApi'
 
+/**
+ * The basket outlives a reload, so a guest who fills it before opening can order when it opens:
+ * kept in this browser for a day and a half, and cleared once the order is placed.
+ */
+const basketKey = 'toka:basket'
+const basketKeepsFor = 36 * 60 * 60 * 1000
+
+function savedBasket(): Record<string, number> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(basketKey) ?? 'null') as { savedAt: number; quantities: Record<string, number> } | null
+    return saved && Date.now() - saved.savedAt < basketKeepsFor ? saved.quantities : {}
+  } catch {
+    return {}
+  }
+}
+
+function saveBasket(quantities: Record<string, number>) {
+  try {
+    if (Object.values(quantities).some((q) => q > 0)) localStorage.setItem(basketKey, JSON.stringify({ savedAt: Date.now(), quantities }))
+    else localStorage.removeItem(basketKey)
+  } catch {
+    // Without storage the basket simply lasts as long as the page.
+  }
+}
+
 /** Orders are taken Tuesday to Sunday from 17:00 for the same evening; Monday is closed. */
 const ordersOpenAt = '17:00'
 const closedWeekday = 0 // Monday, Monday-first
@@ -34,7 +59,8 @@ export function OrderPage() {
   const navigate = useNavigate()
   const menu = usePublicMenu('online')
   const restaurant = useRestaurant()
-  const [quantities, setQuantities] = useState<Record<string, number>>({})
+  const [quantities, setQuantities] = useState<Record<string, number>>(savedBasket)
+  useEffect(() => saveBasket(quantities), [quantities])
   const [method, setMethod] = useState<Method>('delivery')
   const [address, setAddress] = useState({ street: '', postcode: '' })
   const [slot, setSlot] = useState('asap')
@@ -115,6 +141,7 @@ export function OrderPage() {
       { key: idempotency.current.key, order },
       {
         onSuccess: (placed) => {
+          saveBasket({})
           if (placed.trackingToken && placed.paymentId) {
             rememberPaymentFor(placed.paymentId, `/order/${placed.trackingToken}`)
             void navigate({ to: '/pay/$paymentId', params: { paymentId: placed.paymentId } })
@@ -134,7 +161,7 @@ export function OrderPage() {
 
       {closed && (
         <section aria-labelledby="closed-title" className="mt-10 flex items-start gap-3 border-y border-rule py-5">
-          <Clock size={20} strokeWidth={1.5} aria-hidden="true" className="mt-1 shrink-0 text-shu" />
+          <Clock size={20} strokeWidth={1.5} aria-hidden="true" className="mt-1 shrink-0 text-muted" />
           <div>
             <h2 id="closed-title" className="font-serif text-g-lg">
               {t('order.closedTitle')}

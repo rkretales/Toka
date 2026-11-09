@@ -17,7 +17,7 @@
     "rooms": {
       "title": "三つのお席",
       "diningTitle": "客席",
-      "diningBody": "八品または十一品の季節の懐石、またはアラカルト。二名様から六名様までのテーブル席です。",
+      "diningBody": "五品または八品の季節の懐石、またはアラカルト。二名様から六名様までのテーブル席です。",
       "diningPrice": "懐石 €95より",
       "counterTitle": "カウンター",
       "counterBody": "板前の目の前に八席。おまかせは18:00と20:45の二部制、火曜から日曜まで。",
@@ -106,7 +106,7 @@
     "phone": "電話番号",
     "phoneHint": "ご予約について連絡が必要な場合にのみ使用します。",
     "occasion": "ご利用の目的",
-    "occasionHint": "お誕生日、記念日など。任意です。",
+    "occasionHint": "お誕生日、記念日など。",
     "allergies": "アレルギー",
     "dietaryNotes": "その他の食事制限",
     "seating": "お席のご希望",
@@ -207,7 +207,8 @@
     "hold": "ご予約の時間から30分はお席をお取りしております。",
     "calendar": "カレンダーに追加",
     "booked": "ご予約を承りました",
-    "bookAgain": "別の日を予約する"
+    "bookAgain": "別の日を予約する",
+    "holdCounter": "おまかせは皆様ご一緒に始まります。十分前までにお越しください。"
   },
   "order": {
     "title": "配達・お持ち帰り",
@@ -333,7 +334,14 @@
     "cancelRefund": "{{amount}} を返金いたします。",
     "cancelForfeit": "開始の14日前を過ぎているため、ご予約金 {{amount}} は返金されません。",
     "cancelYes": "キャンセルする",
-    "cancelNo": "キャンセルしない"
+    "cancelNo": "キャンセルしない",
+    "expiredAsk": "新しいお見積もりを依頼する",
+    "cancelledNote": "このご依頼はキャンセルされました。返金がある場合は、お支払いのカードへお戻しします。",
+    "extras": {
+      "Delivery and set-up": "配達と設営",
+      "Service staff": "サービススタッフ",
+      "Equipment hire": "機材のレンタル"
+    }
   },
   "calendar": {
     "previousMonth": "前の月",
@@ -393,5 +401,13 @@
     "title": "ページが見つかりません",
     "body": "リンクが古いか、アドレスが違うようです。こちらからどうぞ。",
     "home": "トップ"
+  },
+  "meta": {
+    "home": "懐石、カウンター、座敷",
+    "order": "ご注文",
+    "quote": "お見積もり",
+    "pay": "お支払い",
+    "booking": "ご予約内容",
+    "notFound": "ページが見つかりません"
   }
 }

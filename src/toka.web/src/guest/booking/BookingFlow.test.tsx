@@ -189,6 +189,7 @@ describe('guest booking flow', () => {
     await renderApp('/booking/tok')
 
     await user.click(await screen.findByRole('button', { name: 'Cancel booking' }))
+    expect(screen.getByText('Cancel this booking?')).toHaveFocus()
     const confirm = screen.getByRole('group', { name: 'Cancel this booking?' })
     await user.click(within(confirm).getByRole('button', { name: 'Yes, cancel' }))
 

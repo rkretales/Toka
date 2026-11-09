@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatMoney } from '../../app/format'
 import { ApiProblem } from '../../app/api'
@@ -44,6 +44,11 @@ export function ManageBookingPage({ token }: { token: string }) {
   const [mode, setMode] = useState<'view' | 'change' | 'cancel'>('view')
   const [openedAt] = useState(() => Date.now())
   const [justBooked] = useState(() => takeJustBooked(token))
+  // Opening the change form or the cancel question moves focus to it, so a keyboard or screen reader user lands there.
+  useEffect(() => {
+    if (mode === 'change') document.getElementById('change-title')?.focus()
+    if (mode === 'cancel') document.getElementById('cancel-question')?.focus()
+  }, [mode])
 
   if (booking.isPending)
     return (
@@ -129,7 +134,7 @@ export function ManageBookingPage({ token }: { token: string }) {
 
         {mode === 'cancel' && changeable.includes(b.status) && (
           <div role="group" aria-labelledby="cancel-question" className="mt-6 border-l-2 border-shu pl-4">
-            <p id="cancel-question" className="font-medium">
+            <p id="cancel-question" tabIndex={-1} className="font-medium">
               {t('manage.cancelQuestion')}
             </p>
             {b.depositPaid.amount > 0 && (
@@ -155,7 +160,7 @@ export function ManageBookingPage({ token }: { token: string }) {
             {t('manage.nextTitle')}
           </h2>
           <p className="mt-3 text-g-sm leading-relaxed text-muted">{t('manage.emailed')}</p>
-          <p className="mt-3 text-g-sm leading-relaxed text-muted">{t('manage.hold')}</p>
+          <p className="mt-3 text-g-sm leading-relaxed text-muted">{b.area === 'counter' ? t('manage.holdCounter') : t('manage.hold')}</p>
           <address className="mt-4 text-g-sm leading-relaxed not-italic">
             {t('home.address')}
             <span className="block text-muted">{t('home.directions')}</span>
@@ -205,7 +210,7 @@ function ChangeForm({ token, booking, onDone }: { token: string; booking: Manage
 
   return (
     <form onSubmit={submit} aria-labelledby="change-title" className="mt-8 space-y-5">
-      <h2 id="change-title" className="font-serif text-g-lg">
+      <h2 id="change-title" tabIndex={-1} className="font-serif text-g-lg">
         {t('manage.changeTitle')}
       </h2>
       <div className="grid max-w-md gap-4 sm:grid-cols-3">

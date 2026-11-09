@@ -17,6 +17,7 @@ describe('guest home', () => {
 
   it('opens on the current Micro-season and offers a booking', async () => {
     await renderApp('/')
+    expect(document.title).toBe('Kaiseki, counter and tatami rooms · Tōka 灯花')
 
     const masthead = screen.getByRole('region', { name: /micro-season/i })
     expect(within(masthead).getByText('楓蔦黄')).toBeInTheDocument()
@@ -53,6 +54,7 @@ describe('guest home', () => {
 
   it('keeps a lost visitor inside the site, with a way on', async () => {
     await renderApp('/no-such-page')
+    expect(document.title).toBe('Page not found · Tōka 灯花')
 
     expect(await screen.findByRole('heading', { name: 'We could not find that page' })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()

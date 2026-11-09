@@ -41,7 +41,7 @@ export function MenuPage() {
           <h2 id="set-menus-title" className="col-span-12 font-serif text-g-xl md:col-span-3">
             {t('menu.setMenus')}
           </h2>
-          <div className="col-span-12 mt-6 grid gap-12 md:col-span-9 md:mt-0 lg:grid-cols-2">
+          <div className="col-span-12 mt-6 grid gap-12 md:col-span-9 md:mt-0">
             {visibleSetMenus.map((setMenu) => (
               <SetMenuCard key={setMenu.id} setMenu={setMenu} />
             ))}

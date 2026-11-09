@@ -56,6 +56,7 @@ const staffRoute = createRoute({
     }
   },
   component: lazyRouteComponent(() => import('../staff/StaffLayout'), 'StaffLayout'),
+  notFoundComponent: lazyRouteComponent(() => import('../staff/StaffNotFound'), 'StaffNotFound'),
 })
 const staffHomeRoute = createRoute({
   getParentRoute: () => staffRoute,

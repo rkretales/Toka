@@ -1,15 +1,33 @@
-import { Link, Outlet } from '@tanstack/react-router'
+import { Link, Outlet, useRouterState } from '@tanstack/react-router'
 import { Menu, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ThemeToggle } from '../app/ThemeToggle'
 import { useDisclosure } from '../app/useDisclosure'
+import { useDocumentTitle } from '../app/useDocumentTitle'
 
 const navItems = [
   { to: '/menu', key: 'nav.menu' },
   { to: '/order', key: 'nav.order' },
   { to: '/catering', key: 'nav.catering' },
 ] as const
+
+/** The tab title for a guest page: what the page is, in the guest's language. */
+function pageTitle(pathname: string, notFound: boolean, t: (key: string) => string) {
+  if (notFound) return t('meta.notFound')
+  const pages: [RegExp, string][] = [
+    [/^\/$/, 'meta.home'],
+    [/^\/menu$/, 'nav.menu'],
+    [/^\/book$/, 'nav.book'],
+    [/^\/booking\//, 'meta.booking'],
+    [/^\/order$/, 'order.title'],
+    [/^\/order\//, 'meta.order'],
+    [/^\/catering\/quote\//, 'meta.quote'],
+    [/^\/catering$/, 'nav.catering'],
+    [/^\/pay\//, 'meta.pay'],
+  ]
+  return t(pages.find(([pattern]) => pattern.test(pathname))?.[1] ?? 'meta.notFound')
+}
 
 const bookButton = 'rounded-sm bg-shu px-3 py-1.5 text-shu-fg transition-opacity duration-150 ease-[var(--ease-out)] hover:opacity-90'
 
@@ -18,6 +36,8 @@ export function GuestLayout({ children }: { children?: ReactNode }) {
   const { t, i18n } = useTranslation()
   const otherLanguage = i18n.language === 'ja' ? 'en' : 'ja'
   const { open, buttonProps } = useDisclosure('site-nav')
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  useDocumentTitle(`${pageTitle(pathname, children !== undefined, t)} · Tōka 灯花`)
 
   return (
     <div data-region="guest" className="min-h-dvh bg-paper text-ink">

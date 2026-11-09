@@ -1,9 +1,10 @@
-import { Link, Navigate, Outlet, useNavigate } from '@tanstack/react-router'
+import { Link, Navigate, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import { LogOut, Menu, X } from 'lucide-react'
 import { formatDate } from '../app/dates'
 import { todayIn } from '../app/format'
 import { ThemeToggle } from '../app/ThemeToggle'
 import { useDisclosure } from '../app/useDisclosure'
+import { useDocumentTitle } from '../app/useDocumentTitle'
 import { useRestaurant } from '../guest/booking/bookingApi'
 import { useSignOut, useStaffMember, type StaffRole } from './auth'
 
@@ -32,6 +33,13 @@ export function StaffLayout() {
   const signOut = useSignOut()
   const navigate = useNavigate()
   const { open, buttonProps } = useDisclosure('staff-screens')
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  // The screen's own name in the tab: the longest navigation entry the address starts with.
+  const screen = [...staffNavigation, testingItem]
+    .filter((item) => pathname === item.to || (item.to !== '/staff' && pathname.startsWith(`${item.to}/`)))
+    .sort((a, b) => b.to.length - a.to.length)[0]
+  // An address no screen answers to is named by the not-found page shown inside.
+  useDocumentTitle(screen ? `${screen.label} · Tōka staff` : null)
   // The restaurant's date, not the browser's: a manager abroad still sees the service day.
   const today = restaurant.data ? formatDate(todayIn(restaurant.data.timeZone), 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : ''
 
@@ -72,7 +80,7 @@ export function StaffLayout() {
                 <Link
                   to={item.to}
                   activeOptions={{ exact: item.to === '/staff' }}
-                  className="block rounded-sm px-2 py-1.5 hover:bg-paper [&.active]:bg-paper [&.active]:font-medium"
+                  className="block rounded-sm px-2 py-1.5 hover:bg-paper [&.active]:bg-paper [&.active]:font-medium [&.active]:shadow-[inset_2px_0_0_var(--shu)]"
                 >
                   {item.label}
                 </Link>
