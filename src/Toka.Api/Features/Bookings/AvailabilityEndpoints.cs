@@ -12,6 +12,8 @@ public static class AvailabilityEndpoints
 {
     public sealed record TimeOffer(string Time, string Service, bool Available, int? SeatsLeft);
 
+    public sealed record OpenDays(DateOnly From, DateOnly To, IReadOnlyList<DateOnly> Open);
+
     public sealed record ClosureRequest(DateOnly Date, string? Service, [property: StringLength(200)] string? Reason);
 
     public sealed record ClosureResponse(Guid Id, DateOnly Date, string? Service, string Reason);
@@ -19,6 +21,7 @@ public static class AvailabilityEndpoints
     public static IEndpointRouteBuilder MapAvailabilityEndpoints(this IEndpointRouteBuilder routes)
     {
         routes.MapGet("/api/availability", GetAsync).WithTags("Bookings").AllowAnonymous();
+        routes.MapGet("/api/availability/days", GetDaysAsync).WithTags("Bookings").AllowAnonymous();
 
         var closures = routes.MapGroup("/api/staff/closures").WithTags("Bookings").RequireAuthorization(StaffPolicies.Manage);
         closures.MapGet("/", ListClosuresAsync);
@@ -42,6 +45,17 @@ public static class AvailabilityEndpoints
 
         var offers = await availability.OnAsync(date, parsedArea, partySize, byStaff, ct);
         return TypedResults.Ok(offers.Select(o => new TimeOffer(o.Slot.Start.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), o.Slot.Service, o.Available, o.SeatsLeft)).ToList());
+    }
+
+    private static async Task<IResult> GetDaysAsync(string area, Availability availability, CancellationToken ct)
+    {
+        if (!AreaCodes.TryParse(area, out var parsedArea))
+        {
+            return Problems.Validation("area", "Use dining-room, counter or tatami-room.");
+        }
+
+        var (from, to, open) = await availability.OpenDaysAsync(parsedArea, ct);
+        return TypedResults.Ok(new OpenDays(from, to, open));
     }
 
     private static async Task<Ok<List<ClosureResponse>>> ListClosuresAsync(TokaDbContext db, CancellationToken ct) =>

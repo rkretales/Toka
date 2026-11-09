@@ -42,6 +42,24 @@ public sealed class Availability(TokaDbContext db, RestaurantClock clock, TimePr
         })];
     }
 
+    /// <summary>
+    /// The days in the online booking window on which an Area takes guests at all, for the guest
+    /// calendar. A full day still counts as open: its guests can join the Waitlist.
+    /// </summary>
+    public async Task<(DateOnly From, DateOnly To, IReadOnlyList<DateOnly> Open)> OpenDaysAsync(Area area, CancellationToken ct)
+    {
+        var from = await clock.TodayAsync(ct);
+        var to = from.AddDays(BookingRules.BookingWindow.Days);
+        var closures = await db.Closures.AsNoTracking().Where(c => c.Date >= from && c.Date <= to).Select(c => new Closure(c.Date, c.Service)).ToListAsync(ct);
+        var schedule = ServiceSchedule.Standard(closures);
+
+        var open = Enumerable.Range(0, to.DayNumber - from.DayNumber + 1)
+            .Select(from.AddDays)
+            .Where(date => schedule.SlotsOn(date, area).Count > 0)
+            .ToList();
+        return (from, to, open);
+    }
+
     public async Task<ServiceSchedule> ScheduleAsync(DateOnly date, CancellationToken ct)
     {
         var closures = await db.Closures.AsNoTracking().Where(c => c.Date == date).Select(c => new Closure(c.Date, c.Service)).ToListAsync(ct);

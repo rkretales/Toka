@@ -105,7 +105,7 @@ JSON over HTTP under `/api`. Errors are RFC 9457 ProblemDetails (`application/pr
 | Area | Endpoints |
 |---|---|
 | Public menu | `GET /api/menu?channel=dine-in\|online` |
-| Availability | `GET /api/availability?date&area&partySize` |
+| Availability | `GET /api/availability?date&area&partySize` · `GET /api/availability/days?area` (open days in the booking window, for the calendar) |
 | Bookings | `POST /api/bookings` · `GET/PATCH/DELETE /api/bookings/manage/{token}` |
 | Payments (simulated) | `GET /api/payments/{id}` · `POST /api/payments/{id}/approve\|decline` |
 | Waitlist | `POST /api/waitlist` |
