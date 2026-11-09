@@ -132,6 +132,20 @@ describe('today', () => {
     expect(screen.queryByRole('region', { name: 'Catering' })).not.toBeInTheDocument()
   })
 
+  it('says how late a guest is, as the floor does', async () => {
+    signInAs('Host')
+    server.use(
+      http.get('/api/staff/floor', () =>
+        HttpResponse.json({ date: '2026-11-10', resources: [], bookings: [booking('e1', 'Ines Vidal', '15:20', 'confirmed'), booking('e2', 'Kai Berg', '17:10', 'confirmed')] }),
+      ),
+    )
+    await renderApp('/staff')
+
+    const next = await screen.findByRole('list', { name: 'Coming next' })
+    expect(within(next).getByText(/Ines Vidal/).closest('li')).toHaveTextContent('Late 2 h 10')
+    expect(within(next).getByText(/Kai Berg/).closest('li')).toHaveTextContent('Late 20 min')
+  })
+
   it('gives the kitchen the covers, the allergies and its open orders, but not the floor', async () => {
     signInAs('Kitchen')
     await renderApp('/staff')

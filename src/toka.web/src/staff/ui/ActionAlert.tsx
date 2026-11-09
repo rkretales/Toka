@@ -91,7 +91,7 @@ function PinnedNote({ role, icon, onDismiss, children }: { role?: 'alert'; icon:
     // Escape dismisses it and leaves focus where it was.
     const onKeyDown = (event: KeyboardEvent) => {
       // A sheet or panel with focus takes its own Escape.
-      if (event.key === 'Escape' && !event.defaultPrevented && !document.activeElement?.closest('dialog, aside[aria-label]')) dismiss.current()
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.activeElement?.closest('dialog, [data-side-panel]')) dismiss.current()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => {

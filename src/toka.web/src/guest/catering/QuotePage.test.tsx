@@ -67,6 +67,8 @@ describe('catering quote', () => {
     await renderApp('/catering/quote/tok')
 
     expect(await screen.findByRole('status')).toHaveTextContent('This quote has expired')
+    // Said first, with the way on beside it.
+    expect(screen.getByRole('link', { name: 'Request a new quote' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Accept/ })).not.toBeInTheDocument()
   })
 

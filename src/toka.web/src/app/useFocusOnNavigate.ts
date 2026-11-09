@@ -5,6 +5,15 @@ import { useEffect } from 'react'
 // layout entered later (the staff app after signing in) still focuses its page.
 const started = new WeakSet<object>()
 
+// Whether the move under way came from the browser's Back or Forward, which restores the scroll.
+let movedByHistory = false
+if (typeof window !== 'undefined') window.addEventListener('popstate', () => (movedByHistory = true))
+
+const inView = (element: Element) => {
+  const box = element.getBoundingClientRect()
+  return box.bottom > 0 && box.top < window.innerHeight
+}
+
 /**
  * After an in-app move to another page, focus goes to that page's heading, as a full page load would
  * start a screen reader at the top: otherwise focus stays on a link or button that is gone, which
@@ -14,12 +23,17 @@ const started = new WeakSet<object>()
  *
  * It waits for the move to resolve: the router changes the address first and keeps the old page on
  * screen while the new one loads, and that page's heading must not be the one focused.
+ *
+ * Back and Forward bring the page back where it was scrolled to: focus then goes to the first heading
+ * in view (or the first control in view), not to a page heading far above the screen.
  */
 export function useFocusOnNavigate(pathname: string, scope: string) {
   const resolved = useRouterState({ select: (state) => state.resolvedLocation?.pathname })
   const router = useRouter()
   useEffect(() => {
     if (resolved !== pathname) return
+    const back = movedByHistory
+    movedByHistory = false
     if (!started.has(router)) {
       started.add(router)
       return
@@ -33,20 +47,28 @@ export function useFocusOnNavigate(pathname: string, scope: string) {
       const active = document.activeElement
       // The user, or the page itself, has put focus somewhere since: leave it there.
       if (active && active !== document.body && active !== from && active !== main) return true
-      const heading = main?.querySelector<HTMLElement>('h1')
-      if (!heading) return false
-      if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
+      const title = main?.querySelector<HTMLElement>('h1')
+      if (!main || !title) return false
+      const heading =
+        !back || inView(title)
+          ? title
+          : ([...main.querySelectorAll<HTMLElement>('h2, h3')].find(inView) ??
+            [...main.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([type="hidden"]), select, textarea')].find(inView) ??
+            title)
+      if (/^H[1-3]$/.test(heading.tagName) && !heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
       heading.focus({ preventScroll: true })
       return true
     }
-    const frame = requestAnimationFrame(() => {
+    // Two frames, so after Back the router has put the scroll back before what is in view is judged.
+    let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(start)))
+    function start() {
       if (attempt()) return
       observer = new MutationObserver(() => {
         if (attempt()) observer?.disconnect()
       })
       observer.observe(document.body, { childList: true, subtree: true })
       timer = window.setTimeout(() => observer?.disconnect(), 8000)
-    })
+    }
     return () => {
       cancelAnimationFrame(frame)
       observer?.disconnect()

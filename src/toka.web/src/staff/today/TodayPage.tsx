@@ -10,6 +10,7 @@ import { useStaffMember, type StaffRole } from '../auth'
 import { useCateringEvents } from '../catering/cateringAdminApi'
 import { useFloor } from '../floor/floorApi'
 import { isOpen, useKitchenOrders } from '../kitchen/kitchenApi'
+import { lateness, minutesFrom } from '../ui/lateness'
 
 type ServiceDay = {
   date: string
@@ -126,7 +127,7 @@ function ComingNext({ date, now }: { date: string; now: string }) {
               ) : b.localTime < now ? (
                 <span className="flex items-center gap-1 text-s-xs font-medium">
                   <Clock size={14} strokeWidth={1.5} aria-hidden="true" />
-                  Late
+                  Late {lateness(minutesFrom(b.localTime, now))}
                 </span>
               ) : (
                 <span />

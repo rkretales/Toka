@@ -103,10 +103,12 @@ describe('costing tools', () => {
     const user = userEvent.setup()
     await renderApp('/staff/costing')
 
-    // A styled button stands in for the browser's file control, and the chosen file is named beside it.
-    expect(await screen.findByText('No file chosen')).toBeInTheDocument()
+    // A styled button stands in for the browser's file control; the chosen file is named beside it once there is one.
+    await screen.findByLabelText('Import supplier price list (CSV)')
+    expect(screen.queryByText('No file chosen')).not.toBeInTheDocument()
     const file = new File(['name,price_per_unit,effective_from\nSea bream,19,2026-11-01\n'], 'prices.csv', { type: 'text/csv' })
     await user.upload(screen.getByLabelText('Import supplier price list (CSV)'), file)
+    expect(await screen.findByText('prices.csv')).toBeInTheDocument()
 
     // The import's own status line (the page also keeps one for saved notes).
     expect(await screen.findByText(/2 prices imported/)).toHaveAttribute('role', 'status')

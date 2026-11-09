@@ -184,6 +184,22 @@
     scroll-margin-top: 5rem;
   }
 
+  /*
+   * Staff fields focused for an error scroll into view with their label above them, and clear of a
+   * side panel's or sheet's stuck bars (its close bar, a sheet's stuck heading, the Save bar).
+   */
+  #staff-main :is(input, select, textarea) {
+    scroll-margin-top: 2.5rem;
+  }
+  [data-side-panel] :is(input, select, textarea) {
+    scroll-margin-top: 4.5rem;
+    scroll-margin-bottom: 4.5rem;
+  }
+  dialog :is(input, select, textarea) {
+    scroll-margin-top: 6.5rem;
+    scroll-margin-bottom: 4.5rem;
+  }
+
   /* Headings break where a reader would: balanced lines, and in Japanese at phrase boundaries. */
   :is(h1, h2, h3) {
     text-wrap: balance;

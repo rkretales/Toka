@@ -6,6 +6,7 @@ import { usePublicMenu } from '../../guest/menu/menuApi'
 import { FormAlert, TextField } from '../ui/fields'
 import { staffProblem } from '../ui/problems'
 import { useCloseBill, type Bill, type FloorBooking } from './floorApi'
+import { PanelFoot } from '../ui/SidePanel'
 
 type Item = { key: string; dishId: string | null; setMenuId: string | null; name: string; unit: number }
 type Group = { id: string; title: string; items: Item[] }
@@ -145,14 +146,14 @@ export function BillForm({ booking, onClosed, onCancel }: { booking: FloorBookin
       ) : (
         close.isError && <FormAlert>{staffProblem(close.error, 'The bill could not be closed.')}</FormAlert>
       )}
-      <div className="flex gap-2">
+      <PanelFoot>
         <button type="submit" disabled={close.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-50">
           Close bill
         </button>
         <button type="button" onClick={onCancel} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
           Cancel
         </button>
-      </div>
+      </PanelFoot>
     </form>
   )
 }

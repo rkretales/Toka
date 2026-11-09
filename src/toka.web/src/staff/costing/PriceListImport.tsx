@@ -8,7 +8,7 @@ import { useImportPriceList } from './costingApi'
  *
  * The file input stays a real one, so keyboards and screen readers get the browser's own control;
  * it is only hidden visually, behind a secondary button (its label) that shows its focus, and the
- * chosen file is named beside it.
+ * chosen file, once there is one, is named beside it.
  */
 export function PriceListImport() {
   const inputId = useId()
@@ -48,7 +48,8 @@ export function PriceListImport() {
         <Upload size={16} strokeWidth={1.5} aria-hidden="true" />
         Import supplier price list (CSV)
       </label>
-      <span className={`min-w-0 truncate text-s-xs ${fileName ? '' : 'text-muted'}`}>{fileName ?? 'No file chosen'}</span>
+      {/* Nothing is said until a file is chosen: "No file chosen" read as the browser's own control. */}
+      {fileName && <span className="min-w-0 truncate text-s-xs">{fileName}</span>}
       <p id={hintId} className="w-full text-s-xs text-muted">
         Columns: name, price_per_unit, effective_from.
       </p>

@@ -142,6 +142,23 @@ describe('guest book', () => {
     await vi.waitFor(() => expect(merged).toEqual({ intoGuestId: 'g2' }))
   })
 
+  it('names a failed merge by the profile email too, since guests can share a name', async () => {
+    signInAs('Manager')
+    serve(true)
+    server.use(
+      http.get('/api/staff/guests', () => HttpResponse.json([...rows(true), { id: 'g2', name: 'Mika Tanaka', email: 'mika.t@example.org', visits: 1, lastVisit: null, tags: [], spend: null }])),
+      http.post('/api/staff/guests/g1/merge', () => HttpResponse.json({ title: 'Service Unavailable', status: 503 }, { status: 503 })),
+    )
+    const user = userEvent.setup()
+    await renderApp('/staff/guests/g1')
+
+    await user.type(await screen.findByRole('searchbox'), 'Mika')
+    await user.click(await screen.findByRole('button', { name: 'Merge into Mika Tanaka, mika.t@example.org' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, merge' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Merge into Mika Tanaka \(mika\.t@example\.org\): \S/)
+  })
+
   it('asks with focus on the question, and names the guest when anonymising fails', async () => {
     signInAs('Manager')
     serve(true)

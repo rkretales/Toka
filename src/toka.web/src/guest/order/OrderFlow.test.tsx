@@ -56,6 +56,30 @@ describe('online ordering', () => {
     await user.type(screen.getByLabelText('Phone'), '+00 600')
   }
 
+  it('shows what is in the basket at once, and says the total is being worked out until it is', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    server.use(
+      http.post('/api/baskets/quote', async () => {
+        await held
+        return HttpResponse.json(basket(52))
+      }),
+    )
+    const user = userEvent.setup()
+    await renderApp('/order')
+
+    await user.click(await screen.findByRole('button', { name: 'Add Salmon and roe bento' }))
+    await user.click(screen.getByRole('button', { name: 'Add Salmon and roe bento' }))
+    const basketForm = screen.getByRole('form', { name: 'Your order' })
+    expect(within(basketForm).getByText('2 × Salmon and roe bento')).toBeInTheDocument()
+    expect(within(basketForm).getByText('Working out the total…')).toBeInTheDocument()
+    expect(within(basketForm).queryByText('Nothing yet. Add something from the menu.')).not.toBeInTheDocument()
+
+    release()
+    expect(await within(basketForm).findByText('€52.00', { selector: '[data-total]' })).toBeInTheDocument()
+    expect(within(basketForm).queryByText('Working out the total…')).not.toBeInTheDocument()
+  })
+
   it('keeps the running total in reach while the guest is still choosing', async () => {
     const user = userEvent.setup()
     await renderApp('/order')

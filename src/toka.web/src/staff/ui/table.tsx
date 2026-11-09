@@ -57,10 +57,10 @@ export const figure = 'text-right whitespace-nowrap'
  * xl, or beside an open side panel. It takes the row's background, so rows set one (bg-paper
  * unless highlighted).
  */
+// A held cell draws no rule of its own: the row's border runs on under it, scrolled or not, and a
+// second rule drawn in the cell showed as a 2px seam beside the 1px rules of the other cells.
 export const firstCell =
-  'max-xl:sticky max-xl:left-0 max-xl:z-[1] max-xl:bg-inherit group-data-[panel=open]/panel:sticky group-data-[panel=open]/panel:left-0 group-data-[panel=open]/panel:z-[1] group-data-[panel=open]/panel:bg-inherit ' +
-  // A held cell keeps its row's rule (a collapsed border stays behind when a sticky cell moves).
-  'max-xl:shadow-[inset_0_-1px_0_var(--rule)] group-data-[panel=open]/panel:shadow-[inset_0_-1px_0_var(--rule)]'
+  'max-xl:sticky max-xl:left-0 max-xl:z-[1] max-xl:bg-inherit group-data-[panel=open]/panel:sticky group-data-[panel=open]/panel:left-0 group-data-[panel=open]/panel:z-[1] group-data-[panel=open]/panel:bg-inherit'
 /**
  * The actions cell of a row (or the header), held at the right edge when the frame scrolls
  * sideways: a row's action never needs a scroll. While the table does scroll, figures passing under
@@ -72,7 +72,6 @@ const heldFade =
   'group-data-[overflows=true]/frame:before:pointer-events-none group-data-[overflows=true]/frame:before:absolute group-data-[overflows=true]/frame:before:inset-y-0 group-data-[overflows=true]/frame:before:right-full group-data-[overflows=true]/frame:before:w-8 group-data-[overflows=true]/frame:before:bg-inherit group-data-[overflows=true]/frame:before:[mask-image:linear-gradient(to_left,black_50%,transparent)]'
 export const lastCell =
   'max-xl:sticky max-xl:right-0 max-xl:z-[1] max-xl:bg-inherit group-data-[panel=open]/panel:sticky group-data-[panel=open]/panel:right-0 group-data-[panel=open]/panel:z-[1] group-data-[panel=open]/panel:bg-inherit ' +
-  'max-xl:shadow-[inset_0_-1px_0_var(--rule)] group-data-[panel=open]/panel:shadow-[inset_0_-1px_0_var(--rule)] ' +
   heldFade
 export const lastHeadCell = `max-xl:right-0 max-xl:z-20 group-data-[panel=open]/panel:right-0 group-data-[panel=open]/panel:z-20 ${heldFade}`
 export const firstHeadCell = 'max-xl:left-0 max-xl:z-20 group-data-[panel=open]/panel:left-0 group-data-[panel=open]/panel:z-20'

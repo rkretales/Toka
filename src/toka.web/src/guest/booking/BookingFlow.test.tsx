@@ -189,13 +189,18 @@ describe('guest booking flow', () => {
         patched = await request.json()
         return HttpResponse.json({ booking: managed({ partySize: 3 }), depositChange: { due: eur(0), refund: eur(0) } })
       }),
+      http.delete('/api/bookings/manage/tok', () => HttpResponse.json({ status: 'cancelled', refunded: eur(0) })),
     )
     const user = userEvent.setup()
     await renderApp('/booking/tok')
     await user.click(await screen.findByRole('button', { name: 'Change booking' }))
 
-    await user.click(await screen.findByRole('button', { name: 'Save changes' }))
-    expect(screen.getByText(/Nothing has changed yet/)).toHaveAttribute('role', 'status')
+    const save = await screen.findByRole('button', { name: 'Save changes' })
+    await user.click(save)
+    const nothing = screen.getByText(/Nothing has changed yet/)
+    expect(nothing).toHaveAttribute('role', 'status')
+    // Said under the button, so the button just pressed stays where it was.
+    expect(save.compareDocumentPosition(nothing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(patched).toBeUndefined()
 
     await user.selectOptions(screen.getByLabelText('Guests'), '3')
@@ -204,6 +209,12 @@ describe('guest booking flow', () => {
     expect(await screen.findByText('Your booking is changed.')).toHaveFocus()
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
     expect(patched).toMatchObject({ partySize: 3 })
+
+    // Cancelled afterwards, the earlier "changed" note goes.
+    await user.click(screen.getByRole('button', { name: 'Cancel booking' }))
+    await user.click(within(screen.getByRole('group', { name: 'Cancel this booking?' })).getByRole('button', { name: 'Yes, cancel' }))
+    expect(await screen.findByText(/Your booking is cancelled/)).toBeInTheDocument()
+    expect(screen.queryByText('Your booking is changed.')).not.toBeInTheDocument()
   })
 
   it('cancels from the booking page and states the refund', async () => {

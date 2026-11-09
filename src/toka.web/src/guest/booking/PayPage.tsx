@@ -3,7 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiProblem } from '../../app/api'
-import { formatMoney, guestDate, guestDateTime, todayIn } from '../../app/format'
+import { formatMoney, guestDate, todayIn } from '../../app/format'
 import { problemMessage } from '../forms'
 import { managedKey, markJustBooked, useRestaurant, type PaymentView } from './bookingApi'
 import { BrokenLink } from '../BrokenLink'
@@ -184,7 +184,7 @@ function Summary({ payment, showRefund, showHold }: { payment: PaymentView; show
             {!what.refundableUntil
               ? t('pay.refundRule')
               : new Date(what.refundableUntil).getTime() > openedAt
-                ? t('pay.refundUntil', { when: guestDateTime(dayOf(what.refundableUntil), clockOf(what.refundableUntil), i18n.language, 'short') })
+                ? t('pay.refundUntil', { when: t('pay.holdDay', { time: clockOf(what.refundableUntil), day: guestDate(dayOf(what.refundableUntil), i18n.language, 'short') }) })
                 : t('pay.noRefund')}
           </p>
           )}

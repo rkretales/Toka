@@ -240,6 +240,7 @@
     "soldOut": "本日終了",
     "basket": "ご注文内容",
     "empty": "まだ何も選ばれていません。",
+    "pricing": "合計を計算しています…",
     "method": "受け取り方法",
     "delivery": "配達",
     "takeaway": "お持ち帰り",
@@ -370,8 +371,7 @@
       "Equipment hire": "機材のレンタル"
     },
     "guestsRange": "人数は10名様から300名様の間でご入力ください。",
-    "nothingChanged": "すでにその人数で承っています。",
-    "nextStep": "次のご案内"
+    "nothingChanged": "すでにその人数で承っています。"
   },
   "calendar": {
     "previousMonth": "前の月",

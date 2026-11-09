@@ -240,6 +240,7 @@
     "soldOut": "Sold out today",
     "basket": "Your order",
     "empty": "Nothing yet. Add something from the menu.",
+    "pricing": "Working out the total…",
     "method": "How",
     "delivery": "Delivery",
     "takeaway": "Takeaway",
@@ -365,8 +366,7 @@
     "expiredAsk": "Request a new quote",
     "cancelledNote": "This event is cancelled. Any refund due goes back to the card you paid with.",
     "guestsRange": "Enter a number of guests from 10 to 300.",
-    "nothingChanged": "That is the guest count we already have.",
-    "nextStep": "Next step"
+    "nothingChanged": "That is the guest count we already have."
   },
   "calendar": {
     "previousMonth": "Previous month",

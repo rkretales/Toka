@@ -43,6 +43,8 @@ describe('side panel', () => {
     expect(screen.getByRole('button', { name: 'Edit', hidden: true }).closest('[inert]')).not.toBeNull()
     expect(screen.getByRole('navigation', { hidden: true }).closest('[inert]')).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Save dish' }).closest('[inert]')).toBeNull()
+    // Over the page it is a modal dialog, announced as one.
+    expect(screen.getByRole('dialog', { name: 'Edit dish' })).toHaveAttribute('aria-modal', 'true')
 
     await user.keyboard('{Escape}')
     expect(document.querySelector('[inert]')).toBeNull()
@@ -56,5 +58,6 @@ describe('side panel', () => {
 
     await user.click(screen.getByRole('button', { name: 'Edit' }))
     expect(document.querySelector('[inert]')).toBeNull()
+    expect(screen.getByRole('complementary', { name: 'Edit dish' })).not.toHaveAttribute('aria-modal')
   })
 })

@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
+import { Clock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiProblem } from '../../app/api'
@@ -87,6 +88,20 @@ export function QuotePage({ token }: { token: string }) {
           <dt className="text-muted">{t('quote.guests')}</dt>
           <dd className="tabular">{t('manage.party', { count: q.guests })}</dd>
         </dl>
+        {/* An expired quote says so first, at reading size, with the way on beside it, as a closed order page does. */}
+        {q.status === 'expired' && (
+          <div className="col-span-12 mt-10 flex items-start gap-3 border-y border-rule py-5">
+            <Clock size={20} strokeWidth={1.5} aria-hidden="true" className="mt-1 shrink-0 text-muted" />
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+              <p role="status" className="max-w-prose">
+                {t('quote.status.expired')}
+              </p>
+              <a href={`mailto:reservations@toka.test?subject=${encodeURIComponent(`${q.reference}`)}`} className="inline-block rounded-sm border border-ink px-5 py-3 hover:bg-surface">
+                {t('quote.expiredAsk')}
+              </a>
+            </div>
+          </div>
+        )}
       </header>
 
       <section aria-labelledby="version-title" className="mt-12 grid grid-cols-12 gap-x-6">
@@ -94,9 +109,11 @@ export function QuotePage({ token }: { token: string }) {
           <h2 id="version-title" className="font-serif text-g-xl">
             {t('quote.version', { number: v.number })}
           </h2>
-          <p className="mt-1 text-g-sm text-muted" role="status">
-            {t(`quote.status.${q.status}`, { date: guestDate(v.expiresAt.slice(0, 10), language, 'short') })}
-          </p>
+          {q.status !== 'expired' && (
+            <p className="mt-1 text-g-sm text-muted" role="status">
+              {t(`quote.status.${q.status}`, { date: guestDate(v.expiresAt.slice(0, 10), language, 'short') })}
+            </p>
+          )}
         </div>
         <div className="col-span-12 mt-4 md:col-span-9 md:mt-0">
           <table className="tabular w-full border-collapse text-left">
@@ -148,46 +165,43 @@ export function QuotePage({ token }: { token: string }) {
         </div>
       </section>
 
-      <section aria-labelledby="next-title" className="mt-12 grid grid-cols-12 gap-x-6 border-t border-rule pt-8">
-        <h2 id="next-title" className="col-span-12 font-serif text-g-xl md:col-span-3">
-          {q.status === 'expired' ? t('quote.nextStep') : t('quote.payment')}
-        </h2>
-        <div className="col-span-12 mt-4 max-w-prose space-y-4 md:col-span-9 md:mt-0">
-          {q.status === 'cancelled' ? (
-            <p id="cancelled-note" role="status" tabIndex={-1} className="outline-none">
-              {t('quote.cancelledNote')}
-            </p>
-          ) : (
-            <>
-              {q.depositPaid.amount > 0 && <p>{t('quote.depositPaid', { amount: money(q.depositPaid) })}</p>}
-              {q.balancePaid.amount > 0 && <p>{t('quote.balancePaid', { amount: money(q.balancePaid) })}</p>}
-            </>
-          )}
-          {q.status === 'expired' && (
-            <a href={`mailto:reservations@toka.test?subject=${encodeURIComponent(`${q.reference}`)}`} className="inline-block rounded-sm border border-ink px-5 py-3 hover:bg-surface">
-              {t('quote.expiredAsk')}
-            </a>
-          )}
-          {q.canAccept && (
-            <>
-              <p className="text-muted">{t('quote.terms', { deposit: money(q.deposit), date: dueOn })}</p>
-              {accept.isError && <FormAlert>{problemMessage(accept.error, t)}</FormAlert>}
-              <button type="button" disabled={accept.isPending} onClick={() => { startAction(); accept.mutate(v.number, { onSuccess: pay }) }} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:bg-rule disabled:text-muted">
-                {t('quote.accept', { amount: money(q.deposit) })}
-              </button>
-            </>
-          )}
-          {q.canPayBalance && (
-            <>
-              <p className="text-muted">{t('quote.balanceDue', { amount: money(q.balance), date: dueOn })}</p>
-              {balance.isError && <FormAlert>{problemMessage(balance.error, t)}</FormAlert>}
-              <button type="button" disabled={balance.isPending} onClick={() => { startAction(); balance.mutate(undefined, { onSuccess: pay }) }} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:bg-rule disabled:text-muted">
-                {t('quote.payBalance', { amount: money(q.balance) })}
-              </button>
-            </>
-          )}
-        </div>
-      </section>
+      {q.status !== 'expired' && (
+        <section aria-labelledby="next-title" className="mt-12 grid grid-cols-12 gap-x-6 border-t border-rule pt-8">
+          <h2 id="next-title" className="col-span-12 font-serif text-g-xl md:col-span-3">
+            {t('quote.payment')}
+          </h2>
+          <div className="col-span-12 mt-4 max-w-prose space-y-4 md:col-span-9 md:mt-0">
+            {q.status === 'cancelled' ? (
+              <p id="cancelled-note" role="status" tabIndex={-1} className="outline-none">
+                {t('quote.cancelledNote')}
+              </p>
+            ) : (
+              <>
+                {q.depositPaid.amount > 0 && <p>{t('quote.depositPaid', { amount: money(q.depositPaid) })}</p>}
+                {q.balancePaid.amount > 0 && <p>{t('quote.balancePaid', { amount: money(q.balancePaid) })}</p>}
+              </>
+            )}
+            {q.canAccept && (
+              <>
+                <p className="text-muted">{t('quote.terms', { deposit: money(q.deposit), date: dueOn })}</p>
+                {accept.isError && <FormAlert>{problemMessage(accept.error, t)}</FormAlert>}
+                <button type="button" disabled={accept.isPending} onClick={() => { startAction(); accept.mutate(v.number, { onSuccess: pay }) }} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:bg-rule disabled:text-muted">
+                  {t('quote.accept', { amount: money(q.deposit) })}
+                </button>
+              </>
+            )}
+            {q.canPayBalance && (
+              <>
+                <p className="text-muted">{t('quote.balanceDue', { amount: money(q.balance), date: dueOn })}</p>
+                {balance.isError && <FormAlert>{problemMessage(balance.error, t)}</FormAlert>}
+                <button type="button" disabled={balance.isPending} onClick={() => { startAction(); balance.mutate(undefined, { onSuccess: pay }) }} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:bg-rule disabled:text-muted">
+                  {t('quote.payBalance', { amount: money(q.balance) })}
+                </button>
+              </>
+            )}
+          </div>
+        </section>
+      )}
 
       {q.status !== 'expired' && (q.canChangeGuests || q.canCancel) && (
         <section aria-labelledby="changes-title" className="mt-12 grid grid-cols-12 gap-x-6 border-t border-rule pt-8">

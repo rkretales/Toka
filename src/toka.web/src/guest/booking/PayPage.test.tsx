@@ -17,12 +17,12 @@ describe('pay page opened from an email', () => {
   // Today is Tuesday 3 November, so a hold that ends today shows only its time.
   beforeEach(() => pinToday())
 
-  it('writes the refund deadline as every other guest date: three-letter month, no comma after the day', async () => {
+  it('writes the refund deadline as the hold is written: the time, then the day', async () => {
     server.use(http.get('/api/payments/p1', () => HttpResponse.json({ ...payment('pending'), for: { ...forBooking, refundableUntil: '2027-09-07T16:00:00Z' } })))
     await renderApp('/pay/p1')
 
     // 18:00 in Amsterdam, two hours ahead of UTC in September.
-    expect(await screen.findByText('Cancel before Tue 7 Sep, 18:00 and the deposit is refunded in full; after that it is kept.')).toBeInTheDocument()
+    expect(await screen.findByText('Cancel before 18:00 on Tue 7 Sep and the deposit is refunded in full; after that it is kept.')).toBeInTheDocument()
   })
 
   it('says what the deposit is for, takes it, and says it is paid without needing the booking page', async () => {

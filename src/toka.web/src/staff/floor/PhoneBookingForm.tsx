@@ -162,14 +162,14 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
               </option>
             ))}
           </select>
-          {/* Under Time itself, so it is not read as the area's problem. */}
-          {noTime && (
-            <span id="phone-booking-time-error" className="mt-1 flex items-start gap-1 text-s-xs text-error">
-              <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" className="mt-px shrink-0" />
-              {errors.time?.[0]}
-            </span>
-          )}
         </div>
+        {/* Under the row, across it, so a longer message does not wrap down the narrow Time column; it is tied to Time by its description. */}
+        {noTime && (
+          <p id="phone-booking-time-error" className="col-span-3 -mt-1 flex items-start gap-1 text-s-xs text-error">
+            <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" className="mt-px shrink-0" />
+            {errors.time?.[0]}
+          </p>
+        )}
       </div>
       {/* A closed day has no times at all; a full one has times, all taken. */}
       {times.isSuccess && times.data.length === 0 && <p className="text-muted">{`${closedOn(date)}.`}</p>}
@@ -191,7 +191,7 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
         <p className="font-medium">
           {[
             // Known by their email, but perhaps never yet seated (a booking still to come, a no-show).
-            known.data.visits === 0 ? 'Known guest, no visits yet' : `Returning guest, ${known.data.visits} ${known.data.visits === 1 ? 'visit' : 'visits'}`,
+            known.data.visits === 0 ? 'Guest on file, no visits yet' : `Returning guest, ${known.data.visits} ${known.data.visits === 1 ? 'visit' : 'visits'}`,
             ...known.data.tags.map((t) => tagLabels[t] ?? t),
             ...(known.data.allergies.length ? [`Allergy on file: ${known.data.allergies.map((a) => english(`allergen.${a}`)).join(', ')}`] : []),
             ...(known.data.preferences ? [known.data.preferences] : []),

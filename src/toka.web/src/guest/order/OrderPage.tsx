@@ -80,11 +80,19 @@ export function OrderPage() {
   const change = (dishId: string, by: number) => setQuantities((current) => ({ ...current, [dishId]: Math.max(0, (current[dishId] ?? 0) + by) }))
 
   const basket = quote.data
-  // The server prices lines under their English names; the basket names them as the menu above does.
-  const dishName = (dishId: string | null, fallback: string) => {
-    const dish = (menu.data?.sections ?? []).flatMap((section) => section.dishes).find((d) => d.id === dishId)
-    return dish ? primary(dish.name) : fallback
-  }
+  // The server's price is for an earlier basket (or not here yet): the lines show at once, the total waits.
+  const pricing = items.length > 0 && (!basket || quote.isPlaceholderData)
+  // The basket's lines come from what the guest chose, named as the menu above names them; each line's
+  // amount is the server's once it has priced this basket, and the menu price until then.
+  const dishes = (menu.data?.sections ?? []).flatMap((section) => section.dishes)
+  const lines = items.flatMap(({ dishId, quantity }) => {
+    const dish = dishes.find((d) => d.id === dishId)
+    const priced = pricing ? undefined : basket?.lines.find((l) => l.kind === 'Dish' && l.dishId === dishId)
+    const name = dish ? primary(dish.name) : priced?.name
+    const gross = priced?.gross ?? (dish ? { amount: dish.grossPrice.amount * quantity, currency: dish.grossPrice.currency } : undefined)
+    return name && gross ? [{ dishId, quantity, name, gross }] : []
+  })
+  const pendingTotal = <span className="font-normal text-muted">{t('order.pricing')}</span>
   const form = useRef<HTMLFormElement>(null)
   const [tried, setTried] = useState(false)
   const count = items.reduce((sum, item) => sum + item.quantity, 0)
@@ -126,7 +134,8 @@ export function OrderPage() {
       focusFirstError(form.current, problems)
       return
     }
-    if (!basket || blocking.length > 0 || addressProblem || closed) return
+    // Sent only against the price of this very basket, never one still being worked out.
+    if (!basket || pricing || blocking.length > 0 || addressProblem || closed) return
     const order = {
       method,
       date,
@@ -218,7 +227,7 @@ export function OrderPage() {
           <h2 id="basket-title" tabIndex={-1} className="font-serif text-g-xl outline-none">
             {t('order.basket')}
           </h2>
-          {items.length === 0 || !basket ? (
+          {lines.length === 0 ? (
             // Focusable, so an order sent with nothing in it brings the guest back here from far down the page.
             <p data-field="items" tabIndex={-1} className={errors.items ? 'flex items-start gap-1.5 text-error' : 'text-muted'}>
               {errors.items && <CircleAlert size={16} strokeWidth={1.5} aria-hidden="true" className="mt-1 shrink-0" />}
@@ -226,21 +235,21 @@ export function OrderPage() {
             </p>
           ) : (
             <dl className="tabular divide-y divide-rule border-y border-rule">
-              {basket.lines.filter((l) => l.kind === 'Dish').map((l) => (
-                <div key={`${l.dishId}`} className="flex justify-between py-2">
+              {lines.map((l) => (
+                <div key={l.dishId} className="flex justify-between py-2">
                   <dt>
-                    {l.quantity} × {dishName(l.dishId, l.name)}
+                    {l.quantity} × {l.name}
                   </dt>
                   <dd>{formatMoney(l.gross, language)}</dd>
                 </div>
               ))}
               <div className="flex justify-between py-2 text-muted">
                 <dt>{t('order.deliveryFee')}</dt>
-                <dd>{method !== 'delivery' ? '—' : !postcodeKnown ? t('order.feeByPostcode') : basket.deliveryFee.amount === 0 ? t('order.free') : formatMoney(basket.deliveryFee, language)}</dd>
+                <dd>{method !== 'delivery' ? '—' : !postcodeKnown ? t('order.feeByPostcode') : pricing || !basket ? '…' : basket.deliveryFee.amount === 0 ? t('order.free') : formatMoney(basket.deliveryFee, language)}</dd>
               </div>
               <div className="flex justify-between py-2 font-medium">
                 <dt>{method === 'delivery' && !postcodeKnown ? t('order.totalBeforeDelivery') : t('order.total')}</dt>
-                <dd data-total>{formatMoney(basket.total, language)}</dd>
+                <dd data-total aria-live="polite">{pricing || !basket ? pendingTotal : formatMoney(basket.total, language)}</dd>
               </div>
             </dl>
           )}
@@ -367,7 +376,7 @@ export function OrderPage() {
             className="mx-auto flex max-w-6xl items-center justify-between gap-4 rounded-sm bg-shu px-4 py-3 text-shu-fg hover:opacity-90">
             <span className="tabular">
               {t('order.items', { count })}
-              {basket && ` · ${formatMoney(basket.total, language)}`}
+              {basket && !pricing && ` · ${formatMoney(basket.total, language)}`}
             </span>
             <span className="font-medium">{t('order.review')}</span>
           </a>

@@ -171,6 +171,10 @@ function GuestEditor({ guest }: { guest: GuestProfile }) {
   )
 }
 
+// Names the profile by its email too: several guests may share a name.
+const mergeSubject = (into: { name: string; email: string | null } | undefined) =>
+  !into ? 'Merge into the other profile' : into.email ? `Merge into ${into.name} (${into.email})` : `Merge into ${into.name}`
+
 /** R30: the same person under two emails becomes one profile; everything moves to the one kept. */
 function MergeDuplicate({ guest }: { guest: GuestProfile }) {
   const [search, setSearch] = useState('')
@@ -186,7 +190,7 @@ function MergeDuplicate({ guest }: { guest: GuestProfile }) {
         <span className="block font-medium">Merge this profile into another</span>
         <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find the profile to keep" className="mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2" />
       </label>
-      <ActionAlert error={merge.error} subject={`Merge into ${others.find((m) => m.id === merge.variables)?.name ?? 'the other profile'}`} onDismiss={() => merge.reset()} />
+      <ActionAlert error={merge.error} subject={mergeSubject(others.find((m) => m.id === merge.variables))} onDismiss={() => merge.reset()} />
       <ul className="text-s-xs">
         {others.map((m) => (
           <li key={m.id} className="py-1">

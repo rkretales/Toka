@@ -154,7 +154,15 @@ export function ManageBookingPage({ token }: { token: string }) {
               <p className="mt-1 text-muted">{refundable ? t('manage.cancelRefund', { amount: money(b.depositPaid.amount) }) : t('manage.cancelKeep', { amount: money(b.depositPaid.amount) })}</p>
             )}
             <div className="mt-4 flex flex-wrap gap-4">
-              <button type="button" onClick={() => cancel.mutate(undefined, { onSuccess: () => setMode('view') })} disabled={cancel.isPending} className="rounded-sm bg-ink px-5 py-3 text-paper hover:opacity-90 disabled:opacity-60">
+              <button type="button" onClick={() =>
+                  cancel.mutate(undefined, {
+                    onSuccess: () => {
+                      setMode('view')
+                      // Cancelled is the news now: an earlier "changed" note no longer holds.
+                      setChangedNote('')
+                    },
+                  })
+                } disabled={cancel.isPending} className="rounded-sm bg-ink px-5 py-3 text-paper hover:opacity-90 disabled:opacity-60">
                 {t('manage.cancelYes')}
               </button>
               <button
@@ -312,7 +320,6 @@ function ChangeForm({ token, booking, onDone, onChanged }: { token: string; book
           )}
         </GuestField>
       </div>
-      {nothing && !change.isError && <p role="status">{t('manage.nothingChanged')}</p>}
       {change.isError && <FormAlert>{problemMessage(change.error, t)}</FormAlert>}
       <div className="flex gap-4">
         <button type="submit" disabled={change.isPending || time === ''} className="rounded-sm bg-shu px-5 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:bg-rule disabled:text-muted">
@@ -329,6 +336,8 @@ function ChangeForm({ token, booking, onDone, onChanged }: { token: string; book
           {t('manage.back')}
         </button>
       </div>
+      {/* Under the buttons, so the message never pushes the button just pressed out of view. */}
+      {nothing && !change.isError && <p role="status">{t('manage.nothingChanged')}</p>}
     </form>
   )
 }
