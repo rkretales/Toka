@@ -19,7 +19,7 @@ public static class PaymentEndpoints
     /// What a payment is for, in the restaurant's local date and time: enough for the pay page to say
     /// it wherever it is opened, without handing out the guest's manage or tracking link.
     /// </summary>
-    public sealed record PaymentFor(string Reference, DateOnly Date, string Time, Area? Area, int? PartySize, FulfilmentMethod? Method);
+    public sealed record PaymentFor(string Reference, DateOnly Date, string Time, Area? Area, int? PartySize, FulfilmentMethod? Method, DateTimeOffset? RefundableUntil = null);
 
     public sealed record ApproveRequest([property: Required, RegularExpression("^(card|pay-by-bank)$")] string Method);
 
@@ -52,7 +52,8 @@ public static class PaymentEndpoints
                 var booking = await db.Bookings.AsNoTracking().SingleOrDefaultAsync(b => b.Id == payment.SubjectId, ct);
                 if (booking is null) return null;
                 var (bookedOn, bookedAt) = Local(booking.StartsAt);
-                return new PaymentFor(booking.Reference, bookedOn, bookedAt, booking.Area, booking.PartySize, null);
+                // The deposit comes back in full on cancelling before the lock (R19), so the pay page can say until when.
+                return new PaymentFor(booking.Reference, bookedOn, bookedAt, booking.Area, booking.PartySize, null, booking.DepositLockAt);
             case PaymentPurpose.Order:
                 var order = await db.Orders.AsNoTracking().SingleOrDefaultAsync(o => o.Id == payment.SubjectId, ct);
                 if (order is null) return null;

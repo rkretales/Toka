@@ -88,14 +88,14 @@ public static class EmailSetup
         services.AddSingleton(options);
 
         var server = SmtpServer.Parse(configuration.GetConnectionString("smtp") ?? configuration.GetConnectionString("mailpit"));
-        if (server is not null)
-        {
-            services.AddSingleton<IEmailSender>(sp => new SmtpEmailSender(server, options, sp.GetRequiredService<ILogger<SmtpEmailSender>>()));
-        }
-        else
-        {
-            services.AddSingleton<IEmailSender, LoggingEmailSender>();
-        }
+        IEmailSender Delivery(IServiceProvider sp) => server is not null
+            ? new SmtpEmailSender(server, options, sp.GetRequiredService<ILogger<SmtpEmailSender>>())
+            : new LoggingEmailSender(sp.GetRequiredService<ILogger<LoggingEmailSender>>());
+
+        // Requests queue their email and return; the dispatcher sends it (see OutgoingEmails).
+        services.AddSingleton<OutgoingEmails>();
+        services.AddSingleton<IEmailSender, QueuedEmailSender>();
+        services.AddHostedService(sp => new EmailDispatcher(sp.GetRequiredService<OutgoingEmails>(), Delivery(sp), sp.GetRequiredService<ILogger<EmailDispatcher>>()));
 
         return services;
     }
