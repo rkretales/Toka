@@ -51,7 +51,10 @@ public static class GuestEndpoints
         return routes;
     }
 
-    private static async Task<IResult> SearchAsync(HttpContext http, TokaDbContext db, GuestStats stats, CancellationToken ct, string? search = null)
+    /// <summary>Guests come a page at a time, A to Z; the staff screen asks for the next page.</summary>
+    private const int PageSize = 50;
+
+    private static async Task<IResult> SearchAsync(HttpContext http, TokaDbContext db, GuestStats stats, CancellationToken ct, string? search = null, int skip = 0)
     {
         var query = db.Guests.AsNoTracking().Where(g => g.AnonymisedAt == null);
         if (!string.IsNullOrWhiteSpace(search))
@@ -60,7 +63,7 @@ public static class GuestEndpoints
             query = query.Where(g => EF.Functions.ILike(g.Name, pattern) || EF.Functions.ILike(g.Email!, pattern) || EF.Functions.ILike(g.Phone, pattern));
         }
 
-        var guests = await query.OrderBy(g => g.Name).Take(50).ToListAsync(ct);
+        var guests = await query.OrderBy(g => g.Name).ThenBy(g => g.Id).Skip(Math.Max(0, skip)).Take(PageSize).ToListAsync(ct);
         var figures = await stats.ForAsync([.. guests.Select(g => g.Id)], ct);
         var seesMoney = http.User.IsInRole(StaffRoles.Manager);
         return TypedResults.Ok(guests.Select(g =>

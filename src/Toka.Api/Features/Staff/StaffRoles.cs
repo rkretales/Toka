@@ -21,12 +21,16 @@ public static class StaffPolicies
     /// <summary>Kitchen Screen and Sold Out.</summary>
     public const string Kitchen = "staff.kitchen";
 
+    /// <summary>The day's service in figures and its allergies, without guest names: every Role.</summary>
+    public const string Service = "staff.service";
+
     public static IServiceCollection AddStaffPolicies(this IServiceCollection services)
     {
         services.AddAuthorizationBuilder()
             .AddPolicy(Manage, p => p.RequireRole(StaffRoles.Manager))
             .AddPolicy(FrontOfHouse, p => p.RequireRole(StaffRoles.Manager, StaffRoles.Host))
-            .AddPolicy(Kitchen, p => p.RequireRole(StaffRoles.Manager, StaffRoles.Kitchen));
+            .AddPolicy(Kitchen, p => p.RequireRole(StaffRoles.Manager, StaffRoles.Kitchen))
+            .AddPolicy(Service, p => p.RequireRole(StaffRoles.Manager, StaffRoles.Host, StaffRoles.Kitchen));
         return services;
     }
 }

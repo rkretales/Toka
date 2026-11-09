@@ -19,6 +19,8 @@ public sealed class GuestProfileTests(TokaApiFactory api) : IClassFixture<TokaAp
         var guest = found.ShouldHaveSingleItem();
         guest.Visits.ShouldBe(2);
         guest.Spend!.Amount.ShouldBe(300m); // net: 100 + 200
+        // The list comes a page at a time: past the last match there is nothing more.
+        (await manager.GetFromJsonAsync<List<GuestRow>>("/api/staff/guests?search=yuki&skip=1", Ct))!.ShouldBeEmpty();
     }
 
     [Fact]

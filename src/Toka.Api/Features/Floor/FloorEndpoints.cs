@@ -63,6 +63,12 @@ public static class FloorEndpoints
 
     public sealed record FloorDay(DateOnly Date, IReadOnlyList<FloorBooking> Bookings, IReadOnlyList<FloorResource> Resources);
 
+    public sealed record ServiceCovers(string Service, int Bookings, int Covers);
+
+    public sealed record AllergyNote(string LocalTime, int PartySize, IReadOnlyList<string> Tables, Area Area, IReadOnlyList<string> Allergies, string DietaryNotes);
+
+    public sealed record ServiceDay(DateOnly Date, IReadOnlyList<ServiceCovers> Services, IReadOnlyList<AllergyNote> Allergies);
+
     public sealed record StatusRequest(BookingStatus Status);
 
     public sealed record WalkInRequest([property: Required] string Area, [property: Range(1, 12)] int PartySize, [property: StringLength(120)] string? GuestName);
@@ -73,11 +79,36 @@ public static class FloorEndpoints
         floor.MapGet("/floor", GetDayAsync);
         floor.MapPost("/bookings/{id:guid}/status", SetStatusAsync);
         floor.MapPost("/walk-ins", WalkInAsync);
-        routes.MapHub<FloorHub>(FloorHub.Path).RequireAuthorization(StaffPolicies.FrontOfHouse);
+        routes.MapGet("/api/staff/service", GetServiceAsync).WithTags("Floor").RequireAuthorization(StaffPolicies.Service);
+        // The hub only says that something changed; every Role may listen, as the kitchen follows the service too.
+        routes.MapHub<FloorHub>(FloorHub.Path).RequireAuthorization(StaffPolicies.Service);
         return routes;
     }
 
-    private static async Task<IResult> GetDayAsync(DateOnly date, HttpContext http, TokaDbContext db, RestaurantClock clock, RestaurantSettingsReader settings, CancellationToken ct)
+    private static async Task<IResult> GetDayAsync(DateOnly date, HttpContext http, TokaDbContext db, RestaurantClock clock, RestaurantSettingsReader settings, CancellationToken ct) =>
+        TypedResults.Ok(await LoadDayAsync(date, http.User.IsInRole(StaffRoles.Manager), db, clock, settings, ct));
+
+    /// <summary>A booking from this time on is dinner; before it, lunch.</summary>
+    private static readonly TimeOnly DinnerFrom = new(16, 0);
+
+    /// <summary>
+    /// The service in figures, for every Role: covers by service and the allergies to cook around,
+    /// with times and tables but no guest names, so the kitchen sees what it needs and not the floor.
+    /// </summary>
+    private static async Task<IResult> GetServiceAsync(DateOnly date, TokaDbContext db, RestaurantClock clock, RestaurantSettingsReader settings, CancellationToken ct)
+    {
+        var day = await LoadDayAsync(date, false, db, clock, settings, ct);
+        var expected = day.Bookings.Where(b => b.Status is not (BookingStatus.NoShow or BookingStatus.PendingPayment)).ToList();
+        var dinnerFrom = DinnerFrom.ToString("HH:mm", CultureInfo.InvariantCulture);
+        ServiceCovers Covers(string service, IEnumerable<FloorBooking> bookings) => new(service, bookings.Count(), bookings.Sum(b => b.PartySize));
+        return TypedResults.Ok(new ServiceDay(
+            date,
+            [Covers("lunch", expected.Where(b => string.CompareOrdinal(b.LocalTime, dinnerFrom) < 0)), Covers("dinner", expected.Where(b => string.CompareOrdinal(b.LocalTime, dinnerFrom) >= 0))],
+            [.. expected.Where(b => b.Allergies.Count > 0 && b.Status != BookingStatus.Completed)
+                .Select(b => new AllergyNote(b.LocalTime, b.PartySize, b.Tables, b.Area, b.Allergies, b.DietaryNotes))]));
+    }
+
+    internal static async Task<FloorDay> LoadDayAsync(DateOnly date, bool seesMoney, TokaDbContext db, RestaurantClock clock, RestaurantSettingsReader settings, CancellationToken ct)
     {
         var zone = await clock.TimeZoneAsync(ct);
         var dayStart = Availability.ToInstant(date, TimeOnly.MinValue, zone);
@@ -99,15 +130,14 @@ public static class FloorEndpoints
             .Select(r => new FloorResource(r.Id, r.Code, r.Area, r.Seats, r.X, r.Y, r.Width, r.Height)).ToListAsync(ct);
 
         // Hosts see whether a Deposit is settled, never the amount (Roles: no money figures for Hosts).
-        var seesMoney = http.User.IsInRole(StaffRoles.Manager);
         var currency = await settings.CurrencyAsync(ct);
         string Local(DateTimeOffset instant) => LocalTime(instant, zone);
 
-        return TypedResults.Ok(new FloorDay(date, [.. bookings.Select(b => new FloorBooking(
+        return new FloorDay(date, [.. bookings.Select(b => new FloorBooking(
             b.Id, b.Reference, b.Area, Local(b.StartsAt), Local(b.EndsAt), b.PartySize, b.GuestName, b.Status,
             [.. tables[b.Id].Order(StringComparer.Ordinal)], (b.Allergies | (b.GuestId is { } g ? known.GetValueOrDefault(g) : Allergens.None)).ToCodes(),
             b.DietaryNotes, b.Occasion, b.SeatingPreference, b.Notes,
-            seesMoney ? new Money(b.DepositPaid, currency) : null, b.DepositPaid >= b.DepositDue, b.IsWalkIn))], resources));
+            seesMoney ? new Money(b.DepositPaid, currency) : null, b.DepositPaid >= b.DepositDue, b.IsWalkIn))], resources);
     }
 
     private static async Task<IResult> SetStatusAsync(Guid id, StatusRequest request, TokaDbContext db, CapacityClaims claims, IFloorNotifier floor, TimeProvider time, CancellationToken ct)

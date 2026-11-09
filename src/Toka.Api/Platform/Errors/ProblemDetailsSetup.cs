@@ -10,8 +10,18 @@ internal static class ProblemDetailsSetup
     /// errors from endpoints, unhandled exceptions, and bare status codes such as 404 for unknown routes.
     /// </summary>
     public static IServiceCollection AddTokaProblemDetails(this IServiceCollection services) =>
-        services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
+        services
+            // A body that cannot be bound throws in every environment, so the handler below names it the same way.
+            .Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true)
+            .AddProblemDetails(options => options.CustomizeProblemDetails = context =>
         {
+            if (context.Exception is BadHttpRequestException)
+            {
+                // A body the framework could not bind (an empty date, a string for a number) is the caller's mistake.
+                context.ProblemDetails.Title = "The request could not be read.";
+                context.ProblemDetails.Extensions["code"] = "request.unreadable";
+            }
+
             context.ProblemDetails.Instance ??= context.HttpContext.Request.Path;
             context.ProblemDetails.Extensions.TryAdd("traceId", context.HttpContext.TraceIdentifier);
             context.ProblemDetails.Extensions.TryAdd("code", DefaultCode(context.ProblemDetails));
@@ -52,7 +62,10 @@ internal static class ProblemDetailsSetup
 
     public static WebApplication UseTokaProblemDetails(this WebApplication app)
     {
-        app.UseExceptionHandler();
+        app.UseExceptionHandler(new ExceptionHandlerOptions
+        {
+            StatusCodeSelector = exception => exception is BadHttpRequestException bad ? bad.StatusCode : StatusCodes.Status500InternalServerError,
+        });
         app.UseStatusCodePages();
         return app;
     }

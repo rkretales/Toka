@@ -80,6 +80,16 @@ describe('today', () => {
           ],
         })
       }),
+      http.get('/api/staff/service', () =>
+        HttpResponse.json({
+          date: '2026-11-10',
+          services: [
+            { service: 'lunch', bookings: 1, covers: 4 },
+            { service: 'dinner', bookings: 3, covers: 7 },
+          ],
+          allergies: [{ localTime: '18:00', partySize: 2, tables: ['T5'], area: 'dining-room', allergies: ['sesame'], dietaryNotes: 'No raw fish' }],
+        }),
+      ),
       http.get('/api/staff/waitlist', () =>
         HttpResponse.json([
           { id: 'w1', name: 'Ren Ito', email: '', phone: '', service: 'Dinner', area: 'counter', partySize: 2, status: 'waiting', canSeatNow: true },
@@ -115,24 +125,31 @@ describe('today', () => {
       expect.stringContaining('19:00Clara Weber'),
     ])
     const allergies = screen.getByRole('list', { name: 'Allergies' })
-    expect(within(allergies).getByRole('listitem')).toHaveTextContent('Sofia Rossi')
-    expect(allergies).toHaveTextContent('sesame')
+    expect(within(allergies).getByRole('listitem')).toHaveTextContent('18:00T5 · 2 guestssesameNo raw fish')
     expect(screen.getByRole('link', { name: 'Open the floor' })).toHaveAttribute('href', '/staff/floor')
     // The kitchen and catering are not the host's to see.
     expect(screen.queryByRole('region', { name: 'Orders' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Catering' })).not.toBeInTheDocument()
   })
 
-  it('gives the kitchen its open orders and nothing from the floor', async () => {
+  it('gives the kitchen the covers, the allergies and its open orders, but not the floor', async () => {
     signInAs('Kitchen')
     await renderApp('/staff')
+
+    const service = await screen.findByRole('region', { name: 'Service' })
+    expect(await within(service).findByText('Dinner')).toBeInTheDocument()
+    expect(within(service).getByText('Dinner').closest('div')).toHaveTextContent('Dinner7 covers3 bookings')
+    expect(within(service).queryByText('Waitlist')).not.toBeInTheDocument()
+    expect(within(service).queryByRole('link', { name: 'Open the floor' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'Allergies' })).toHaveTextContent('sesame')
+    expect(screen.queryByRole('list', { name: 'Coming next' })).not.toBeInTheDocument()
+    expect(floorDates).toEqual([])
 
     const orders = await screen.findByRole('region', { name: 'Orders' })
     expect(await within(orders).findByText('New')).toBeInTheDocument()
     expect(within(orders).getByText('New').closest('div')).toHaveTextContent('New1')
     expect(within(orders).getByText('Preparing').closest('div')).toHaveTextContent('Preparing1')
     expect(orders).toHaveTextContent('Next due 18:15, TO-B')
-    expect(screen.queryByRole('region', { name: 'Service' })).not.toBeInTheDocument()
   })
 
   it('gives the manager catering that needs a reply or a payment', async () => {

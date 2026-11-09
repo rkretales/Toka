@@ -1,22 +1,33 @@
+import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ArrowRight, CircleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { api } from '../../app/api'
 import { addDays, formatDate } from '../../app/dates'
 import { nowIn, todayIn } from '../../app/format'
 import { useRestaurant } from '../../guest/booking/bookingApi'
 import { useStaffMember, type StaffRole } from '../auth'
 import { useCateringEvents } from '../catering/cateringAdminApi'
-import { useFloor, type FloorBooking } from '../floor/floorApi'
+import { useFloor } from '../floor/floorApi'
 import { isOpen, useKitchenOrders } from '../kitchen/kitchenApi'
 
-/** Lunch is served until mid-afternoon; anything booked from 16:00 is dinner. */
-const dinnerFrom = '16:00'
+type ServiceDay = {
+  date: string
+  services: { service: 'lunch' | 'dinner'; bookings: number; covers: number }[]
+  allergies: { localTime: string; partySize: number; tables: string[]; area: string; allergies: string[]; dietaryNotes: string }[]
+}
+
+/** The day's covers and allergies, for every Role; refreshed with the floor. */
+const useService = (date: string) => useQuery({ queryKey: ['staff', 'floor', date, 'service'], queryFn: () => api<ServiceDay>(`/api/staff/service?date=${date}`) })
 
 const plural = (count: number, one: string, other: string) => `${count} ${count === 1 ? one : other}`
 
+const placeOf = (b: { tables: string[]; area: string }) => b.tables.join(' + ') || (b.area === 'counter' ? 'Counter' : 'No table yet')
+
 /**
  * Where a shift starts: the day in figures and the few things that need someone, each with the
- * screen that deals with it. Every Role sees only what it may open.
+ * screen that deals with it. Every Role sees the covers and the allergies; the rest only where it
+ * may open the screen behind it.
  */
 export function TodayPage() {
   const role = useStaffMember().data?.role
@@ -26,89 +37,115 @@ export function TodayPage() {
   const { timeZone } = restaurant.data
   const today = todayIn(timeZone)
   const can = (...roles: StaffRole[]) => roles.includes(role)
+  const frontOfHouse = can('Manager', 'Host')
 
   return (
     <div className="max-w-6xl space-y-8">
       <h1 className="text-s-xl font-semibold">Today</h1>
-      {can('Manager', 'Host') && <FrontOfHouse date={today} now={nowIn(timeZone)} />}
+      <Service date={today} frontOfHouse={frontOfHouse} />
       <div className="grid gap-8 lg:grid-cols-2">
-        {can('Manager', 'Kitchen') && <Orders date={today} />}
-        {can('Manager') && <Catering today={today} />}
+        {frontOfHouse && <ComingNext date={today} now={nowIn(timeZone)} />}
+        <Allergies date={today} />
       </div>
+      {can('Manager', 'Kitchen') && (
+        <div className="grid gap-8 lg:grid-cols-2">
+          {can('Manager', 'Kitchen') && <Orders date={today} />}
+          {can('Manager') && <Catering today={today} />}
+        </div>
+      )}
     </div>
   )
 }
 
-function FrontOfHouse({ date, now }: { date: string; now: string }) {
-  const { day, waitlist } = useFloor(date)
-  if (day.isPending) return <p className="text-muted">Loading the floor…</p>
-  if (day.isError) return <p role="alert">The floor could not be loaded. Refresh to try again.</p>
-
-  const live = day.data.bookings.filter((b) => b.status !== 'cancelled' && b.status !== 'no-show' && b.status !== 'pending-payment')
-  const lunch = live.filter((b) => b.localTime < dinnerFrom)
-  const dinner = live.filter((b) => b.localTime >= dinnerFrom)
-  const covers = (bookings: FloorBooking[]) => bookings.reduce((sum, b) => sum + b.partySize, 0)
+function Service({ date, frontOfHouse }: { date: string; frontOfHouse: boolean }) {
+  const service = useService(date)
+  const waitlist = useQuery({ ...waitlistQuery(date), enabled: frontOfHouse })
+  const of = (name: 'lunch' | 'dinner') => service.data?.services.find((s) => s.service === name) ?? { bookings: 0, covers: 0 }
   const waiting = (waitlist.data ?? []).filter((w) => w.status === 'waiting' || w.status === 'contacted')
-  const comingNext = live.filter((b) => b.status === 'confirmed' || b.status === 'arrived').sort((a, b) => a.localTime.localeCompare(b.localTime))
-  const allergies = live.filter((b) => b.allergies.length > 0 && b.status !== 'completed').sort((a, b) => a.localTime.localeCompare(b.localTime))
 
   return (
-    <div className="space-y-8">
-      <Panel title="Service" link={{ to: '/staff/floor', label: 'Open the floor' }}>
-        <dl className="grid gap-px overflow-hidden rounded-sm border border-rule bg-rule sm:grid-cols-3">
-          <Figure term="Lunch" value={plural(covers(lunch), 'cover', 'covers')} note={plural(lunch.length, 'booking', 'bookings')} />
-          <Figure term="Dinner" value={plural(covers(dinner), 'cover', 'covers')} note={plural(dinner.length, 'booking', 'bookings')} />
-          <Figure term="Waitlist" value={`${waiting.length} waiting`} note={`${waiting.filter((w) => w.canSeatNow).length} can be seated now`} />
+    <Panel title="Service" link={frontOfHouse ? { to: '/staff/floor', label: 'Open the floor' } : undefined}>
+      {service.isPending ? (
+        <p className="text-muted">Loading the service…</p>
+      ) : service.isError ? (
+        <p role="alert">The service could not be loaded. Refresh to try again.</p>
+      ) : (
+        <dl className={`grid gap-px overflow-hidden rounded-sm border border-rule bg-rule ${frontOfHouse ? 'sm:grid-cols-3' : 'grid-cols-2'}`}>
+          <Figure term="Lunch" value={plural(of('lunch').covers, 'cover', 'covers')} note={plural(of('lunch').bookings, 'booking', 'bookings')} />
+          <Figure term="Dinner" value={plural(of('dinner').covers, 'cover', 'covers')} note={plural(of('dinner').bookings, 'booking', 'bookings')} />
+          {frontOfHouse && <Figure term="Waitlist" value={`${waiting.length} waiting`} note={`${waiting.filter((w) => w.canSeatNow).length} can be seated now`} />}
         </dl>
-      </Panel>
+      )}
+    </Panel>
+  )
+}
 
-      <div className="grid gap-8 lg:grid-cols-2">
-        <section aria-labelledby="coming-next-title" className="space-y-2">
-          <h2 id="coming-next-title" className="text-s-lg font-semibold">
-            Coming next
-          </h2>
-          {comingNext.length === 0 ? (
-            <p className="text-muted">Nobody else is booked in today.</p>
-          ) : (
-            <ul aria-label="Coming next" className="tabular divide-y divide-rule border-y border-rule">
-              {comingNext.slice(0, 8).map((b) => (
-                <li key={b.id} className="grid grid-cols-[3.5rem_1fr_auto] items-baseline gap-x-3 py-2">
-                  <span className="font-medium">{b.localTime}</span>
-                  <span className="min-w-0">
-                    <span className="font-medium">{b.guestName}</span>
-                    <span className="text-muted">{` · ${b.partySize} · ${b.tables.join(' + ') || (b.area === 'counter' ? 'Counter' : 'No table yet')}`}</span>
-                  </span>
-                  <span className="text-s-xs text-muted">{b.status === 'arrived' ? 'Arrived, waiting' : b.localTime < now ? 'Late' : ''}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+/** The waitlist query the floor uses, so both screens share one cache entry. */
+const waitlistQuery = (date: string) => ({
+  queryKey: ['staff', 'floor', date, 'waitlist'],
+  queryFn: () => api<{ id: string; status: string; canSeatNow: boolean }[]>(`/api/staff/waitlist?date=${date}`),
+})
 
-        <section aria-labelledby="allergies-title" className="space-y-2">
-          <h2 id="allergies-title" className="flex items-center gap-2 text-s-lg font-semibold">
-            <CircleAlert size={16} strokeWidth={1.5} aria-hidden="true" className="text-error" />
-            Allergies
-          </h2>
-          {allergies.length === 0 ? (
-            <p className="text-muted">No allergies declared for today.</p>
-          ) : (
-            <ul aria-label="Allergies" className="tabular divide-y divide-rule border-y border-rule">
-              {allergies.map((b) => (
-                <li key={b.id} className="grid grid-cols-[3.5rem_1fr] gap-x-3 py-2">
-                  <span className="font-medium">{b.localTime}</span>
-                  <span>
-                    <span className="font-medium">{b.guestName}</span>
-                    <span className="text-muted">{` · ${b.tables.join(' + ') || (b.area === 'counter' ? 'Counter' : 'No table yet')}`}</span>
-                    <span className="block font-medium text-error">{b.allergies.join(', ')}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-    </div>
+function ComingNext({ date, now }: { date: string; now: string }) {
+  const { day } = useFloor(date)
+  const comingNext = (day.data?.bookings ?? []).filter((b) => b.status === 'confirmed' || b.status === 'arrived').sort((a, b) => a.localTime.localeCompare(b.localTime))
+
+  return (
+    <section aria-labelledby="coming-next-title" className="space-y-2">
+      <h2 id="coming-next-title" className="text-s-lg font-semibold">
+        Coming next
+      </h2>
+      {day.isPending ? (
+        <p className="text-muted">Loading bookings…</p>
+      ) : day.isError ? (
+        <p role="alert">Bookings could not be loaded. Refresh to try again.</p>
+      ) : comingNext.length === 0 ? (
+        <p className="text-muted">Nobody else is booked in today.</p>
+      ) : (
+        <ul aria-label="Coming next" className="tabular divide-y divide-rule border-y border-rule">
+          {comingNext.slice(0, 8).map((b) => (
+            <li key={b.id} className="grid grid-cols-[3.5rem_1fr_auto] items-baseline gap-x-3 py-2">
+              <span className="font-medium">{b.localTime}</span>
+              <span className="min-w-0">
+                <span className="font-medium">{b.guestName}</span>
+                <span className="text-muted">{` · ${b.partySize} · ${placeOf(b)}`}</span>
+              </span>
+              <span className="text-s-xs text-muted">{b.status === 'arrived' ? 'Arrived, waiting' : b.localTime < now ? 'Late' : ''}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function Allergies({ date }: { date: string }) {
+  const service = useService(date)
+  const notes = service.data?.allergies ?? []
+  return (
+    <section aria-labelledby="allergies-title" className="space-y-2">
+      <h2 id="allergies-title" className="flex items-center gap-2 text-s-lg font-semibold">
+        <CircleAlert size={16} strokeWidth={1.5} aria-hidden="true" className="text-error" />
+        Allergies
+      </h2>
+      {service.isPending ? null : notes.length === 0 ? (
+        <p className="text-muted">No allergies declared for today.</p>
+      ) : (
+        <ul aria-label="Allergies" className="tabular divide-y divide-rule border-y border-rule">
+          {notes.map((n, i) => (
+            <li key={`${n.localTime}-${i}`} className="grid grid-cols-[3.5rem_1fr] gap-x-3 py-2">
+              <span className="font-medium">{n.localTime}</span>
+              <span>
+                <span className="font-medium">{placeOf(n)}</span>
+                <span className="text-muted">{` · ${plural(n.partySize, 'guest', 'guests')}`}</span>
+                <span className="block font-medium text-error">{n.allergies.join(', ')}</span>
+                {n.dietaryNotes && <span className="block text-s-xs text-muted">{n.dietaryNotes}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 
@@ -133,7 +170,7 @@ function Orders({ date }: { date: string }) {
         <p role="alert">Orders could not be loaded. Refresh to try again.</p>
       ) : (
         <>
-          <dl className="grid grid-cols-5 gap-px overflow-hidden rounded-sm border border-rule bg-rule">
+          <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-sm border border-rule bg-rule sm:grid-cols-5">
             {stages.map((stage) => (
               <Figure key={stage.status} term={stage.title} value={String(open.filter((t) => t.status === stage.status).length)} />
             ))}
@@ -186,7 +223,7 @@ function Catering({ today }: { today: string }) {
   )
 }
 
-function Panel({ title, link, children }: { title: string; link: { to: '/staff/floor' | '/staff/kitchen' | '/staff/catering'; label: string }; children: ReactNode }) {
+function Panel({ title, link, children }: { title: string; link?: { to: '/staff/floor' | '/staff/kitchen' | '/staff/catering'; label: string }; children: ReactNode }) {
   const id = `today-${title.toLowerCase()}`
   return (
     <section aria-labelledby={id} className="space-y-3">
@@ -194,10 +231,12 @@ function Panel({ title, link, children }: { title: string; link: { to: '/staff/f
         <h2 id={id} className="text-s-lg font-semibold">
           {title}
         </h2>
-        <Link to={link.to} className="inline-flex items-center gap-1 text-s-xs font-medium underline-offset-2 hover:underline">
-          {link.label}
-          <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" />
-        </Link>
+        {link && (
+          <Link to={link.to} className="inline-flex items-center gap-1 text-s-xs font-medium underline-offset-2 hover:underline">
+            {link.label}
+            <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" />
+          </Link>
+        )}
       </div>
       {children}
     </section>
@@ -206,8 +245,8 @@ function Panel({ title, link, children }: { title: string; link: { to: '/staff/f
 
 function Figure({ term, value, note }: { term: string; value: string; note?: string }) {
   return (
-    <div className="bg-paper px-3 py-2">
-      <dt className="text-s-xs font-medium text-muted">{term}</dt>
+    <div className="min-w-0 bg-paper px-3 py-2">
+      <dt className="truncate text-s-xs font-medium text-muted">{term}</dt>
       <dd className="tabular text-s-lg font-semibold">{value}</dd>
       {note && <dd className="text-s-xs text-muted">{note}</dd>}
     </div>

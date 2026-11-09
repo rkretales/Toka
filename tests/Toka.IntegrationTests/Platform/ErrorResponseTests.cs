@@ -25,4 +25,16 @@ public sealed class ErrorResponseTests(TokaApiFactory api) : IClassFixture<TokaA
         problem.Title.ShouldNotBeNullOrWhiteSpace();
         problem.Code.ShouldBe("http.not_found");
     }
+
+    [Fact]
+    public async Task A_body_that_cannot_be_read_is_a_client_error_not_a_server_error()
+    {
+        // An empty date cannot become a DateOnly: the framework refuses to bind the body.
+        var response = await api.CreateApiClient().PostAsJsonAsync("/api/catering/enquiries", new { eventDate = "", startTime = "12:00", guests = 20 }, TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemBody>(TestContext.Current.CancellationToken);
+        problem.ShouldNotBeNull();
+        problem.Code.ShouldBe("request.unreadable");
+    }
 }

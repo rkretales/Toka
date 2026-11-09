@@ -25,7 +25,8 @@ public sealed class SetMenu
 
     public bool IsArchived { get; set; }
 
-    public IReadOnlyList<Course> Courses => _courses;
+    /// <summary>In serving order: a database returns the rows of a collection in no promised order.</summary>
+    public IReadOnlyList<Course> Courses => [.. _courses.OrderBy(c => c.Position)];
 
     /// <summary>Replaces the Courses with these Dishes, numbered from 1 in the order given.</summary>
     public void ReplaceCourses(IEnumerable<(Guid DishId, LocalizedText? CourseName)> courses)

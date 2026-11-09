@@ -108,6 +108,23 @@ public sealed class FloorTests(TokaApiFactory api) : IClassFixture<TokaApiFactor
         (await kitchen.GetAsync("/api/staff/floor?date=2026-11-12", Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
+    [Fact]
+    public async Task The_kitchen_sees_covers_by_service_and_the_allergies_without_the_floor()
+    {
+        var guest = api.CreateApiClient();
+        await guest.BookOkAsync("dining-room", "2026-11-19", "12:30", 2);
+        (await guest.PostAsJsonAsync("/api/bookings", BookingApi.Request("dining-room", "2026-11-19", "19:00", 3, ["sesame"], "kenta@example.com"), Ct)).EnsureSuccessStatusCode();
+        var kitchen = await api.CreateStaffClientAsync(StaffRole.Kitchen);
+
+        var service = await kitchen.GetFromJsonAsync<ServiceBody>("/api/staff/service?date=2026-11-19", Ct);
+
+        service!.Services.ShouldBe([new ServiceCoversBody("lunch", 1, 2), new ServiceCoversBody("dinner", 1, 3)]);
+        var note = service.Allergies.ShouldHaveSingleItem();
+        note.LocalTime.ShouldBe("19:00");
+        note.PartySize.ShouldBe(3);
+        note.Allergies.ShouldBe(["sesame"]);
+    }
+
     private static Task<HttpResponseMessage> SetStatusAsync(HttpClient client, Guid bookingId, string status) =>
         client.PostAsJsonAsync($"/api/staff/bookings/{bookingId}/status", new { status }, Ct);
 
@@ -118,4 +135,10 @@ public sealed class FloorTests(TokaApiFactory api) : IClassFixture<TokaApiFactor
     private sealed record FloorBody(DateOnly Date, List<FloorBooking> Bookings, List<ResourceBody> Resources);
 
     private sealed record WarningsBody(List<string> Warnings);
+
+    private sealed record ServiceCoversBody(string Service, int Bookings, int Covers);
+
+    private sealed record AllergyNoteBody(string LocalTime, int PartySize, List<string> Tables, List<string> Allergies, string DietaryNotes);
+
+    private sealed record ServiceBody(DateOnly Date, List<ServiceCoversBody> Services, List<AllergyNoteBody> Allergies);
 }
