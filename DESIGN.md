@@ -123,6 +123,9 @@ This file is the single source of truth for how Tōka looks. If CSS or component
   - The page language switches with the EN/JA choice (`<html lang>`).
   - Every chart has a table alternative.
   - Charts are the one place colour carries identity rather than state. Channels take four categorical slots in fixed order (Dine-in, Delivery, Takeaway, Catering) and magnitude takes a one-hue blue ramp, both from the dataviz reference palette and validated for colour-vision deficiency against the light and dark staff surfaces (`--series-*`, `--heat-*` in `index.css`, in hex as validated). Light slots 2–4 fall under 3:1 on paper, so every chart pairs a legend with its table view.
+  - Every page names its browser tab ("Book a table · Tōka 灯花", "Floor · Tōka staff"), in the guest's language on the guest site.
+  - When something on the page replaces what the user acted on (a form opens, a question appears, a form is sent), focus moves to its heading, so nobody is left on a control that no longer exists.
+  - Forms check what is missing before they send: each field says what to enter beneath it, with an icon and `aria-invalid`, a line above the button sums up, and focus moves to the first problem. Server problems are shown in the guest's language by their code; a server fault never shows its English title.
   - axe runs in component tests.
 
 ## Slop audit
@@ -140,6 +143,7 @@ These were checked against the brief at design time, and are re-checked after ea
 
 ## Changelog
 
+- 2026-11-09: critique rounds 2–4: translated, checked forms; closed-ordering state with a kept basket; pay pages that work from an email (paid, expired); page titles; focus after in-page changes; Japanese masthead in kana and phrase-aware headings; floor tasks in sheets; side panels beside tables; set menus editable; a 404 inside each region.
 - 2026-11-09: design critique fixes: a Today landing page; floor plan key and per-state shapes; ranked row actions; one-row kitchen; collapsible staff rail below lg; one-row phone header; sticky order bar; folded allergen filter; today in the calendar and loading skeletons; small text raised to 14px (guest) and 13px (staff).
 - 2026-11-09: own-drawn radios, checkboxes and select chevrons; a shared calendar replaces native date inputs on both regions.
 - 2026-11-03: initial system (guest editorial on paper with a shu accent, staff dense neutral; Spectral + Shippori Mincho + IBM Plex Sans/JP; signature Micro-season masthead).
