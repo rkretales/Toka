@@ -98,7 +98,7 @@ describe('floor', () => {
     expect(within(plan).getByText('19:00')).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Tables' })).toHaveTextContent('T1: seated, Jan de Vries (2)')
     const legend = screen.getByRole('list', { name: 'Key' })
-    expect(within(legend).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Seated', 'Arrived', 'Booked next', 'Free'])
+    expect(within(legend).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Seated', 'Arrived', 'Booked next', 'Late', 'Free'])
   })
 
   it('lists tables in number order, T2 before T10, then the tatami rooms', async () => {

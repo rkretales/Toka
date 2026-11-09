@@ -5,6 +5,7 @@ import { api, ApiProblem } from '../../app/api'
 import { useMoneyFormat } from '../settingsApi'
 import { FormAlert } from '../ui/fields'
 import { friendly, staffProblem } from '../ui/problems'
+import { PanelFoot } from '../ui/SidePanel'
 import { foodCostPercent, formatPercent, portionCost, useIngredients, usePrepRecipes, useSaveRecipe, type DishCostRow, type RecipeLine } from './costingApi'
 
 type Row = { key: number; item: string; quantity: string }
@@ -202,14 +203,14 @@ function RecipeEditor({ dish, initial, onDone, onSaved }: { dish: DishCostRow; i
         Add line
       </button>
       {incomplete ? <FormAlert>Check the highlighted lines.</FormAlert> : serverProblem && <FormAlert>{serverProblem}</FormAlert>}
-      <div className="flex gap-2">
+      <PanelFoot>
         <button type="submit" disabled={save.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
           Save recipe
         </button>
         <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
           Cancel
         </button>
-      </div>
+      </PanelFoot>
     </form>
   )
 }

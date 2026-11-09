@@ -129,4 +129,42 @@ describe('costing tools', () => {
 
     await vi.waitFor(() => expect(postedIngredient).toEqual({ name: 'Yuzu', unit: 'kg', yieldPercent: 50, pricePerUnit: 28, effectiveFrom: '2026-11-03' }))
   })
+
+  it('checks a new ingredient before sending it, and says when the save fails', async () => {
+    server.use(http.post('/api/staff/costing/ingredients', () => HttpResponse.json({ title: 'Service Unavailable', status: 503 }, { status: 503 })))
+    const user = userEvent.setup()
+    await renderApp('/staff/costing')
+
+    await user.click(await screen.findByRole('button', { name: 'Add ingredient' }))
+    const form = screen.getByRole('form', { name: 'New ingredient' })
+    await user.click(within(form).getByRole('button', { name: 'Save ingredient' }))
+    expect(within(form).getByText('Enter its name.')).toBeInTheDocument()
+    expect(within(form).getByText('Enter a price of €0 or more.')).toBeInTheDocument()
+    expect(within(form).getByLabelText('Name')).toHaveFocus()
+
+    await user.type(within(form).getByLabelText('Name'), 'Yuzu')
+    await user.type(within(form).getByLabelText('Price per unit'), '28')
+    await user.click(within(form).getByRole('button', { name: 'Save ingredient' }))
+    expect(await within(form).findByRole('alert')).toHaveTextContent('That did not go through. Try again in a moment.')
+  })
+
+  it('checks a new price before checking its impact', async () => {
+    let previewed = false
+    server.use(
+      http.post('/api/staff/costing/ingredients/i1/prices/preview', () => {
+        previewed = true
+        return HttpResponse.json({ affected: [] })
+      }),
+    )
+    const user = userEvent.setup()
+    await renderApp('/staff/costing')
+
+    await user.click(await screen.findByRole('button', { name: 'New price for Sea bream, whole' }))
+    const form = screen.getByRole('form', { name: 'New price for Sea bream, whole' })
+    await user.click(within(form).getByRole('button', { name: 'Check impact' }))
+
+    expect(within(form).getByText('Enter a price of €0 or more.')).toBeInTheDocument()
+    expect(within(form).getByLabelText('Price per kg')).toHaveFocus()
+    expect(previewed).toBe(false)
+  })
 })

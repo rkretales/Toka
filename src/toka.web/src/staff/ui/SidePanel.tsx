@@ -65,7 +65,7 @@ export function SidePanel({ label, onClose, children }: { label: string; onClose
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) onClose()
       }}
-      className="fixed inset-y-0 right-0 z-30 w-full max-w-md overflow-y-auto bg-paper px-4 pb-6 shadow-[var(--overlay-shadow)] outline-none md:sticky md:inset-auto md:top-4 md:z-auto md:max-h-[calc(100dvh-4rem)] md:w-auto md:max-w-none md:border-l md:border-rule md:shadow-none"
+      className="fixed inset-y-0 right-0 z-30 w-full max-w-md overflow-y-auto bg-paper px-4 pb-6 shadow-[var(--overlay-shadow)] outline-none md:sticky md:inset-auto md:top-4 md:z-auto md:max-h-[calc(100dvh-var(--staff-chrome,3rem)-2rem)] md:w-auto md:max-w-none md:border-l md:border-rule md:shadow-none"
     >
       <div className="sticky top-0 z-10 -mx-4 mb-2 flex justify-end bg-paper px-2 pt-2">
         <button type="button" aria-label="Close" onClick={onClose} className="grid size-8 place-items-center rounded-sm text-muted hover:bg-surface hover:text-ink">
@@ -75,4 +75,12 @@ export function SidePanel({ label, onClose, children }: { label: string; onClose
       {children}
     </aside>
   )
+}
+
+/**
+ * A side-panel form's buttons, stuck to the foot of the panel so Save stays in reach however long
+ * the form. The panel's own bottom padding would hold it 1.5rem above the edge, so it reaches past it.
+ */
+export function PanelFoot({ children }: { children: ReactNode }) {
+  return <div className="sticky -bottom-6 z-10 -mx-4 flex flex-wrap items-center gap-2 border-t border-rule bg-paper px-4 py-3">{children}</div>
 }

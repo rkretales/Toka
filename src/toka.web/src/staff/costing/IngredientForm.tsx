@@ -1,7 +1,9 @@
 import { useId, useState, type FormEvent } from 'react'
-import { fieldErrorsOf } from '../../app/api'
-import { DateInput, SelectField, TextField } from '../ui/fields'
-import { parseAmount, useCreateIngredient, type Ingredient } from './costingApi'
+import { ApiProblem, fieldErrorsOf } from '../../app/api'
+import { DateInput, FormAlert, SelectField, TextField } from '../ui/fields'
+import { focusFirstInvalid, staffProblem } from '../ui/problems'
+import { PanelFoot } from '../ui/SidePanel'
+import { parseAmount, priceProblem, useCreateIngredient, yieldProblem, type Ingredient } from './costingApi'
 
 const units: Ingredient['unit'][] = ['kg', 'litre', 'piece', 'bottle']
 
@@ -14,10 +16,30 @@ export function IngredientForm({ today, onDone, onSaved }: { today: string; onDo
   const [yieldPercent, setYieldPercent] = useState('100')
   const [price, setPrice] = useState('')
   const [from, setFrom] = useState(today)
-  const errors = fieldErrorsOf(create.error)
+  // Checked here before sending, as every staff form is; the server's own field errors land on the same fields.
+  const [tried, setTried] = useState(false)
+  const check = () => {
+    const found: Record<string, string[]> = {}
+    if (name.trim() === '') found.name = ['Enter its name.']
+    else if (name.trim().length > 120) found.name = ['Keep the name to 120 characters.']
+    const badYield = yieldProblem(yieldPercent)
+    if (badYield) found.yieldPercent = [badYield]
+    const badPrice = priceProblem(price)
+    if (badPrice) found.pricePerUnit = [badPrice]
+    return found
+  }
+  const clientErrors = tried ? check() : {}
+  const errors = { ...fieldErrorsOf(create.error), ...clientErrors }
+  // A refusal no field is to blame for (or a fault) is said in the form, not lost.
+  const serverProblem = create.isError && !(create.error instanceof ApiProblem && Object.keys(create.error.errors).length > 0) ? staffProblem(create.error, 'The ingredient could not be saved.') : null
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
+    setTried(true)
+    if (Object.keys(check()).length > 0) {
+      focusFirstInvalid(event.currentTarget as HTMLFormElement)
+      return
+    }
     create.mutate(
       { name, unit, yieldPercent: parseAmount(yieldPercent), pricePerUnit: parseAmount(price), effectiveFrom: from },
       {
@@ -47,14 +69,15 @@ export function IngredientForm({ today, onDone, onSaved }: { today: string; onDo
         <TextField label="Price per unit" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} errors={errors.pricePerUnit} />
         <DateInput label="From" value={from} onChange={setFrom} errors={errors.effectiveFrom} align="end" />
       </div>
-      <div className="flex gap-2">
+      {Object.keys(clientErrors).length > 0 ? <FormAlert>Check the highlighted fields.</FormAlert> : serverProblem && <FormAlert>{serverProblem}</FormAlert>}
+      <PanelFoot>
         <button type="submit" disabled={create.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
           Save ingredient
         </button>
         <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
           Cancel
         </button>
-      </div>
+      </PanelFoot>
     </form>
   )
 }

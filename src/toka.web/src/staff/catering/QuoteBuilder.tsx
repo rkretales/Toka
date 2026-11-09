@@ -60,6 +60,7 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
+    if (send.isPending) return
     send.reset()
     setTried(true)
     if (Object.keys(check()).length > 0) {
@@ -103,15 +104,16 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
       {extras.map((x, i) => {
         const n = i + 1
         return (
-          <fieldset key={x.key} className="grid max-w-2xl grid-cols-[1fr_1fr_auto] items-start gap-2 sm:grid-cols-[1fr_7.5rem_7rem_9rem_auto]">
+          <fieldset key={x.key} className="grid max-w-2xl grid-cols-[1fr_1fr_auto] items-start gap-2 sm:grid-cols-[1fr_5rem_8rem_9rem_auto]">
+            {/* The group carries the line's number; each field's own label stays short enough to sit on one line. */}
             <legend className="sr-only">Extra line {n}</legend>
             <div className="col-span-3 sm:col-span-1">
-              <TextField label={`Extra line ${n} name`} value={x.name} onChange={(e) => update(x.key, { name: e.target.value })} errors={mark(`name-${x.key}`)} />
+              <TextField label="Item" value={x.name} onChange={(e) => update(x.key, { name: e.target.value })} errors={mark(`name-${x.key}`)} />
             </div>
-            <TextField label={`Extra line ${n} quantity`} type="number" min={1} value={x.quantity} onChange={(e) => update(x.key, { quantity: e.target.value })} errors={mark(`quantity-${x.key}`)} />
-            <TextField label={`Extra line ${n} price`} type="number" min={0} step="0.01" inputMode="decimal" value={x.unitGross} onChange={(e) => update(x.key, { unitGross: e.target.value })} errors={mark(`price-${x.key}`)} />
+            <TextField label="Qty" type="number" min={1} value={x.quantity} onChange={(e) => update(x.key, { quantity: e.target.value })} errors={mark(`quantity-${x.key}`)} />
+            <TextField label="Price incl. VAT" type="number" min={0} step="0.01" inputMode="decimal" value={x.unitGross} onChange={(e) => update(x.key, { unitGross: e.target.value })} errors={mark(`price-${x.key}`)} />
             <div className="col-span-2 sm:col-span-1">
-            <SelectField label={`Extra line ${n} VAT`} value={x.vatCategory} onChange={(e) => update(x.key, { vatCategory: e.target.value })}>
+            <SelectField label="VAT" value={x.vatCategory} onChange={(e) => update(x.key, { vatCategory: e.target.value })}>
               {vatCategories.map((c) => (
                 <option key={c.code} value={c.code}>
                   {c.label}
@@ -176,7 +178,8 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
           Version {send.data.number} sent to {event.guestEmail}.
         </p>
       )}
-      <button type="submit" disabled={send.isPending} className="h-8 rounded-sm bg-ink px-3 text-s-xs font-medium text-paper disabled:opacity-60">
+      {/* Not disabled while sending: a disabled button lets go of focus, and the send takes a moment. */}
+      <button type="submit" aria-disabled={send.isPending || undefined} className="h-8 rounded-sm bg-ink px-3 text-s-xs font-medium text-paper aria-disabled:opacity-60">
         Send quote
       </button>
     </form>

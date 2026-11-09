@@ -13,6 +13,7 @@ import { MissingRecord } from '../ui/MissingRecord'
 import { FormAlert } from '../ui/fields'
 import { staffProblem } from '../ui/problems'
 import { ActionAlert } from '../ui/ActionAlert'
+import { focusSoon } from '../ui/focusSoon'
 import { tagLabels, useAnonymiseGuest, useGuest, useGuestSearch, useMergeGuest, useUpdateGuest, type GuestProfile } from './guestsApi'
 
 /** One guest: what to remember when they arrive, their history, and (Managers) privacy requests. */
@@ -170,6 +171,7 @@ function MergeDuplicate({ guest }: { guest: GuestProfile }) {
   const matches = useGuestSearch(search)
   const merge = useMergeGuest(guest.id)
   const navigate = useNavigate()
+  const [confirming, setConfirming] = useState<string | null>(null)
   const others = search.length >= 2 ? (matches.data ?? []).filter((m) => m.id !== guest.id).slice(0, 5) : []
 
   return (
@@ -181,17 +183,56 @@ function MergeDuplicate({ guest }: { guest: GuestProfile }) {
       <ActionAlert error={merge.error} subject={`Merge into ${others.find((m) => m.id === merge.variables)?.name ?? 'the other profile'}`} onDismiss={() => merge.reset()} />
       <ul className="text-s-xs">
         {others.map((m) => (
-          <li key={m.id} className="flex items-center justify-between gap-2 py-1">
-            <span>
-              {m.name} <span className="text-muted">{m.email}</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => merge.mutate(m.id, { onSuccess: () => void navigate({ to: '/staff/guests/$guestId', params: { guestId: m.id } }) })}
-              className="h-7 rounded-sm border border-rule px-2"
-            >
-              Merge into {m.name}
-            </button>
+          <li key={m.id} className="py-1">
+            <div className="flex items-center justify-between gap-2">
+              <span>
+                {m.name} <span className="text-muted">{m.email}</span>
+              </span>
+              {/* Named with the email: two profiles can share a name, and that is why they are merged. */}
+              <button
+                id={`merge-${m.id}`}
+                type="button"
+                aria-label={`Merge into ${m.name}, ${m.email}`}
+                onClick={() => {
+                  setConfirming(m.id)
+                  merge.reset()
+                  focusSoon(`merge-question-${m.id}`)
+                }}
+                className="h-7 shrink-0 rounded-sm border border-rule px-2"
+              >
+                Merge into {m.name}
+              </button>
+            </div>
+            {/* Merging cannot be undone, so it asks first, under the profile chosen. */}
+            {confirming === m.id && (
+              <div role="group" aria-labelledby={`merge-question-${m.id}`} className="mt-1 space-y-2 border-l-2 border-error pl-3">
+                <p id={`merge-question-${m.id}`} tabIndex={-1} className="text-s-base outline-none">
+                  Merge {guest.name} into {m.name} ({m.email})? Bookings, visits and notes move to that profile and this one goes. It cannot be undone.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!merge.isPending) merge.mutate(m.id, { onSuccess: () => void navigate({ to: '/staff/guests/$guestId', params: { guestId: m.id } }) })
+                    }}
+                    className="h-8 rounded-sm bg-ink px-3 text-paper"
+                  >
+                    Yes, merge
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirming(null)
+                      merge.reset()
+                      focusSoon(`merge-${m.id}`)
+                    }}
+                    className="h-8 rounded-sm border border-rule px-3"
+                  >
+                    Keep both
+                  </button>
+                </div>
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -205,10 +246,12 @@ function PrivacyActions({ guest }: { guest: GuestProfile }) {
   const [confirming, setConfirming] = useState(false)
   const questionId = useId()
   const [exportError, setExportError] = useState<unknown>(null)
-  const focusSoon = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus())
+  const [exporting, setExporting] = useState<'idle' | 'busy' | 'done'>('idle')
 
   const download = async () => {
+    if (exporting === 'busy') return
     setExportError(null)
+    setExporting('busy')
     try {
       const data = await api<unknown>(`/api/staff/guests/${guest.id}/export`)
       const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
@@ -217,8 +260,10 @@ function PrivacyActions({ guest }: { guest: GuestProfile }) {
       link.download = `guest-${guest.id}.json`
       link.click()
       URL.revokeObjectURL(url)
+      setExporting('done')
     } catch (error) {
       setExportError(error)
+      setExporting('idle')
     }
   }
 
@@ -227,8 +272,9 @@ function PrivacyActions({ guest }: { guest: GuestProfile }) {
       <h2 className="font-semibold">Privacy requests</h2>
       <p className="text-s-xs text-muted">For a guest who asks what we hold, or asks to be forgotten. Bills and totals are kept, as tax law requires.</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => void download()} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
-          Export data
+        {/* Busy while it gathers the file (aria-disabled, so focus stays), then says it is done. */}
+        <button type="button" aria-disabled={exporting === 'busy' || undefined} onClick={() => void download()} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface aria-disabled:opacity-60">
+          {exporting === 'busy' ? 'Exporting…' : 'Export data'}
         </button>
         <button
           id="anonymise"
@@ -242,6 +288,9 @@ function PrivacyActions({ guest }: { guest: GuestProfile }) {
           Anonymise
         </button>
       </div>
+      <p role="status" className="text-s-xs text-muted empty:hidden">
+        {exporting === 'done' ? `Export downloaded: guest-${guest.id}.json` : ''}
+      </p>
       {/* The question opens under its button, with focus on it; Keep goes back to Anonymise. */}
       {confirming && (
         <div role="group" aria-labelledby={questionId} className="space-y-2 border-l-2 border-error pl-3">

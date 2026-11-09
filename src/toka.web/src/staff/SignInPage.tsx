@@ -3,6 +3,7 @@ import { CircleAlert } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 import { useRestaurant } from '../guest/booking/bookingApi'
 import { useDocumentTitle } from '../app/useDocumentTitle'
+import { useVisitStarted } from '../app/useFocusOnNavigate'
 import { staffProblem } from './ui/problems'
 import { useSignIn, useStaffMember, type StaffRole } from './auth'
 
@@ -14,6 +15,7 @@ const demoRoles: { role: StaffRole; description: string }[] = [
 
 export function SignInPage() {
   useDocumentTitle('Sign in · Tōka staff')
+  useVisitStarted()
   const me = useStaffMember()
   const signIn = useSignIn()
   const demo = useRestaurant().data?.demo === true

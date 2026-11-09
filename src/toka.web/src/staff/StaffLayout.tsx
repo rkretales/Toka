@@ -9,6 +9,7 @@ import { useDocumentTitle } from '../app/useDocumentTitle'
 import { useRestaurant } from '../guest/booking/bookingApi'
 import { useFocusOnNavigate } from '../app/useFocusOnNavigate'
 import { useSignOut, useStaffMember, type StaffRole } from './auth'
+import { NotForRole } from './NotForRole'
 
 /** Each Role sees only the screens it may use; the API enforces the same rules. */
 const staffNavigation: { to: '/staff' | '/staff/floor' | '/staff/guests' | '/staff/kitchen' | '/staff/orders' | '/staff/catering' | '/staff/reports' | '/staff/menu' | '/staff/costing' | '/staff/sold-out' | '/staff/settings' | '/staff/users' | '/staff/testing'; label: string; roles: StaffRole[] }[] = [
@@ -60,10 +61,17 @@ export function StaffLayout() {
   }
   if (!me.data) return <Navigate to="/staff/sign-in" />
   const { role } = me.data
+  // The screen an address belongs to, a page below it included (an event belongs to Catering).
+  const section = staffNavigation.find((item) => item.to !== '/staff' && (pathname === item.to || pathname.startsWith(`${item.to}/`)))
+  const closed = section && !section.roles.includes(role) ? section : null
   const screens = [...staffNavigation, ...(restaurant.data?.scenarios ? [testingItem] : [])].filter((item) => item.roles.includes(role))
 
   return (
-    <div data-region="staff" className="min-h-dvh bg-paper text-s-base text-ink lg:grid lg:grid-cols-[13rem_1fr]">
+    <div
+      data-region="staff"
+      // How much the staff bars take above the page (the folded menu bar and the top bar; the top bar alone beside the rail): side panels size to what is left.
+      className="min-h-dvh bg-paper text-s-base text-ink [--staff-chrome:6.5rem] lg:grid lg:grid-cols-[13rem_1fr] lg:[--staff-chrome:3rem]"
+    >
       <a href="#staff-main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-sm focus:bg-paper focus:px-3 focus:py-2">
         Skip to content
       </a>
@@ -121,7 +129,7 @@ export function StaffLayout() {
           </button>
         </header>
         <main id="staff-main" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none">
-          <Outlet />
+          {closed ? <NotForRole screen={closed.label} roles={closed.roles} /> : <Outlet />}
         </main>
       </div>
     </div>

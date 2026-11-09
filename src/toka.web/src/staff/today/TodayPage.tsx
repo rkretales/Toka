@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ArrowRight, CircleAlert } from 'lucide-react'
+import { ArrowRight, CircleAlert, Clock } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { api } from '../../app/api'
 import { addDays, formatDate } from '../../app/dates'
@@ -120,7 +120,17 @@ function ComingNext({ date, now }: { date: string; now: string }) {
                 <span className="font-medium">{b.guestName}</span>
                 <span className="text-muted">{` · ${b.partySize} · ${placeOf(b)}`}</span>
               </span>
-              <span className="text-s-xs text-muted">{b.status === 'arrived' ? 'Arrived, waiting' : b.localTime < now ? 'Late' : ''}</span>
+              {/* Late says so as the floor does, with the clock, not in passing grey. */}
+              {b.status === 'arrived' ? (
+                <span className="text-s-xs text-muted">Arrived, waiting</span>
+              ) : b.localTime < now ? (
+                <span className="flex items-center gap-1 text-s-xs font-medium">
+                  <Clock size={14} strokeWidth={1.5} aria-hidden="true" />
+                  Late
+                </span>
+              ) : (
+                <span />
+              )}
             </li>
           ))}
         </ul>

@@ -28,6 +28,8 @@ export function UsersPage() {
   const nameOf = (id: string | undefined) => users.data?.find((u) => u.id === id)?.name ?? 'this person'
   // Disabling signs someone out, so the row asks first; the id of the row asking, if any.
   const [confirmingDisable, setConfirmingDisable] = useState<string | null>(null)
+  // Roles chosen but not yet saved, by user id.
+  const [drafts, setDrafts] = useState<Record<string, StaffRole>>({})
   const focusSoon = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus())
 
   return (
@@ -73,18 +75,43 @@ export function UsersPage() {
                     {own ? (
                       u.role
                     ) : (
-                      <select
-                        aria-label={`Role for ${u.name}`}
-                        value={u.role}
-                        onChange={(e) => changeRole.mutate({ id: u.id, role: e.target.value as StaffRole })}
-                        className="h-8 rounded-sm border border-rule bg-paper px-2"
-                      >
-                        {roles.map((r) => (
-                          <option key={r} value={r}>
-                            {r}
-                          </option>
-                        ))}
-                      </select>
+                      // Choosing a role is not yet changing it: arrow keys pass through the others on the way, so Save commits.
+                      <span className="inline-flex flex-wrap items-center gap-2">
+                        <select
+                          aria-label={`Role for ${u.name}`}
+                          value={drafts[u.id] ?? u.role}
+                          onChange={(e) => setDrafts({ ...drafts, [u.id]: e.target.value as StaffRole })}
+                          className="h-8 rounded-sm border border-rule bg-paper px-2"
+                        >
+                          {roles.map((r) => (
+                            <option key={r} value={r}>
+                              {r}
+                            </option>
+                          ))}
+                        </select>
+                        {drafts[u.id] !== undefined && drafts[u.id] !== u.role && (
+                          <button
+                            type="button"
+                            aria-label={`Save role for ${u.name}`}
+                            onClick={() => {
+                              const role = drafts[u.id]
+                              if (!role) return
+                              changeRole.mutate(
+                                { id: u.id, role },
+                                {
+                                  onSettled: () => {
+                                    const { [u.id]: _saved, ...rest } = drafts
+                                    setDrafts(rest)
+                                  },
+                                },
+                              )
+                            }}
+                            className="h-8 rounded-sm border border-ink px-2 text-s-xs font-medium hover:bg-surface"
+                          >
+                            Save
+                          </button>
+                        )}
+                      </span>
                     )}
                   </td>
                   <td role="cell" className="py-1 max-sm:[grid-area:status] max-sm:py-0 max-sm:text-right">

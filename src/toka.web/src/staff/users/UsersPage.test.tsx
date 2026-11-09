@@ -42,6 +42,9 @@ describe('staff users', () => {
 
     const lena = within(table).getByRole('row', { name: /Lena Fischer/ })
     await user.selectOptions(within(lena).getByLabelText('Role for Lena Fischer'), 'Kitchen')
+    // Choosing a role sends nothing yet; Save does.
+    expect(calls).toEqual([])
+    await user.click(within(lena).getByRole('button', { name: 'Save role for Lena Fischer' }))
     await user.click(within(lena).getByRole('button', { name: 'Disable Lena Fischer' }))
     // Disabling signs them out, so it asks first; keeping them leaves focus on Disable.
     await user.click(within(lena).getByRole('button', { name: 'Keep Lena Fischer' }))
@@ -68,6 +71,7 @@ describe('staff users', () => {
 
     const lena = await screen.findByRole('row', { name: /Lena Fischer/ })
     await user.selectOptions(within(lena).getByLabelText('Role for Lena Fischer'), 'Kitchen')
+    await user.click(within(lena).getByRole('button', { name: 'Save role for Lena Fischer' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/Role for Lena Fischer/)
   })

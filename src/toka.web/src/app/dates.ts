@@ -39,4 +39,5 @@ export function weeksOf(month: string): (string | null)[][] {
 }
 
 export const formatDate = (date: string, locale: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(parse(date))
+  // British and Irish English shorten September to "Sept" beside three-letter "Oct" and "Nov": kept to three, so columns align.
+  new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(parse(date)).replace(/\bSept\b/, 'Sep')

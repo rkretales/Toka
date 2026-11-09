@@ -1,5 +1,9 @@
-import { useRouterState } from '@tanstack/react-router'
-import { useEffect, useRef } from 'react'
+import { useRouter, useRouterState } from '@tanstack/react-router'
+import { useEffect } from 'react'
+
+// The routers whose first page has been shown: only a visit's very first page is left alone, so a
+// layout entered later (the staff app after signing in) still focuses its page.
+const started = new WeakSet<object>()
 
 /**
  * After an in-app move to another page, focus goes to that page's heading, as a full page load would
@@ -13,11 +17,11 @@ import { useEffect, useRef } from 'react'
  */
 export function useFocusOnNavigate(pathname: string, scope: string) {
   const resolved = useRouterState({ select: (state) => state.resolvedLocation?.pathname })
-  const first = useRef(true)
+  const router = useRouter()
   useEffect(() => {
     if (resolved !== pathname) return
-    if (first.current) {
-      first.current = false
+    if (!started.has(router)) {
+      started.add(router)
       return
     }
     // The control that moved here (a rail link), or the body once that control has gone.
@@ -48,5 +52,16 @@ export function useFocusOnNavigate(pathname: string, scope: string) {
       observer?.disconnect()
       window.clearTimeout(timer)
     }
-  }, [pathname, resolved, scope])
+  }, [pathname, resolved, router, scope])
+}
+
+/**
+ * For a page outside any layout, such as staff sign-in: it is the visit's first page, so the page
+ * that follows it (Today, once signed in) takes focus on its heading.
+ */
+export function useVisitStarted() {
+  const router = useRouter()
+  useEffect(() => {
+    started.add(router)
+  }, [router])
 }

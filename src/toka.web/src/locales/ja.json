@@ -31,7 +31,7 @@
     "dinner": "夜　火曜〜日曜　18:00–22:00",
     "closed": "月曜定休",
     "findTitle": "アクセス",
-    "address": "〒1001 ハーバーシティ ランタン通り1",
+    "address": "〒1001 ハーバーシティ ランタン通り⁠1",
     "directions": "オールドハーバー駅から徒歩5分。入口の提灯が目印です。"
   },
   "footer": {
@@ -291,7 +291,7 @@
     "feeByPostcode": "郵便番号で決まります",
     "notFound": "このご注文リンクは無効です。メールのリンクをご確認いただくか、reservations@toka.test までご連絡ください。",
     "deliveryTo": "配達先：{{address}}",
-    "pickup": "お持ち帰り（灯花 ランタン通り1にて）",
+    "pickup": "お持ち帰り（灯花 ランタン通り⁠1にて）",
     "now": "ただいま",
     "totalBeforeDelivery": "配達料を除く合計",
     "opensAt": "ご注文は{{when}}17:00から",

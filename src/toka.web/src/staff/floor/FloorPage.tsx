@@ -120,7 +120,7 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
 
         <ActionAlert error={setStatus.error} subject={`${failedAs?.label ?? 'Change'} for ${failedOn?.guestName ?? 'this booking'}`} onDismiss={() => setStatus.reset()} />
 
-        <FloorPlan resources={day.data.resources} bookings={bookings} />
+        <FloorPlan resources={day.data.resources} bookings={bookings} now={now} />
 
         {/* relative: the header's screen-reader text is absolutely placed and must stay inside the scroll frame. */}
         <div className="relative overflow-x-auto">

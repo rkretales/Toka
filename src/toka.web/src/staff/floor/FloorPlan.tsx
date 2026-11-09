@@ -2,28 +2,32 @@ import { ArrowRight } from 'lucide-react'
 import { useSidewaysScroll } from '../ui/useSidewaysScroll'
 import type { FloorBooking, FloorResource } from './floorApi'
 
-type Tone = 'seated' | 'arrived' | 'next' | 'free'
+type Tone = 'seated' | 'arrived' | 'next' | 'late' | 'free'
 
 type TableState = { label: string; tone: Tone; /** A second line inside the table, when there is something to say. */ detail: string }
 
 /** What each Table is doing: who is on it now, else who is next, else free. */
-function stateOf(code: string, bookings: FloorBooking[]): TableState {
+function stateOf(code: string, bookings: FloorBooking[], clock: string | null): TableState {
   const onTable = bookings.filter((b) => b.tables.includes(code))
   const now = onTable.find((b) => b.status === 'seated') ?? onTable.find((b) => b.status === 'arrived')
   if (now) return { label: `${now.status}, ${now.guestName} (${now.partySize})`, tone: now.status === 'seated' ? 'seated' : 'arrived', detail: now.status === 'arrived' ? 'arrived' : '' }
   const next = onTable.filter((b) => b.status === 'confirmed').sort((a, b) => a.localTime.localeCompare(b.localTime))[0]
+  // On today's floor, a booking whose time has passed with nobody arrived is late: said inside the table.
+  if (next && clock && next.localTime < clock) return { label: `late, booked ${next.localTime}, ${next.guestName} (${next.partySize})`, tone: 'late', detail: 'late' }
   if (next) return { label: `next ${next.localTime}, ${next.guestName} (${next.partySize})`, tone: 'next', detail: next.localTime }
   return { label: 'free', tone: 'free', detail: '' }
 }
 
 /**
  * One look per state, never colour alone: seated is solid ink; arrived is a heavy outline with the
- * word inside; booked next is dashed with the time inside; free is a light outline.
+ * word inside; booked next is dashed with the time inside; late is dashed in the error colour with
+ * the word inside; free is a light outline.
  */
 const looks: Record<Tone, { fill: string; text: string; stroke: number; dash?: string; label: string }> = {
   seated: { fill: 'var(--ink)', text: 'var(--paper)', stroke: 0.3, label: 'Seated' },
   arrived: { fill: 'var(--surface)', text: 'var(--ink)', stroke: 0.9, label: 'Arrived' },
   next: { fill: 'var(--paper)', text: 'var(--ink)', stroke: 0.3, dash: '1 0.6', label: 'Booked next' },
+  late: { fill: 'var(--paper)', text: 'var(--error)', stroke: 0.5, dash: '1 0.6', label: 'Late' },
   free: { fill: 'var(--paper)', text: 'var(--muted)', stroke: 0.2, label: 'Free' },
 }
 
@@ -40,10 +44,10 @@ const tableOrder = (a: FloorResource, b: FloorResource) => (areaOrder[a.area] ??
  * The room drawn to scale, with a key. A text list says the same for screen readers; sighted
  * staff get each table's party on hover, and the bookings below name everyone.
  */
-export function FloorPlan({ resources, bookings }: { resources: FloorResource[]; bookings: FloorBooking[] }) {
+export function FloorPlan({ resources, bookings, now = null }: { resources: FloorResource[]; bookings: FloorBooking[]; /** The restaurant's time, on today's floor only: what makes a booking late. */ now?: string | null }) {
   const { frame, scroll, measure } = useSidewaysScroll()
   const tables = [...resources].sort(tableOrder)
-  const states = new Map(tables.map((r) => [r.code, stateOf(r.code, bookings)]))
+  const states = new Map(tables.map((r) => [r.code, stateOf(r.code, bookings, now)]))
   const sittings = [...new Set(bookings.filter((b) => b.area === 'counter').map((b) => b.localTime))].sort()
   const counterTaken = (time: string) =>
     bookings.filter((b) => b.area === 'counter' && b.localTime === time && b.status !== 'no-show' && b.status !== 'cancelled').reduce((sum, b) => sum + b.partySize, 0)
@@ -71,7 +75,7 @@ export function FloorPlan({ resources, bookings }: { resources: FloorResource[];
                   height={r.height}
                   rx={r.area === 'tatami-room' ? 0.5 : 1}
                   fill={look.fill}
-                  stroke={state.tone === 'free' ? 'var(--muted)' : 'var(--ink)'}
+                  stroke={state.tone === 'free' ? 'var(--muted)' : state.tone === 'late' ? 'var(--error)' : 'var(--ink)'}
                   strokeWidth={look.stroke}
                   strokeDasharray={look.dash}
                 />
@@ -99,7 +103,7 @@ export function FloorPlan({ resources, bookings }: { resources: FloorResource[];
           {(Object.keys(looks) as Tone[]).map((tone) => (
             <li key={tone} className="flex items-center gap-1.5">
               <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3">
-                <rect x={0.75} y={0.75} width={10.5} height={10.5} rx={1.5} fill={looks[tone].fill} stroke={tone === 'free' ? 'var(--muted)' : 'var(--ink)'} strokeWidth={tone === 'arrived' ? 2 : 1} strokeDasharray={looks[tone].dash ? '2 1.5' : undefined} />
+                <rect x={0.75} y={0.75} width={10.5} height={10.5} rx={1.5} fill={looks[tone].fill} stroke={tone === 'free' ? 'var(--muted)' : tone === 'late' ? 'var(--error)' : 'var(--ink)'} strokeWidth={tone === 'arrived' ? 2 : 1} strokeDasharray={looks[tone].dash ? '2 1.5' : undefined} />
               </svg>
               {looks[tone].label}
             </li>

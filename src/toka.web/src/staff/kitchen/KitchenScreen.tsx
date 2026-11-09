@@ -96,20 +96,21 @@ export function KitchenScreen() {
                   const late = lateBy(t, now)
                   return (
                     <article key={t.id} aria-label={t.reference} className={`border bg-paper p-2 ${late > 0 ? 'border-error border-l-4' : 'border-rule'}`}>
-                      <header className="flex items-center justify-between gap-2">
-                        <span className="flex items-baseline gap-2">
+                      {/* The time and how it goes out on one line; lateness on a line of its own beneath, never squeezed. */}
+                      <header>
+                        <div className="flex flex-wrap items-center justify-between gap-x-2">
                           <span className="tabular text-s-xl font-semibold">{t.slotTime}</span>
-                          {late > 0 && (
-                            <span className="inline-flex items-center gap-1 text-s-xs font-semibold text-error">
-                              <AlarmClock size={14} strokeWidth={1.5} aria-hidden="true" />
-                              {`${late} min late`}
-                            </span>
-                          )}
-                        </span>
-                        <span className="flex items-center gap-1 text-s-xs">
-                          {t.method === 'delivery' ? <Bike size={14} strokeWidth={1.5} aria-hidden="true" /> : <ShoppingBag size={14} strokeWidth={1.5} aria-hidden="true" />}
-                          {t.method === 'delivery' ? 'Delivery' : 'Takeaway'}
-                        </span>
+                          <span className="flex items-center gap-1 text-s-xs whitespace-nowrap">
+                            {t.method === 'delivery' ? <Bike size={14} strokeWidth={1.5} aria-hidden="true" /> : <ShoppingBag size={14} strokeWidth={1.5} aria-hidden="true" />}
+                            {t.method === 'delivery' ? 'Delivery' : 'Takeaway'}
+                          </span>
+                        </div>
+                        {late > 0 && (
+                          <p className="flex items-center gap-1 text-s-xs font-semibold whitespace-nowrap text-error">
+                            <AlarmClock size={14} strokeWidth={1.5} aria-hidden="true" />
+                            {`${late} min late`}
+                          </p>
+                        )}
                       </header>
                       <p className="text-s-xs text-muted">
                         {t.reference} · {t.guestName} · <span className="whitespace-nowrap">{t.guestPhone}</span>

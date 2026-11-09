@@ -38,6 +38,12 @@ export function QuotePage({ token }: { token: string }) {
   useEffect(() => {
     if (confirmingCancel) document.getElementById('cancel-question')?.focus()
   }, [confirmingCancel])
+  // A changed count moves focus to the note saying so, once that note is on the page (the button
+  // that sent it was disabled meanwhile, so focus would otherwise be nowhere).
+  const changedTo = change.isSuccess ? change.data.version.number : null
+  useEffect(() => {
+    if (changedTo !== null) document.getElementById('guests-changed')?.focus()
+  }, [changedTo])
   const language = i18n.language === 'ja' ? 'ja' : 'en'
   const money = (m: { amount: number; currency: string }) => formatMoney(m, language)
 
@@ -195,10 +201,7 @@ export function QuotePage({ token }: { token: string }) {
                   }
                   setSameCount(false)
                   change.mutate(wanted, {
-                    onSuccess: () => {
-                      setGuests(null)
-                      requestAnimationFrame(() => document.getElementById('guests-changed')?.focus())
-                    },
+                    onSuccess: () => setGuests(null),
                   })
                 }}
                 className="space-y-3"

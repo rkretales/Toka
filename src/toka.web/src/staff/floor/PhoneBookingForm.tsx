@@ -114,7 +114,7 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
         {from ? `Book ${from.name} from the waitlist` : 'Phone booking'}
       </h2>
       <DateInput label="Date" value={date} onChange={setPicked} hint={picked === null && date !== floorDate ? `${closedOn(floorDate)}, so this is the next open day.` : undefined} />
-      <div className="grid grid-cols-[1fr_4rem_5.5rem] gap-2">
+      <div className="grid grid-cols-[1fr_4rem_5.5rem] items-start gap-2">
         <label>
           <span className="block font-medium">Where</span>
           <select value={area} onChange={(e) => setArea(e.target.value as Area)} className={field}>
@@ -127,8 +127,10 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
           <span className="block font-medium">Party</span>
           <input type="number" min={1} max={12} value={partySize} onChange={(e) => setPartySize(Number(e.target.value))} className={field} />
         </label>
-        <label>
-          <span className="block font-medium">Time</span>
+        <div>
+          <label htmlFor="phone-booking-time" className="block font-medium">
+            Time
+          </label>
           <select
             id="phone-booking-time"
             value={chosenTime}
@@ -144,14 +146,15 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
               </option>
             ))}
           </select>
-        </label>
+          {/* Under Time itself, so it is not read as the area's problem. */}
+          {noTime && (
+            <span id="phone-booking-time-error" className="mt-1 flex items-start gap-1 text-s-xs text-error">
+              <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" className="mt-px shrink-0" />
+              {errors.time?.[0]}
+            </span>
+          )}
+        </div>
       </div>
-      {noTime && (
-        <p id="phone-booking-time-error" className="flex items-start gap-1 text-error">
-          <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" className="mt-px shrink-0" />
-          {errors.time?.[0]}
-        </p>
-      )}
       {/* A closed day has no times at all; a full one has times, all taken. */}
       {times.isSuccess && times.data.length === 0 && <p className="text-muted">{`${closedOn(date)}.`}</p>}
       {times.isSuccess && times.data.length > 0 && offered.length === 0 && <p className="text-muted">No times left for this party that day.</p>}
@@ -171,7 +174,8 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
       {known.data && (
         <p className="font-medium">
           {[
-            `Returning guest, ${known.data.visits} visits`,
+            // Known by their email, but perhaps never yet seated (a booking still to come, a no-show).
+            known.data.visits === 0 ? 'Known guest, no visits yet' : `Returning guest, ${known.data.visits} ${known.data.visits === 1 ? 'visit' : 'visits'}`,
             ...known.data.tags.map((t) => tagLabels[t] ?? t),
             ...(known.data.allergies.length ? [`Allergy on file: ${known.data.allergies.map((a) => english(`allergen.${a}`)).join(', ')}`] : []),
             ...(known.data.preferences ? [known.data.preferences] : []),

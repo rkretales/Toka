@@ -7,6 +7,7 @@ import { allergens as allergenOrder } from '../../guest/menu/allergens'
 import { FormAlert, SelectField, TextField } from '../ui/fields'
 import { allergenList } from './allergenLabels'
 import { checkMenuItem, focusFirstInvalid, staffProblem } from '../ui/problems'
+import { PanelFoot } from '../ui/SidePanel'
 import {
   setMenuKinds,
   setMenuVatCategory,
@@ -356,18 +357,14 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone, onSaved }: Prop
         <FormAlert>{generalError}</FormAlert>
       )}
 
-      {/*
-        Save stays in reach however long the menu: the bar sticks to the foot of the panel. The
-        panel's own bottom padding would hold it 1.5rem above the edge, so it reaches past it.
-      */}
-      <div className="sticky -bottom-6 z-10 -mx-4 flex items-center gap-2 border-t border-rule bg-paper px-4 py-3">
+      <PanelFoot>
         <button type="submit" disabled={save.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
           Save set menu
         </button>
         <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
           Cancel
         </button>
-      </div>
+      </PanelFoot>
     </form>
   )
 }

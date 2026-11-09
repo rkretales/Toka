@@ -3,7 +3,9 @@ import { useId, useState, type FormEvent } from 'react'
 import { ApiProblem, fieldErrorsOf } from '../../app/api'
 import { DateInput, FormAlert, TextField } from '../ui/fields'
 import { staffProblem } from '../ui/problems'
-import { formatPercent as percent, parseAmount, usePricePreview, useSavePrice, type Ingredient, type NewPrice } from './costingApi'
+import { focusFirstInvalid } from '../ui/problems'
+import { PanelFoot } from '../ui/SidePanel'
+import { formatPercent as percent, parseAmount, priceProblem, usePricePreview, useSavePrice, type Ingredient, type NewPrice } from './costingApi'
 
 /** A new price is checked against every recipe that uses it before it is saved (R11). */
 export function NewPriceForm({ ingredient, today, onDone, onSaved }: { ingredient: Ingredient; today: string; onDone: () => void; onSaved: (message: string) => void }) {
@@ -17,11 +19,19 @@ export function NewPriceForm({ ingredient, today, onDone, onSaved }: { ingredien
 
   const current: NewPrice = { pricePerUnit: parseAmount(price), effectiveFrom: from }
   const stillChecked = checked !== null && checked.pricePerUnit === current.pricePerUnit && checked.effectiveFrom === current.effectiveFrom
-  const errors = { ...fieldErrorsOf(preview.error), ...fieldErrorsOf(save.error) }
+  // The price is checked here before its impact is (the API would refuse it anyway).
+  const [tried, setTried] = useState(false)
+  const badPrice = tried ? priceProblem(price) : null
+  const errors: Record<string, string[] | undefined> = { ...fieldErrorsOf(preview.error), ...fieldErrorsOf(save.error), ...(badPrice ? { pricePerUnit: [badPrice] } : {}) }
   const failure = [preview.error, save.error].find((e) => e instanceof ApiProblem && Object.keys(e.errors).length === 0) as ApiProblem | undefined
 
   const check = (event: FormEvent) => {
     event.preventDefault()
+    setTried(true)
+    if (priceProblem(price)) {
+      focusFirstInvalid(event.currentTarget as HTMLFormElement)
+      return
+    }
     preview.mutate(current, { onSuccess: () => setChecked(current) })
   }
 
@@ -60,11 +70,13 @@ export function NewPriceForm({ ingredient, today, onDone, onSaved }: { ingredien
         </div>
       )}
 
-      {failure && (
-        <FormAlert>{staffProblem(failure, 'The price could not be saved.')}</FormAlert>
+      {badPrice ? (
+        <FormAlert>Check the highlighted field.</FormAlert>
+      ) : (
+        failure && <FormAlert>{staffProblem(failure, preview.error ? 'The impact could not be checked.' : 'The price could not be saved.')}</FormAlert>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <PanelFoot>
         {stillChecked ? (
           <button
             type="button"
@@ -89,7 +101,7 @@ export function NewPriceForm({ ingredient, today, onDone, onSaved }: { ingredien
         <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
           Cancel
         </button>
-      </div>
+      </PanelFoot>
     </form>
   )
 }

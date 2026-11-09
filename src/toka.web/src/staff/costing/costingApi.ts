@@ -35,6 +35,18 @@ export type PriceListResult = { imported: number; unknownIngredients: string[]; 
 /** Accepts "12.5" and "12,5"; anything else becomes NaN, which the API rejects as invalid. */
 export const parseAmount = (text: string) => (text.trim() === '' ? Number.NaN : Number(text.trim().replace(',', '.')))
 
+/** A price per purchase unit as the API takes it: €0 up to €100,000. */
+export const priceProblem = (text: string) => {
+  const value = parseAmount(text)
+  return Number.isFinite(value) && value >= 0 && value <= 100_000 ? null : 'Enter a price of €0 or more.'
+}
+
+/** The usable share after trimming, as the API takes it: above 0, up to 100. */
+export const yieldProblem = (text: string) => {
+  const value = parseAmount(text)
+  return Number.isFinite(value) && value > 0 && value <= 100 ? null : 'Enter a yield from 1 to 100%.'
+}
+
 export const formatPercent = (value: number | null) => (value === null ? '—' : `${value.toFixed(1)}%`)
 
 /** Rounds half away from zero, as the API does (MidpointRounding.AwayFromZero). */

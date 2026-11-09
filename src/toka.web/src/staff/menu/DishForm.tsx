@@ -3,6 +3,7 @@ import { fieldErrorsOf } from '../../app/api'
 import { FormAlert, SelectField, TextField } from '../ui/fields'
 import { allergenLabel } from './allergenLabels'
 import { checkMenuItem, focusFirstInvalid, staffProblem } from '../ui/problems'
+import { PanelFoot } from '../ui/SidePanel'
 import { useArchiveDish, useSaveDish, useVatCategories, type AdminDish, type DishInput, type MenuSection } from './menuAdminApi'
 
 type Props = {
@@ -114,7 +115,7 @@ export function DishForm({ dish, sections, allergenCodes, onDone, onSaved }: Pro
         <FormAlert>{generalError}</FormAlert>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 pt-2">
+      <PanelFoot>
         <button type="submit" disabled={save.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
           Save dish
         </button>
@@ -138,7 +139,7 @@ export function DishForm({ dish, sections, allergenCodes, onDone, onSaved }: Pro
             Remove from menu
           </button>
         )}
-      </div>
+      </PanelFoot>
     </form>
   )
 }
