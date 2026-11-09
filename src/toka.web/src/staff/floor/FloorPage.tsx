@@ -235,17 +235,23 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
 
 function WalkInForm({ onSeated }: { onSeated: (name: string, tables: string[]) => void }) {
   const walkIn = useWalkIn()
-  const [partySize, setPartySize] = useState(2)
+  const [partySize, setPartySize] = useState('2')
   const [guestName, setGuestName] = useState('')
   const [area, setArea] = useState('dining-room')
+  const [tried, setTried] = useState(false)
+  const party = Number(partySize)
+  const partyProblem = tried && !(Number.isInteger(party) && party >= 1 && party <= 12) ? 'Enter a party of 1 to 12.' : null
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
+    setTried(true)
+    if (!(Number.isInteger(party) && party >= 1 && party <= 12)) return
+    const partySize = party
     walkIn.mutate({ area, partySize, guestName }, { onSuccess: (b) => onSeated(b.guestName, b.tables) })
   }
 
   return (
-    <form aria-labelledby="walk-in-title" onSubmit={submit} className="space-y-3">
+    <form aria-labelledby="walk-in-title" onSubmit={submit} noValidate className="space-y-3">
       <h2 id="walk-in-title" className="flex items-center gap-2 font-semibold">
         <UserCheck size={16} strokeWidth={1.5} aria-hidden="true" />
         Seat a walk-in
@@ -257,9 +263,23 @@ function WalkInForm({ onSeated }: { onSeated: (name: string, tables: string[]) =
         </label>
         <label className="text-s-xs">
           <span className="block font-medium">Party</span>
-          <input type="number" min={1} max={12} value={partySize} onChange={(e) => setPartySize(Number(e.target.value))} className="mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2" />
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={12}
+            value={partySize}
+            onChange={(e) => setPartySize(e.target.value)}
+            aria-invalid={partyProblem ? true : undefined}
+            aria-describedby={partyProblem ? 'walk-in-party-error' : undefined}
+            className="mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2 aria-invalid:border-error"
+          />
         </label>
       </div>
+      {partyProblem && <FormAlert>{partyProblem}</FormAlert>}
+      <span id="walk-in-party-error" className="sr-only">
+        {partyProblem ?? ''}
+      </span>
       <label className="block text-s-xs">
         <span className="block font-medium">Where</span>
         <select value={area} onChange={(e) => setArea(e.target.value)} className="mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2">

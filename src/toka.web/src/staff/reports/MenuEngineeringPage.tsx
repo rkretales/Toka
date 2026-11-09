@@ -5,6 +5,7 @@ import { formatDate } from '../../app/dates'
 import { formatMoney, todayIn } from '../../app/format'
 import { useRestaurant } from '../../guest/booking/bookingApi'
 import { labelStyle, placeLabels, type Box } from './placeLabels'
+import { useDocumentTitle } from '../../app/useDocumentTitle'
 import { ReportsNav } from './ReportsNav'
 
 type MenuClass = 'star' | 'ploughhorse' | 'puzzle' | 'dog'
@@ -52,6 +53,7 @@ function useWidth() {
 
 /** R46: each Dish against its Menu Section's even share of units and its average margin per portion. */
 export function MenuEngineeringPage() {
+  useDocumentTitle('Menu engineering · Reports · Tōka staff')
   const restaurant = useRestaurant()
   const today = restaurant.data ? todayIn(restaurant.data.timeZone) : ''
   const report = useQuery({

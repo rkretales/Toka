@@ -55,7 +55,7 @@ export function GuestsPage() {
             <thead>
               <tr>
                 <th scope="col" className={`${headCell} ${firstHeadCell}`}>Name</th>
-                <th scope="col" className={headCell}>Email</th>
+                <th scope="col" className={`${headCell} max-sm:hidden`}>Email</th>
                 <th scope="col" className={`${headCell} w-20 text-right`}>Visits</th>
                 <th scope="col" className={`${headCell} w-32`}>Last visit</th>
                 <th scope="col" className={`${headCell} w-40`}>Tags</th>
@@ -70,7 +70,7 @@ export function GuestsPage() {
                       {g.name}
                     </Link>
                   </td>
-                  <td className={`${cell} whitespace-nowrap text-muted`}>{g.email ?? '—'}</td>
+                  <td className={`${cell} whitespace-nowrap text-muted max-sm:hidden`}>{g.email ?? '—'}</td>
                   <td className={`${cell} ${figure}`}>{g.visits}</td>
                   <td className={`${cell} whitespace-nowrap text-muted`}>{g.lastVisit ? formatDate(g.lastVisit, localeFor('en'), { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td>
                   <td className={cell}>{g.tags.map((t) => tagLabels[t] ?? t).join(', ')}</td>

@@ -8,6 +8,7 @@ import { statusLabel, type FloorStatus } from '../floor/floorApi'
 import { allergenLabel, allergenList } from '../menu/allergenLabels'
 import { allergens } from '../../guest/menu/allergens'
 import { useStaffMember } from '../auth'
+import { useDocumentTitle } from '../../app/useDocumentTitle'
 import { tagLabels, useAnonymiseGuest, useGuest, useGuestSearch, useMergeGuest, useUpdateGuest, type GuestProfile } from './guestsApi'
 
 /** One guest: what to remember when they arrive, their history, and (Managers) privacy requests. */
@@ -16,6 +17,7 @@ const areaNames: Record<string, string> = { 'dining-room': 'Dining room', counte
 
 export function GuestProfilePage({ guestId }: { guestId: string }) {
   const guest = useGuest(guestId)
+  useDocumentTitle(guest.data ? `${guest.data.name} · Guests · Tōka staff` : 'Guests · Tōka staff')
   const isManager = useStaffMember().data?.role === 'Manager'
   const titleId = useId()
 

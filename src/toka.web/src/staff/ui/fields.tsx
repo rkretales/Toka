@@ -12,15 +12,18 @@ type FieldProps = { label: string; errors?: string[]; hint?: string }
 
 /**
  * A form's summary line, with its icon. When it appears, focus moves to the first field marked
- * invalid in the same form, so the user lands on what needs fixing rather than on the button.
+ * invalid in the same form, so the user lands on what needs fixing rather than on the button; when
+ * no field is to blame (the server refused, or failed), focus moves to the line itself, never to
+ * the page behind.
  */
 export function FormAlert({ children }: { children: ReactNode }) {
   const alert = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
-    alert.current?.closest('form')?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+    const invalid = alert.current?.closest('form')?.querySelector<HTMLElement>('[aria-invalid="true"]')
+    ;(invalid ?? alert.current)?.focus()
   }, [children])
   return (
-    <p ref={alert} role="alert" className="flex items-start gap-1.5 text-error">
+    <p ref={alert} role="alert" tabIndex={-1} className="flex items-start gap-1.5 text-error outline-none">
       <CircleAlert size={16} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0" />
       <span>{children}</span>
     </p>

@@ -86,4 +86,30 @@ describe('phone bookings on the floor', () => {
     expect(within(form).getByLabelText('Dietary notes (optional)')).toBeInTheDocument()
     expect(within(form).getByLabelText('Notes for the floor (optional)')).toBeInTheDocument()
   })
+
+  it('names what is missing on each field before sending, and goes to the first', async () => {
+    let posts = 0
+    signInAs('Host')
+    server.use(
+      http.get('/api/staff/floor', () => HttpResponse.json({ date: '2026-11-10', bookings: [], resources: [] })),
+      http.get('/api/staff/waitlist', () => HttpResponse.json([])),
+      http.get('/api/availability', () => HttpResponse.json([{ time: '19:00', service: 'Dinner', available: true, seatsLeft: null }])),
+      http.post('/api/bookings', () => {
+        posts++
+        return new HttpResponse(null, { status: 500 })
+      }),
+    )
+    const user = userEvent.setup()
+    await renderApp('/staff/floor?date=2026-11-10')
+    await user.click(await screen.findByRole('button', { name: 'Phone booking' }))
+    const form = await screen.findByRole('form', { name: 'Phone booking' })
+
+    await user.click(within(form).getByRole('button', { name: 'Book' }))
+
+    expect(within(form).getByRole('alert')).toHaveTextContent('Check the highlighted fields.')
+    expect(within(form).getByLabelText('Time')).toHaveFocus()
+    expect(within(form).getByLabelText('Name')).toHaveAccessibleDescription("Enter the guest's name.")
+    expect(within(form).getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true')
+    expect(posts).toBe(0)
+  })
 })

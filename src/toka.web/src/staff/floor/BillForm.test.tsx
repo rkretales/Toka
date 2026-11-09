@@ -104,7 +104,8 @@ describe('bill form', () => {
 
     await user.click(within(form).getByRole('button', { name: 'Close bill' }))
 
-    expect(within(form).getByRole('alert')).toHaveTextContent('Add at least one dish. Choose how they paid.')
+    expect(within(form).getByRole('alert')).toHaveTextContent('Add at least one dish.')
+    expect(within(form).getByRole('group', { name: 'Paid by' })).toHaveAccessibleDescription('Choose how they paid.')
     expect(billPosts).toEqual([])
   })
 

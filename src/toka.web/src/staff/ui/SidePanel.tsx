@@ -47,6 +47,16 @@ export function SidePanel({ label, onClose, children }: { label: string; onClose
     }
   }, [opener])
 
+  // Escape also closes it when focus has fallen out to the page (a button disabled while saving lets go
+  // of focus); a key pressed elsewhere in the page is left to whatever has focus there.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && document.activeElement === document.body) onClose()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+
   return (
     <aside
       ref={panel}

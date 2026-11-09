@@ -1,15 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Phone } from 'lucide-react'
+import { CircleAlert, Phone } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import i18n from '../../app/i18n'
-import { api } from '../../app/api'
+import { api, fieldErrorsOf } from '../../app/api'
 import { allergens, type Allergen } from '../../guest/menu/allergens'
 import { formatDate, weekdayOf } from '../../app/dates'
 import { useAvailability, useCreateBooking, useOpenDays, type Area } from '../../guest/booking/bookingApi'
 import { tagLabels } from '../guests/guestsApi'
 import { useServesOn, type WaitlistEntry } from './floorApi'
 import { staffProblem } from '../ui/problems'
-import { DateInput, FormAlert } from '../ui/fields'
+import { DateInput, FormAlert, TextField } from '../ui/fields'
 
 /** The staff app is in English whatever language the guest site was last left in. */
 const english = i18n.getFixedT('en')
@@ -60,15 +60,24 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
   const allergies = [...new Set([...chosenAllergies, ...((known.data?.allergies ?? []) as Allergen[])])]
   const toggle = (allergen: Allergen) => setChosenAllergies((now) => (now.includes(allergen) ? now.filter((a) => a !== allergen) : [...now, allergen]))
 
-  const [noTime, setNoTime] = useState(false)
+  // Checked here before sending, like every staff form; the server's own field errors land on the same fields.
+  const [tried, setTried] = useState(false)
+  const check = (): Record<string, string[]> => {
+    const found: Record<string, string[]> = {}
+    if (chosenTime === '') found.time = ['Choose a time.']
+    if (guest.name.trim() === '') found['guest.name'] = ["Enter the guest's name."]
+    if (guest.email.trim() === '') found['guest.email'] = ['Enter an email address.']
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guest.email.trim())) found['guest.email'] = ['Enter an email address like name@example.com.']
+    return found
+  }
+  const clientErrors = tried ? check() : {}
+  const errors = { ...fieldErrorsOf(create.error), ...clientErrors }
+  const noTime = Boolean(errors.time)
+
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    // The button stays live; without a time it says so under the field and goes there.
-    if (chosenTime === '') {
-      setNoTime(true)
-      document.getElementById('phone-booking-time')?.focus()
-      return
-    }
+    setTried(true)
+    if (Object.keys(check()).length > 0) return
     create.mutate(
       {
         area,
@@ -95,7 +104,7 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
 
   const field = 'mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2'
   return (
-    <form aria-label="Phone booking" onSubmit={submit} className="space-y-3 text-s-xs">
+    <form aria-label="Phone booking" onSubmit={submit} noValidate className="space-y-3 text-s-xs">
       <h2 className="flex items-center gap-2 text-s-base font-semibold">
         <Phone size={16} strokeWidth={1.5} aria-hidden="true" />
         {from ? `Book ${from.name} from the waitlist` : 'Phone booking'}
@@ -119,12 +128,9 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
           <select
             id="phone-booking-time"
             value={chosenTime}
-            onChange={(e) => {
-              setTime(e.target.value)
-              setNoTime(false)
-            }}
-            aria-invalid={noTime && chosenTime === '' ? true : undefined}
-            aria-describedby={noTime && chosenTime === '' ? 'phone-booking-time-error' : undefined}
+            onChange={(e) => setTime(e.target.value)}
+            aria-invalid={noTime ? true : undefined}
+            aria-describedby={noTime ? 'phone-booking-time-error' : undefined}
             className={`${field} aria-invalid:border-error`}
           >
             <option value="">—</option>
@@ -136,34 +142,28 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
           </select>
         </label>
       </div>
-      {noTime && chosenTime === '' && (
-        <p id="phone-booking-time-error" className="text-error">
-          Choose a time.
+      {noTime && (
+        <p id="phone-booking-time-error" className="flex items-start gap-1 text-error">
+          <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" className="mt-px shrink-0" />
+          {errors.time?.[0]}
         </p>
       )}
       {/* A closed day has no times at all; a full one has times, all taken. */}
       {times.isSuccess && times.data.length === 0 && <p className="text-muted">{`${closedOn(date)}.`}</p>}
       {times.isSuccess && times.data.length > 0 && offered.length === 0 && <p className="text-muted">No times left for this party that day.</p>}
       {/* Name and email are what a booking needs; everything else is marked optional. */}
-      <label className="block">
-        <span className="block font-medium">Name</span>
-        <input value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} className={field} />
-      </label>
-      <div className="grid grid-cols-2 gap-2">
-        <label>
-          <span className="block font-medium">Email</span>
-          <input type="email" value={guest.email} onChange={(e) => setGuest({ ...guest, email: e.target.value })} onBlur={() => setLookupEmail(guest.email.trim())} aria-describedby="phone-booking-email-hint" className={field} />
-        </label>
-        <label>
-          <span className="block font-medium">
-            Phone<span className="font-normal text-muted"> (optional)</span>
-          </span>
-          <input type="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} className={field} />
-        </label>
-      </div>
-      <p id="phone-booking-email-hint" className="text-muted">
-        Email is required: it carries the confirmation and the guest&apos;s booking link.
-      </p>
+      <TextField label="Name" value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} errors={errors['guest.name']} autoComplete="off" />
+      <TextField
+        label="Email"
+        type="email"
+        hint="It carries the confirmation and the guest's booking link."
+        value={guest.email}
+        onChange={(e) => setGuest({ ...guest, email: e.target.value })}
+        onBlur={() => setLookupEmail(guest.email.trim())}
+        errors={errors['guest.email']}
+        autoComplete="off"
+      />
+      <TextField label="Phone (optional)" type="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} errors={errors['guest.phone']} autoComplete="off" />
       {known.data && (
         <p className="font-medium">
           {[
@@ -197,8 +197,10 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
         </span>
         <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Occasion, seating, anything the caller asked" className={field} />
       </label>
-      {create.isError && (
-        <FormAlert>{staffProblem(create.error, 'Could not book.')}</FormAlert>
+      {Object.keys(clientErrors).length > 0 ? (
+        <FormAlert>Check the highlighted fields.</FormAlert>
+      ) : (
+        create.isError && <FormAlert>{staffProblem(create.error, 'Could not book.')}</FormAlert>
       )}
       <button type="submit" disabled={create.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:bg-rule disabled:text-muted">
         Book

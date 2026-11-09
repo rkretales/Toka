@@ -38,7 +38,11 @@ export function CostingPage() {
 
   const editor = panel && (
     // Keyed by what it edits, so choosing another row starts afresh and focus moves to it.
-    <SidePanel key={panelKey} label="Edit" onClose={close}>
+    <SidePanel
+      key={panelKey}
+      label={panel.kind === 'recipe' ? 'Recipe editor' : panel.kind === 'price' ? 'New price' : panel.kind === 'history' ? 'Price history' : 'New ingredient'}
+      onClose={close}
+    >
       {panel.kind === 'price' && <NewPriceForm ingredient={panel.ingredient} today={today} onDone={close} />}
       {panel.kind === 'history' && <PriceHistory ingredient={panel.ingredient} onDone={close} />}
       {panel.kind === 'recipe' && <RecipeForm dish={panel.dish} onDone={close} />}

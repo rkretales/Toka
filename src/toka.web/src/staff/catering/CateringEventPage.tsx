@@ -6,6 +6,7 @@ import { formatMoney, localeFor } from '../../app/format'
 import { useRestaurant } from '../../guest/booking/bookingApi'
 import type { CateringStatus } from '../../guest/catering/cateringApi'
 import { statusLabels, useCateringEvent, useMoveEvent } from './cateringAdminApi'
+import { useDocumentTitle } from '../../app/useDocumentTitle'
 import { QuoteBuilder } from './QuoteBuilder'
 
 /** A date written out as everywhere in the staff app: Fri 20 Nov 2026. */
@@ -54,6 +55,7 @@ function EventActions({ eventId, status }: { eventId: string; status: CateringSt
 /** One Catering Event: the enquiry, every Quote Version with its margin, and the next Version. */
 export function CateringEventPage({ eventId }: { eventId: string }) {
   const event = useCateringEvent(eventId)
+  useDocumentTitle(event.data ? `${event.data.reference} · Catering · Tōka staff` : 'Catering · Tōka staff')
   const restaurant = useRestaurant()
   const timeZone = restaurant.data?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   if (event.isPending) return <p className="text-muted">Loading…</p>
@@ -88,7 +90,7 @@ export function CateringEventPage({ eventId }: { eventId: string }) {
             <dt className="text-muted">Email</dt>
             <dd>{e.guestEmail}</dd>
             <dt className="text-muted">Phone</dt>
-            <dd>{e.guestPhone}</dd>
+            <dd>{e.guestPhone || '—'}</dd>
             <dt className="text-muted">Message</dt>
             <dd className="whitespace-pre-line">{e.message || '—'}</dd>
             <dt className="text-muted">Deposit paid</dt>

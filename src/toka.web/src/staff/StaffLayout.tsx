@@ -34,10 +34,8 @@ export function StaffLayout() {
   const navigate = useNavigate()
   const { open, buttonProps } = useDisclosure('staff-screens')
   const pathname = useRouterState({ select: (state) => state.location.pathname })
-  // The screen's own name in the tab: the longest navigation entry the address starts with.
-  const screen = [...staffNavigation, testingItem]
-    .filter((item) => pathname === item.to || (item.to !== '/staff' && pathname.startsWith(`${item.to}/`)))
-    .sort((a, b) => b.to.length - a.to.length)[0]
+  // A screen in the navigation names the tab; a page below one (a guest, an event) names itself.
+  const screen = [...staffNavigation, testingItem].find((item) => pathname === item.to || pathname === `${item.to}/`)
   // An address no screen answers to is named by the not-found page shown inside.
   useDocumentTitle(screen ? `${screen.label} · Tōka staff` : null)
   // The restaurant's date, not the browser's: a manager abroad still sees the service day.

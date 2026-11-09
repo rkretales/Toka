@@ -121,7 +121,7 @@ function InviteForm({ onInvited }: { onInvited: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} aria-label="Invite a user" className="max-w-4xl space-y-3">
+    <form onSubmit={submit} noValidate aria-label="Invite a user" className="max-w-4xl space-y-3">
       <h2 className="text-s-base font-semibold">Invite a user</h2>
       <p className="text-s-xs text-muted">They get an email with a link to choose their own password; the link works once.</p>
       <div className="grid items-end gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_9rem_auto]">

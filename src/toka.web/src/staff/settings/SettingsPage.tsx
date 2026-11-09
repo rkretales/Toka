@@ -44,7 +44,7 @@ function DetailsForm({ settings }: { settings: StaffSettings }) {
   }
 
   return (
-    <form onSubmit={submit} aria-label="Restaurant" className="max-w-2xl space-y-3">
+    <form onSubmit={submit} noValidate aria-label="Restaurant" className="max-w-2xl space-y-3">
       <h2 className="text-s-base font-semibold">Restaurant</h2>
       <div className="grid grid-cols-2 gap-3">
         <TextField label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} errors={errors.name} />
@@ -140,6 +140,8 @@ function Closures() {
     // The button stays live; without a date it says so under the field.
     if (!form.date) {
       setNoDate(true)
+      // The date's own message says what is missing; focus goes to it.
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('form[aria-label="Add a closure"] [aria-invalid="true"]')?.focus())
       return
     }
     add.mutate({ date: form.date, service: (form.service || null) as Closure['service'], reason: form.reason }, { onSuccess: () => setForm({ date: '', service: '', reason: '' }) })
@@ -178,7 +180,7 @@ function Closures() {
       {closures.data?.length === 0 && <p className="text-muted">No closures planned.</p>}
 
       {/* One row from sm up; on a phone the date and service share a row, then the reason, then the button. */}
-      <form onSubmit={submit} aria-label="Add a closure" className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[9rem_9rem_minmax(0,1fr)_auto]">
+      <form onSubmit={submit} noValidate aria-label="Add a closure" className="grid grid-cols-2 items-start gap-2 sm:grid-cols-[9rem_9rem_minmax(0,1fr)_auto]">
         <DateInput label="Date" value={form.date} onChange={(date) => setForm({ ...form, date })} errors={errors.date} />
         <SelectField label="Closed for" value={form.service} onChange={(e) => setForm({ ...form, service: e.target.value })}>
           <option value="">All day</option>
@@ -192,11 +194,7 @@ function Closures() {
           Add closure
         </button>
       </form>
-      {noDate && !form.date ? (
-        <FormAlert>Choose the date of the closure.</FormAlert>
-      ) : (
-        add.isError && <FormAlert>{staffProblem(add.error, 'The closure could not be added.')}</FormAlert>
-      )}
+      {add.isError && !Object.keys(fieldErrorsOf(add.error)).length && <FormAlert>{staffProblem(add.error, 'The closure could not be added.')}</FormAlert>}
     </section>
   )
 }

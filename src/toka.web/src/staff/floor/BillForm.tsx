@@ -86,7 +86,7 @@ export function BillForm({ booking, onClosed, onCancel }: { booking: FloorBookin
           const headingId = `${titleId}-${group.id}`
           return (
             <div key={group.id}>
-              <h3 id={headingId} className="sticky top-0 z-[1] bg-paper pt-3 pb-1 font-semibold shadow-[inset_0_-1px_0_var(--rule)]">
+              <h3 id={headingId} className="sticky top-0 z-[2] bg-paper pt-3 pb-1.5 font-semibold shadow-[inset_0_-1px_0_var(--rule),0_-4px_0_var(--paper)]">
                 {group.title}
               </h3>
               <ul aria-labelledby={headingId} className="divide-y divide-rule">
@@ -118,7 +118,7 @@ export function BillForm({ booking, onClosed, onCancel }: { booking: FloorBookin
         <span>Total incl. VAT</span>
         <span>{formatMoney({ amount: total, currency }, 'en')}</span>
       </p>
-      <fieldset>
+      <fieldset aria-invalid={missing.includes('Choose how they paid.') && method === '' ? true : undefined} aria-describedby={missing.includes('Choose how they paid.') && method === '' ? 'bill-method-error' : undefined}>
         <legend className="font-medium">Paid by</legend>
         <div className="mt-1 flex gap-4">
           {(['card', 'cash'] as const).map((m) => (
@@ -128,9 +128,14 @@ export function BillForm({ booking, onClosed, onCancel }: { booking: FloorBookin
             </label>
           ))}
         </div>
+        {missing.includes('Choose how they paid.') && method === '' && (
+          <p id="bill-method-error" className="mt-1 text-s-xs text-error">
+            Choose how they paid.
+          </p>
+        )}
       </fieldset>
       {missing.length > 0 ? (
-        <FormAlert>{missing.join(' ')}</FormAlert>
+        <FormAlert>{missing.includes('Add at least one dish.') && chosen.length === 0 ? 'Add at least one dish.' : 'Check the highlighted fields.'}</FormAlert>
       ) : (
         close.isError && <FormAlert>{staffProblem(close.error, 'The bill could not be closed.')}</FormAlert>
       )}
