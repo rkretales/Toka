@@ -229,7 +229,13 @@
     "items_other": "{{count}}点",
     "review": "注文を確認",
     "closedTitle": "現在ご注文を承っておりません",
-    "closedBody": "ご注文は火曜日から日曜日の17:00から、当日の夕方分を承ります。お品書きはいつでもご覧いただけます。"
+    "closedBody": "ご注文は{{when}}17:00から、当日の夕方分を承ります。今から料理をお選びいただけます。",
+    "opens": {
+      "today": "本日",
+      "tomorrow": "明日",
+      "on": "{{day}}"
+    },
+    "feeByPostcode": "郵便番号で決まります"
   },
   "catering": {
     "title": "ケータリング",

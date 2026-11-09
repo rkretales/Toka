@@ -1,15 +1,31 @@
 import { useNavigate } from '@tanstack/react-router'
-import { Clock, Minus, Plus } from 'lucide-react'
+import { CircleAlert, Clock, Minus, Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { ApiProblem } from '../../app/api'
 import { checkContact, focusFirstError, problemMessage, serverFieldErrors, type FieldErrors } from '../forms'
-import { formatMoney, todayIn } from '../../app/format'
+import { formatMoney, nowIn, todayIn } from '../../app/format'
+import { addDays, formatDate, weekdayOf } from '../../app/dates'
 import { useLocalized } from '../../app/useLocalized'
 import { rememberPaymentFor, useRestaurant } from '../booking/bookingApi'
 import { FormAlert, GuestField, guestControl } from '../booking/GuestField'
 import { usePublicMenu } from '../menu/menuApi'
 import { useBasketQuote, useSlots, useSubmitOrder, type Method, type PricedBasket } from './orderApi'
+
+/** Orders are taken Tuesday to Sunday from 17:00 for the same evening; Monday is closed. */
+const ordersOpenAt = '17:00'
+const closedWeekday = 0 // Monday, Monday-first
+
+/** When ordering next opens, in words: today, tomorrow, or the weekday. */
+function nextOpening(today: string, now: string, language: 'en' | 'ja', t: TFunction) {
+  let day = today
+  if (weekdayOf(day) === closedWeekday || now >= ordersOpenAt) day = addDays(day, 1)
+  if (weekdayOf(day) === closedWeekday) day = addDays(day, 1)
+  if (day === today) return t('order.opens.today')
+  if (day === addDays(today, 1)) return t('order.opens.tomorrow')
+  return t('order.opens.on', { day: formatDate(day, language === 'ja' ? 'ja-JP' : 'en-IE', { weekday: 'long' }) })
+}
 
 /** Menu on the left, basket and checkout on the right: one page, no wizard. */
 export function OrderPage() {
@@ -38,18 +54,23 @@ export function OrderPage() {
   const change = (dishId: string, by: number) => setQuantities((current) => ({ ...current, [dishId]: Math.max(0, (current[dishId] ?? 0) + by) }))
 
   const basket = quote.data
+  const form = useRef<HTMLFormElement>(null)
+  const [tried, setTried] = useState(false)
   const count = items.reduce((sum, item) => sum + item.quantity, 0)
   const basketInView = useInView('basket')
   const available = (slots.data ?? []).filter((s) => s.available)
   const changed = submit.error instanceof ApiProblem && submit.error.code === 'order.basket_changed' ? (submit.error.extensions.basket as PricedBasket | undefined) : undefined
-  // Problems about the address wait until there is an address to judge.
+  // Problems about the address wait until the guest has finished the postcode (left the field, or tried to order),
+  // and then sit under the postcode rather than in the list at the foot of the form.
   const addressProblems = ['order.unknown_postcode', 'order.out_of_area', 'order.below_minimum']
-  const blocking = (basket?.problems ?? []).filter((p) => address.postcode.trim() !== '' || !addressProblems.includes(p.code))
+  const [postcodeDone, setPostcodeDone] = useState(false)
+  const judgeAddress = method === 'delivery' && address.postcode.trim() !== '' && (postcodeDone || tried)
+  const addressProblem = judgeAddress ? (basket?.problems ?? []).find((p) => addressProblems.includes(p.code)) : undefined
+  const postcodeKnown = judgeAddress && !(basket?.problems ?? []).some((p) => p.code === 'order.unknown_postcode' || p.code === 'order.out_of_area')
+  const blocking = (basket?.problems ?? []).filter((p) => !addressProblems.includes(p.code))
   // Ordering is for the same evening: before opening, after the last slot and on closed days there is nothing to choose.
   const closed = slots.isSuccess && available.length === 0
 
-  const form = useRef<HTMLFormElement>(null)
-  const [tried, setTried] = useState(false)
   const check = (): FieldErrors => {
     const errors: FieldErrors = {}
     if (items.length === 0) errors.items = t('form.basket')
@@ -74,7 +95,7 @@ export function OrderPage() {
       focusFirstError(form.current, problems)
       return
     }
-    if (!basket || blocking.length > 0 || closed) return
+    if (!basket || blocking.length > 0 || addressProblem || closed) return
     const order = {
       method,
       date,
@@ -118,7 +139,7 @@ export function OrderPage() {
             <h2 id="closed-title" className="font-serif text-g-lg">
               {t('order.closedTitle')}
             </h2>
-            <p className="mt-1 max-w-prose text-muted">{t('order.closedBody')}</p>
+            <p className="mt-1 max-w-prose text-muted">{t('order.closedBody', { when: restaurant.data ? nextOpening(date, nowIn(restaurant.data.timeZone), language, t) : '' })}</p>
           </div>
         </section>
       )}
@@ -146,7 +167,7 @@ export function OrderPage() {
                           <Minus size={16} strokeWidth={1.5} aria-hidden="true" />
                         </button>
                         <span className="tabular w-5 text-center">{quantities[dish.id] ?? 0}</span>
-                        <button type="button" aria-label={t('order.add', { name: primary(dish.name) })} disabled={closed} onClick={() => change(dish.id, 1)} className="grid size-9 place-items-center rounded-sm border border-ink disabled:border-rule disabled:opacity-40">
+                        <button type="button" aria-label={t('order.add', { name: primary(dish.name) })} onClick={() => change(dish.id, 1)} className="grid size-9 place-items-center rounded-sm border border-ink">
                           <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
                         </button>
                       </span>
@@ -164,7 +185,9 @@ export function OrderPage() {
             {t('order.basket')}
           </h2>
           {items.length === 0 || !basket ? (
-            <p data-field="items" className={errors.items ? 'text-error' : 'text-muted'}>
+            // Focusable, so an order sent with nothing in it brings the guest back here from far down the page.
+            <p data-field="items" tabIndex={-1} className={errors.items ? 'flex items-start gap-1.5 text-error' : 'text-muted'}>
+              {errors.items && <CircleAlert size={16} strokeWidth={1.5} aria-hidden="true" className="mt-1 shrink-0" />}
               {errors.items ?? t('order.empty')}
             </p>
           ) : (
@@ -179,7 +202,7 @@ export function OrderPage() {
               ))}
               <div className="flex justify-between py-2 text-muted">
                 <dt>{t('order.deliveryFee')}</dt>
-                <dd>{method === 'delivery' ? (basket.deliveryFee.amount === 0 ? t('order.free') : formatMoney(basket.deliveryFee, language)) : '—'}</dd>
+                <dd>{method !== 'delivery' ? '—' : !postcodeKnown ? t('order.feeByPostcode') : basket.deliveryFee.amount === 0 ? t('order.free') : formatMoney(basket.deliveryFee, language)}</dd>
               </div>
               <div className="flex justify-between py-2 font-medium">
                 <dt>{t('order.total')}</dt>
@@ -201,12 +224,26 @@ export function OrderPage() {
           </fieldset>
 
           {method === 'delivery' && (
-            <div className="grid grid-cols-[1fr_8rem] gap-4">
+            <div className="grid grid-cols-[1fr_8rem] items-start gap-4">
               <GuestField label={t('order.street')} name="street" error={errors.street}>
                 {(id, describedBy, bad) => <input id={id} autoComplete="street-address" value={address.street} onChange={(e) => setAddress({ ...address, street: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />}
               </GuestField>
-              <GuestField label={t('order.postcode')} name="postcode" error={errors.postcode}>
-                {(id, describedBy, bad) => <input id={id} autoComplete="postal-code" value={address.postcode} onChange={(e) => setAddress({ ...address, postcode: e.target.value })} aria-describedby={describedBy} aria-invalid={bad || undefined} className={guestControl} />}
+              <GuestField label={t('order.postcode')} name="postcode" error={errors.postcode ?? (addressProblem ? basketProblem(addressProblem) : undefined)}>
+                {(id, describedBy, bad) => (
+                  <input
+                    id={id}
+                    autoComplete="postal-code"
+                    value={address.postcode}
+                    onChange={(e) => {
+                      setAddress({ ...address, postcode: e.target.value })
+                      setPostcodeDone(false)
+                    }}
+                    onBlur={() => setPostcodeDone(true)}
+                    aria-describedby={describedBy}
+                    aria-invalid={bad || undefined}
+                    className={guestControl}
+                  />
+                )}
               </GuestField>
             </div>
           )}
@@ -214,9 +251,9 @@ export function OrderPage() {
 
           <GuestField label={method === 'delivery' ? t('order.deliveredAround') : t('order.readyAt')}>
             {(id) =>
-              available.length === 0 && slots.isSuccess ? (
+              closed ? (
                 <p id={id} className="mt-1 text-muted">
-                  {t('order.noSlots')}
+                  {t('order.closedTitle')}
                 </p>
               ) : (
                 <select id={id} value={slot} onChange={(e) => setSlot(e.target.value)} className={guestControl}>

@@ -229,7 +229,13 @@
     "items_other": "{{count}} items",
     "review": "Review order",
     "closedTitle": "We are not taking orders right now",
-    "closedBody": "Orders open Tuesday to Sunday from 17:00, for that evening. You can look at the menu now and order from 17:00."
+    "closedBody": "Orders open {{when}} from 17:00, for that evening. You can fill your basket now and order then.",
+    "opens": {
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "on": "on {{day}}"
+    },
+    "feeByPostcode": "Set by your postcode"
   },
   "catering": {
     "title": "Catering",

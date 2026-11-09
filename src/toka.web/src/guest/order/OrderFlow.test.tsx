@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
 
@@ -109,18 +109,32 @@ describe('online ordering', () => {
     expect(within(alert).getByText(/€56.00/)).toBeInTheDocument()
   })
 
-  it('says at the top when ordering is closed, and keeps the menu to read', async () => {
+  it('says at the top when ordering is closed and when it opens, and still lets the guest fill a basket', async () => {
+    // Monday 9 November 2026, 12:00 in Amsterdam: closed today, open tomorrow.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-09T11:00:00Z') })
     server.use(http.get('/api/fulfilment-slots', () => HttpResponse.json([{ time: '21:15', available: false, ordersLeft: 0 }])))
-    await renderApp('/order')
+    try {
+      const user = userEvent.setup()
+      await renderApp('/order')
 
-    expect(await screen.findByRole('heading', { name: 'We are not taking orders right now' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add Salmon and roe bento' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: /Order and pay/ })).toHaveAccessibleDescription(/We are not taking orders right now/)
+      const closed = await screen.findByRole('region', { name: 'We are not taking orders right now' })
+      expect(closed).toHaveTextContent('Orders open tomorrow from 17:00')
+      await user.click(screen.getByRole('button', { name: 'Add Salmon and roe bento' }))
+      expect(await screen.findByText('€52.00', { selector: '[data-total]' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Order and pay/ })).toBeDisabled()
+      expect(screen.getByRole('button', { name: /Order and pay/ })).toHaveAccessibleDescription(/We are not taking orders right now/)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('names what is missing before ordering and moves focus to it', async () => {
     const user = userEvent.setup()
     await renderApp('/order')
+
+    // Nothing in the basket: focus goes back up to the basket, however far down the button was.
+    await user.click(await screen.findByRole('button', { name: /Order and pay/ }))
+    expect(screen.getByText('Add something from the menu first.')).toHaveFocus()
 
     await user.click(await screen.findByRole('button', { name: 'Add Salmon and roe bento' }))
     await user.click(screen.getByRole('button', { name: /Order and pay/ }))
@@ -142,7 +156,12 @@ describe('online ordering', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Postcode'), '9999')
-    expect(await screen.findByRole('alert')).toHaveTextContent('We could not find that postcode.')
+    expect(screen.queryByText('We could not find that postcode.')).not.toBeInTheDocument()
+    expect(screen.getByText('Set by your postcode')).toBeInTheDocument()
+
+    await user.tab()
+    expect(await screen.findByText('We could not find that postcode.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Postcode')).toHaveAccessibleDescription('We could not find that postcode.')
   })
 
   it('asks for the age confirmation when the basket has alcohol', async () => {

@@ -41,6 +41,7 @@ export function serverFieldErrors(error: unknown, t: TFunction): FieldErrors {
 export function focusFirstError(form: HTMLFormElement | null, errors: FieldErrors) {
   const first = [...(form?.querySelectorAll<HTMLElement>('[data-field]') ?? [])].find((field) => field.dataset.field! in errors)
   // In a calendar or a set of time buttons, the one tab stop; otherwise the first control.
-  const target = first?.querySelector<HTMLElement>('[role="grid"] [tabindex="0"], input:not([disabled]):not([type="hidden"])') ?? first?.querySelector<HTMLElement>('select, textarea, button')
-  target?.focus()
+  const target: HTMLElement | null | undefined = first?.querySelector<HTMLElement>('[role="grid"] [tabindex="0"], input:not([disabled]):not([type="hidden"])') ?? first?.querySelector<HTMLElement>('select, textarea, button')
+  // A field with nothing to type in (an empty basket) is itself the place to land.
+  ;(target ?? (first?.hasAttribute('tabindex') ? first : null))?.focus()
 }
