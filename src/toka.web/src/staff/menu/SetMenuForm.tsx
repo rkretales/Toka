@@ -4,8 +4,9 @@ import { flushSync } from 'react-dom'
 import { ApiProblem, fieldErrorsOf } from '../../app/api'
 import type { Localized } from '../../app/types'
 import { allergens as allergenOrder } from '../../guest/menu/allergens'
-import { SelectField, TextField } from '../ui/fields'
+import { FormAlert, SelectField, TextField } from '../ui/fields'
 import { allergenList } from './allergenLabels'
+import { staffProblem } from '../ui/problems'
 import {
   setMenuKinds,
   setMenuVatCategory,
@@ -145,7 +146,7 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone }: Props) {
         .flatMap(([, messages]) => messages)[0]
 
   const generalError =
-    save.error instanceof ApiProblem && Object.keys(save.error.errors).length === 0 ? save.error.title : archive.error instanceof ApiProblem ? (archive.error.detail ?? archive.error.title) : null
+    save.isError ? staffProblem(save.error, 'The changes could not be saved.') : archive.error instanceof ApiProblem ? (archive.error.detail ?? archive.error.title) : null
 
   return (
     <form ref={form} aria-labelledby={titleId} onSubmit={submit} noValidate className="space-y-3">
@@ -331,9 +332,7 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone }: Props) {
       )}
 
       {generalError && (
-        <p role="alert" className="text-error">
-          {generalError}
-        </p>
+        <FormAlert>{generalError}</FormAlert>
       )}
 
       {/*

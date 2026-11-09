@@ -2,13 +2,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Phone } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import i18n from '../../app/i18n'
-import { api, ApiProblem } from '../../app/api'
+import { api } from '../../app/api'
 import { allergens, type Allergen } from '../../guest/menu/allergens'
 import { formatDate, weekdayOf } from '../../app/dates'
 import { useAvailability, useCreateBooking, useOpenDays, type Area } from '../../guest/booking/bookingApi'
 import { tagLabels } from '../guests/guestsApi'
 import { useServesOn, type WaitlistEntry } from './floorApi'
-import { DateInput } from '../ui/fields'
+import { staffProblem } from '../ui/problems'
+import { DateInput, FormAlert } from '../ui/fields'
 
 /** The staff app is in English whatever language the guest site was last left in. */
 const english = i18n.getFixedT('en')
@@ -59,8 +60,15 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
   const allergies = [...new Set([...chosenAllergies, ...((known.data?.allergies ?? []) as Allergen[])])]
   const toggle = (allergen: Allergen) => setChosenAllergies((now) => (now.includes(allergen) ? now.filter((a) => a !== allergen) : [...now, allergen]))
 
+  const [noTime, setNoTime] = useState(false)
   const submit = (event: FormEvent) => {
     event.preventDefault()
+    // The button stays live; without a time it says so under the field and goes there.
+    if (chosenTime === '') {
+      setNoTime(true)
+      document.getElementById('phone-booking-time')?.focus()
+      return
+    }
     create.mutate(
       {
         area,
@@ -108,7 +116,17 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
         </label>
         <label>
           <span className="block font-medium">Time</span>
-          <select value={chosenTime} onChange={(e) => setTime(e.target.value)} className={field}>
+          <select
+            id="phone-booking-time"
+            value={chosenTime}
+            onChange={(e) => {
+              setTime(e.target.value)
+              setNoTime(false)
+            }}
+            aria-invalid={noTime && chosenTime === '' ? true : undefined}
+            aria-describedby={noTime && chosenTime === '' ? 'phone-booking-time-error' : undefined}
+            className={`${field} aria-invalid:border-error`}
+          >
             <option value="">—</option>
             {offered.map((t) => (
               <option key={t.time} value={t.time}>
@@ -118,6 +136,11 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
           </select>
         </label>
       </div>
+      {noTime && chosenTime === '' && (
+        <p id="phone-booking-time-error" className="text-error">
+          Choose a time.
+        </p>
+      )}
       {/* A closed day has no times at all; a full one has times, all taken. */}
       {times.isSuccess && times.data.length === 0 && <p className="text-muted">{`${closedOn(date)}.`}</p>}
       {times.isSuccess && times.data.length > 0 && offered.length === 0 && <p className="text-muted">No times left for this party that day.</p>}
@@ -172,11 +195,9 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
         <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Occasion, seating, anything the caller asked" className={field} />
       </label>
       {create.isError && (
-        <p role="alert" className="text-error">
-          {create.error instanceof ApiProblem ? create.error.title : 'Could not book.'}
-        </p>
+        <FormAlert>{staffProblem(create.error, 'Could not book.')}</FormAlert>
       )}
-      <button type="submit" disabled={create.isPending || chosenTime === ''} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:bg-rule disabled:text-muted">
+      <button type="submit" disabled={create.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:bg-rule disabled:text-muted">
         Book
       </button>
     </form>

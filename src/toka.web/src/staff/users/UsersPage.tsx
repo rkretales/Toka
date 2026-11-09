@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { api, ApiProblem, fieldErrorsOf } from '../../app/api'
+import { api, fieldErrorsOf } from '../../app/api'
 import { useStaffMember, type StaffRole } from '../auth'
-import { SelectField, TextField } from '../ui/fields'
+import { staffProblem } from '../ui/problems'
+import { FormAlert, SelectField, TextField } from '../ui/fields'
 
 type StaffUser = { id: string; name: string; email: string; role: StaffRole; disabled: boolean; invited: boolean }
 
@@ -33,9 +34,7 @@ export function UsersPage() {
         </h1>
         <p className="text-s-xs text-muted">A change of role or a disabled account takes effect within a minute, also for someone already signed in.</p>
         {failed && (
-          <p role="alert" className="text-error">
-            {failed instanceof ApiProblem ? failed.title : 'That change did not go through.'}
-          </p>
+          <FormAlert>{staffProblem(failed, 'That change did not go through.')}</FormAlert>
         )}
         {/*
           * On a phone each row stacks into three lines (name and status, email, role and actions)
@@ -139,11 +138,7 @@ function InviteForm({ onInvited }: { onInvited: () => void }) {
           Send invitation
         </button>
       </div>
-      {invite.isError && !Object.keys(errors).length && (
-        <p role="alert" className="text-error">
-          {invite.error instanceof ApiProblem ? invite.error.title : 'The invitation could not be sent.'}
-        </p>
-      )}
+      {invite.isError && <FormAlert>{staffProblem(invite.error, 'The invitation could not be sent.')}</FormAlert>}
       {invite.isSuccess && <p role="status">Invitation sent to {invite.variables.email}.</p>}
     </form>
   )

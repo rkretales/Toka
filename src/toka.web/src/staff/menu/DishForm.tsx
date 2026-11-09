@@ -1,7 +1,8 @@
 import { useId, useState, type FormEvent } from 'react'
 import { ApiProblem, fieldErrorsOf } from '../../app/api'
-import { SelectField, TextField } from '../ui/fields'
+import { FormAlert, SelectField, TextField } from '../ui/fields'
 import { allergenLabel } from './allergenLabels'
+import { staffProblem } from '../ui/problems'
 import { useArchiveDish, useSaveDish, useVatCategories, type AdminDish, type DishInput, type MenuSection } from './menuAdminApi'
 
 type Props = {
@@ -41,7 +42,7 @@ export function DishForm({ dish, sections, allergenCodes, onDone }: Props) {
   }
 
   const generalError =
-    save.error instanceof ApiProblem && Object.keys(save.error.errors).length === 0 ? save.error.title : archive.error instanceof ApiProblem ? archive.error.detail ?? archive.error.title : null
+    save.isError ? staffProblem(save.error, 'The changes could not be saved.') : archive.error instanceof ApiProblem ? archive.error.detail ?? archive.error.title : null
 
   return (
     <form aria-labelledby={titleId} onSubmit={submit} noValidate className="space-y-3">
@@ -95,9 +96,7 @@ export function DishForm({ dish, sections, allergenCodes, onDone }: Props) {
       </fieldset>
 
       {generalError && (
-        <p role="alert" className="text-error">
-          {generalError}
-        </p>
+        <FormAlert>{generalError}</FormAlert>
       )}
 
       <div className="flex flex-wrap items-center gap-2 pt-2">

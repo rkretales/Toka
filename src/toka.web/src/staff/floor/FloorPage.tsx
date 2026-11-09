@@ -7,7 +7,8 @@ import { FloorPlan } from './FloorPlan'
 import { PhoneBookingForm } from './PhoneBookingForm'
 import { Sheet } from './Sheet'
 import { statusLabel, useFloor, useSetStatus, useWaitlistStatus, useWalkIn, type FloorBooking, type FloorStatus, type WaitlistEntry } from './floorApi'
-import { DateInput } from '../ui/fields'
+import { staffProblem } from '../ui/problems'
+import { DateInput, FormAlert } from '../ui/fields'
 
 /** The likely next step first; it is the one outlined button, the others are quieter. */
 const actionsFor: Record<string, { status: FloorStatus; label: string }[]> = {
@@ -263,9 +264,7 @@ function WalkInForm({ onSeated }: { onSeated: (name: string, tables: string[]) =
         </select>
       </label>
       {walkIn.isError && (
-        <p role="alert" className="text-s-xs text-error">
-          {walkIn.error instanceof ApiProblem ? walkIn.error.title : 'Could not seat the walk-in.'}
-        </p>
+        <FormAlert>{staffProblem(walkIn.error, 'Could not seat the walk-in.')}</FormAlert>
       )}
       <button type="submit" disabled={walkIn.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
         Seat now

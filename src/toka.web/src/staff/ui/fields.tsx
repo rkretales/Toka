@@ -1,27 +1,54 @@
-import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { CircleAlert } from 'lucide-react'
+import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { DateField } from '../../app/DateField'
 import { addDays } from '../../app/dates'
 import { todayIn } from '../../app/format'
 import { useRestaurant } from '../../guest/booking/bookingApi'
+import { friendly } from './problems'
 
 const control = 'mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2 aria-invalid:border-error'
 
 type FieldProps = { label: string; errors?: string[]; hint?: string }
 
+/**
+ * A form's summary line, with its icon. When it appears, focus moves to the first field marked
+ * invalid in the same form, so the user lands on what needs fixing rather than on the button.
+ */
+export function FormAlert({ children }: { children: ReactNode }) {
+  const alert = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    alert.current?.closest('form')?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+  }, [children])
+  return (
+    <p ref={alert} role="alert" className="flex items-start gap-1.5 text-error">
+      <CircleAlert size={16} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0" />
+      <span>{children}</span>
+    </p>
+  )
+}
+
 function Field({ label, errors, hint, children }: FieldProps & { children: (ids: { id: string; describedBy?: string }) => ReactNode }) {
   const id = useId()
   const messageId = `${id}-message`
-  const message = errors?.[0] ?? hint
+  const problem = errors?.[0] === undefined ? undefined : friendly(errors[0], label)
+  const message = problem ?? hint
   return (
     <div>
       <label id={`${id}-label`} htmlFor={id} className="block font-medium">
         {label}
       </label>
       {children({ id, describedBy: message ? messageId : undefined })}
-      {message && (
-        <p id={messageId} className={errors?.length ? 'mt-1 text-s-xs text-error' : 'mt-1 text-s-xs text-muted'}>
-          {message}
+      {problem ? (
+        <p id={messageId} className="mt-1 flex items-start gap-1 text-s-xs text-error">
+          <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" className="mt-px shrink-0" />
+          {problem}
         </p>
+      ) : (
+        message && (
+          <p id={messageId} className="mt-1 text-s-xs text-muted">
+            {message}
+          </p>
+        )
       )}
     </div>
   )

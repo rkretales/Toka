@@ -2,7 +2,8 @@ import { Plus, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { ApiProblem } from '../../app/api'
 import { formatMoney } from '../../app/format'
-import { SelectField, TextField } from '../ui/fields'
+import { FormAlert, SelectField, TextField } from '../ui/fields'
+import { friendly, staffProblem } from '../ui/problems'
 import { useSendQuote, useStaffPackages, type EventDetail, type QuoteLineInput } from './cateringAdminApi'
 
 type Extra = { key: number; name: string; quantity: string; unitGross: string; vatCategory: string }
@@ -85,9 +86,7 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
         <TextField label="Note for the client" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       {send.isError && (
-        <p role="alert" className="text-error">
-          {send.error instanceof ApiProblem ? (Object.values(send.error.errors)[0]?.[0] ?? send.error.title) : 'The quote could not be sent.'}
-        </p>
+        <FormAlert>{send.error instanceof ApiProblem && Object.values(send.error.errors)[0]?.[0] ? friendly(Object.values(send.error.errors)[0][0], 'line') : staffProblem(send.error, 'The quote could not be sent.')}</FormAlert>
       )}
       {send.isSuccess && <p role="status">Version {send.data.number} sent to {event.guestEmail}.</p>}
       <button type="submit" disabled={send.isPending} className="h-8 rounded-sm bg-ink px-3 text-s-xs font-medium text-paper disabled:opacity-60">

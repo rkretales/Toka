@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { api, ApiProblem, fieldErrorsOf } from '../../app/api'
+import { api, fieldErrorsOf } from '../../app/api'
 import { useStaffSettings, type StaffSettings } from '../settingsApi'
-import { DateInput, SelectField, TextField } from '../ui/fields'
+import { staffProblem } from '../ui/problems'
+import { DateInput, FormAlert, SelectField, TextField } from '../ui/fields'
 
 type Closure = { id: string; date: string; service: 'Lunch' | 'Dinner' | null; reason: string }
 
@@ -52,7 +53,7 @@ function DetailsForm({ settings }: { settings: StaffSettings }) {
         <TextField label="Drink cost target (%)" type="number" min={1} max={100} step="0.5" value={form.drink} onChange={(e) => setForm({ ...form, drink: e.target.value })} errors={errors.drinkTargetPercent} />
       </div>
       <p className="text-s-xs text-muted">Prices are in {settings.currency}. The currency is fixed once the menu has prices.</p>
-      {save.isError && !Object.keys(errors).length && <p role="alert">{save.error instanceof ApiProblem ? save.error.title : 'The settings could not be saved.'}</p>}
+      {save.isError && <FormAlert>{staffProblem(save.error, 'The settings could not be saved.')}</FormAlert>}
       {save.isSuccess && <p role="status">Saved.</p>}
       <button type="submit" disabled={save.isPending} className="h-8 rounded-sm bg-ink px-3 text-s-xs font-medium text-paper disabled:opacity-60">
         Save restaurant details
@@ -131,10 +132,16 @@ function Closures() {
   const add = useMutation({ mutationFn: (body: Omit<Closure, 'id'>) => api<Closure>('/api/staff/closures', { method: 'POST', body }), onSuccess: refresh })
   const remove = useMutation({ mutationFn: (id: string) => api<void>(`/api/staff/closures/${id}`, { method: 'DELETE' }), onSuccess: refresh })
   const [form, setForm] = useState({ date: '', service: '', reason: '' })
-  const errors = fieldErrorsOf(add.error)
+  const [noDate, setNoDate] = useState(false)
+  const errors = { ...fieldErrorsOf(add.error), ...(noDate && !form.date ? { date: ['Choose the date of the closure.'] } : {}) }
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
+    // The button stays live; without a date it says so under the field.
+    if (!form.date) {
+      setNoDate(true)
+      return
+    }
     add.mutate({ date: form.date, service: (form.service || null) as Closure['service'], reason: form.reason }, { onSuccess: () => setForm({ date: '', service: '', reason: '' }) })
   }
 
@@ -181,14 +188,14 @@ function Closures() {
         <div className="col-span-2 sm:col-span-1">
           <TextField label="Reason" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
         </div>
-        <button type="submit" disabled={add.isPending || !form.date} className="h-8 justify-self-start rounded-sm bg-ink px-3 text-s-xs font-medium text-paper disabled:opacity-60">
+        <button type="submit" disabled={add.isPending} className="h-8 justify-self-start rounded-sm bg-ink px-3 text-s-xs font-medium text-paper disabled:opacity-60">
           Add closure
         </button>
       </form>
-      {add.isError && !Object.keys(errors).length && (
-        <p role="alert" className="text-error">
-          {add.error instanceof ApiProblem ? add.error.title : 'The closure could not be added.'}
-        </p>
+      {noDate && !form.date ? (
+        <FormAlert>Choose the date of the closure.</FormAlert>
+      ) : (
+        add.isError && <FormAlert>{staffProblem(add.error, 'The closure could not be added.')}</FormAlert>
       )}
     </section>
   )

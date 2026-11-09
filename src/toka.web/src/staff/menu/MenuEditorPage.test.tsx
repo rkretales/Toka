@@ -173,8 +173,11 @@ describe('staff menu editor', () => {
     await user.type(within(form).getByLabelText('Price incl. VAT'), '22')
     await user.click(within(form).getByRole('button', { name: 'Save dish' }))
 
-    expect(await within(form).findByText('The Ja field is required.')).toBeInTheDocument()
+    // In the field's own words, not the framework's, with focus on the field and a line above the button.
+    expect(await within(form).findByText('Enter the name (Japanese).')).toBeInTheDocument()
     expect(within(form).getByLabelText('Name (Japanese)')).toHaveAttribute('aria-invalid', 'true')
+    expect(within(form).getByLabelText('Name (Japanese)')).toHaveFocus()
+    expect(within(form).getByRole('alert')).toHaveTextContent('Check the highlighted fields.')
   })
 
   it('lists set menus with their price per guest, number of courses and VAT category', async () => {

@@ -1,9 +1,9 @@
 import { TriangleAlert } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 import { ApiProblem, fieldErrorsOf } from '../../app/api'
-import { DateInput, TextField } from '../ui/fields'
+import { DateInput, FormAlert, TextField } from '../ui/fields'
+import { staffProblem } from '../ui/problems'
 import { formatPercent as percent, parseAmount, usePricePreview, useSavePrice, type Ingredient, type NewPrice } from './costingApi'
-
 
 /** A new price is checked against every recipe that uses it before it is saved (R11). */
 export function NewPriceForm({ ingredient, today, onDone }: { ingredient: Ingredient; today: string; onDone: () => void }) {
@@ -61,9 +61,7 @@ export function NewPriceForm({ ingredient, today, onDone }: { ingredient: Ingred
       )}
 
       {failure && (
-        <p role="alert" className="text-error">
-          {failure.title}
-        </p>
+        <FormAlert>{staffProblem(failure, 'The price could not be saved.')}</FormAlert>
       )}
 
       <div className="flex flex-wrap gap-2">

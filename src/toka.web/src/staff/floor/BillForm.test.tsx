@@ -96,6 +96,18 @@ describe('bill form', () => {
     )
   })
 
+  it('says what is missing rather than keeping its button off', async () => {
+    const user = userEvent.setup()
+    renderBill()
+    const form = screen.getByRole('form', { name: 'Bill: Jan de Vries' })
+    await within(form).findByRole('button', { name: 'Add Sea bream' })
+
+    await user.click(within(form).getByRole('button', { name: 'Close bill' }))
+
+    expect(within(form).getByRole('alert')).toHaveTextContent('Add at least one dish. Choose how they paid.')
+    expect(billPosts).toEqual([])
+  })
+
   it('has no detectable accessibility violations', async () => {
     const { container } = render(
       <QueryClientProvider client={createQueryClient()}>

@@ -1,10 +1,10 @@
 import { Minus, Plus } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
-import { ApiProblem } from '../../app/api'
 import { formatMoney } from '../../app/format'
 import { useRestaurant } from '../../guest/booking/bookingApi'
 import { usePublicMenu } from '../../guest/menu/menuApi'
-import { TextField } from '../ui/fields'
+import { FormAlert, TextField } from '../ui/fields'
+import { staffProblem } from '../ui/problems'
 import { useCloseBill, type Bill, type FloorBooking } from './floorApi'
 
 type Item = { key: string; dishId: string | null; setMenuId: string | null; name: string; unit: number }
@@ -48,9 +48,13 @@ export function BillForm({ booking, onClosed, onCancel }: { booking: FloorBookin
   const total = chosen.reduce((sum, i) => sum + i.unit * quantities[i.key], 0)
   const change = (key: string, by: number) => setQuantities((current) => ({ ...current, [key]: Math.max(0, (current[key] ?? 0) + by) }))
 
+  // The button stays live; pressing it with something missing says what.
+  const [missing, setMissing] = useState<string[]>([])
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (method === '') return
+    const needs = [...(chosen.length === 0 ? ['Add at least one dish.'] : []), ...(method === '' ? ['Choose how they paid.'] : [])]
+    setMissing(needs)
+    if (needs.length > 0 || method === '') return
     close.mutate(
       { lines: chosen.map((i) => ({ dishId: i.dishId, setMenuId: i.setMenuId, quantity: quantities[i.key] })), paymentMethod: method },
       { onSuccess: onClosed },
@@ -125,13 +129,13 @@ export function BillForm({ booking, onClosed, onCancel }: { booking: FloorBookin
           ))}
         </div>
       </fieldset>
-      {close.isError && (
-        <p role="alert" className="text-error">
-          {close.error instanceof ApiProblem ? close.error.title : 'The bill could not be closed.'}
-        </p>
+      {missing.length > 0 ? (
+        <FormAlert>{missing.join(' ')}</FormAlert>
+      ) : (
+        close.isError && <FormAlert>{staffProblem(close.error, 'The bill could not be closed.')}</FormAlert>
       )}
       <div className="flex gap-2">
-        <button type="submit" disabled={chosen.length === 0 || method === '' || close.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-50">
+        <button type="submit" disabled={close.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-50">
           Close bill
         </button>
         <button type="button" onClick={onCancel} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">

@@ -3,6 +3,7 @@ import { CircleAlert, Trash2, TriangleAlert } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 import { api, ApiProblem } from '../../app/api'
 import { useMoneyFormat } from '../settingsApi'
+import { FormAlert } from '../ui/fields'
 import { foodCostPercent, formatPercent, portionCost, useIngredients, usePrepRecipes, useSaveRecipe, type DishCostRow, type RecipeLine } from './costingApi'
 
 type Row = { key: number; item: string; quantity: string }
@@ -140,9 +141,7 @@ function RecipeEditor({ dish, initial, onDone }: { dish: DishCostRow; initial: R
         Add line
       </button>
       {(problem ?? serverProblem) && (
-        <p role="alert" className="text-error">
-          {problem ?? serverProblem}
-        </p>
+        <FormAlert>{problem ?? serverProblem}</FormAlert>
       )}
       <div className="flex gap-2">
         <button type="submit" disabled={save.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
