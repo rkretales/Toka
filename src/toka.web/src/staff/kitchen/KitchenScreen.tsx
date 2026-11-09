@@ -1,24 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Bike, IdCard, ShoppingBag } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { api, ApiProblem } from '../../app/api'
 import { todayIn } from '../../app/format'
-import { subscribe } from '../../app/live'
 import { useRestaurant } from '../../guest/booking/bookingApi'
-
-type Ticket = {
-  id: string
-  reference: string
-  status: string
-  method: 'delivery' | 'takeaway'
-  slotTime: string
-  guestName: string
-  guestPhone: string
-  address: string
-  notes: string
-  ageCheck: boolean
-  lines: { name: string; quantity: number }[]
-}
+import { isOpen, kitchenKey, useKitchenOrders, type Ticket } from './kitchenApi'
 
 const columns = [
   { status: 'placed', title: 'New' },
@@ -51,13 +37,12 @@ export function KitchenScreen() {
   const queryClient = useQueryClient()
   const restaurant = useRestaurant()
   const date = restaurant.data ? todayIn(restaurant.data.timeZone) : ''
-  const board = useQuery({ queryKey: ['staff', 'kitchen', 'orders', date], queryFn: () => api<Ticket[]>(`/api/staff/kitchen/orders?date=${date}`), enabled: date !== '' })
+  const board = useKitchenOrders(date)
   const move = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api<void>(`/api/staff/orders/${id}/status`, { method: 'POST', body: { status } }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['staff', 'kitchen', 'orders'] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: kitchenKey }),
   })
   const [rejecting, setRejecting] = useState<string | null>(null)
-  useEffect(() => subscribe('/hubs/kitchen', 'OrderChanged', () => void queryClient.invalidateQueries({ queryKey: ['staff', 'kitchen', 'orders'] })), [queryClient])
 
   if (board.isPending) return <p className="text-muted">Loading orders…</p>
   if (board.isError) return <p role="alert">Orders could not be loaded. Refresh to try again.</p>
@@ -66,19 +51,20 @@ export function KitchenScreen() {
     <div className="space-y-3">
       <header className="flex items-baseline justify-between">
         <h1 className="text-s-xl font-semibold">Kitchen</h1>
-        <p className="tabular text-muted">{board.data.filter((t) => t.status !== 'completed' && t.status !== 'rejected').length} open orders</p>
+        <p className="tabular text-muted">{board.data.filter(isOpen).length} open orders</p>
       </header>
       {move.isError && (
         <p role="alert" className="text-error">
           {move.error instanceof ApiProblem ? move.error.title : 'That change did not go through.'}
         </p>
       )}
-      <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
+      {/* One row, left to right in the order a ticket moves; it scrolls sideways rather than wrap. */}
+      <div className="grid auto-cols-[minmax(14rem,1fr)] grid-flow-col gap-3 overflow-x-auto pb-2">
         {columns.map((column) => {
           const tickets = board.data.filter((t) => t.status === column.status)
           return (
             <section key={column.status} aria-label={`${column.title} (${tickets.length})`} className="min-h-40 rounded-sm bg-surface p-2">
-              <h2 className="mb-2 flex justify-between text-s-xs font-semibold tracking-wide uppercase">
+              <h2 className="mb-2 flex justify-between text-s-xs font-semibold">
                 {column.title}
                 <span className="tabular text-muted">{tickets.length}</span>
               </h2>
@@ -95,7 +81,7 @@ export function KitchenScreen() {
                         </span>
                       </header>
                       <p className="text-s-xs text-muted">
-                        {t.reference} · {t.guestName} · {t.guestPhone}
+                        {t.reference} · {t.guestName} · <span className="whitespace-nowrap">{t.guestPhone}</span>
                       </p>
                       {t.address && <p className="text-s-xs">{t.address}</p>}
                       <ul className="mt-1">

@@ -94,7 +94,52 @@ describe('floor', () => {
 
     const plan = await screen.findByRole('img', { name: /floor plan/i })
     expect(within(plan).getByText('T1')).toBeInTheDocument()
+    // A booked table shows when its party is due.
+    expect(within(plan).getByText('19:00')).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Tables' })).toHaveTextContent('T1: seated, Jan de Vries (2)')
+    const legend = screen.getByRole('list', { name: 'Key' })
+    expect(within(legend).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Seated', 'Arrived', 'Booked next', 'Free'])
+  })
+
+  it('lists tables in number order, T2 before T10', async () => {
+    server.use(
+      http.get('/api/staff/floor', () =>
+        HttpResponse.json({
+          date: '2026-11-10',
+          bookings: [],
+          resources: [
+            { id: 'r10', code: 'T10', area: 'dining-room', seats: 4, x: 40, y: 6, width: 8, height: 8 },
+            { id: 'r2', code: 'T2', area: 'dining-room', seats: 2, x: 6, y: 20, width: 8, height: 8 },
+            { id: 'r1', code: 'T1', area: 'dining-room', seats: 2, x: 6, y: 6, width: 8, height: 8 },
+          ],
+        }),
+      ),
+    )
+    await renderApp('/staff/floor?date=2026-11-10')
+
+    const tables = await screen.findByRole('list', { name: 'Tables' })
+    expect(within(tables).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['T1: free', 'T2: free', 'T10: free'])
+  })
+
+  it('tells an arrived party apart from a seated one', async () => {
+    day = [booking('a1', 'Mika Tanaka', 'arrived', { tables: ['T5'] }), booking('b2', 'Jan de Vries', 'seated')]
+    await renderApp('/staff/floor?date=2026-11-10')
+
+    const plan = await screen.findByRole('img', { name: /floor plan/i })
+    expect(within(plan).getByText('arrived')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Tables' })).toHaveTextContent('T5: arrived, Mika Tanaka (2)')
+  })
+
+  it('ranks the next step for a party above the other choices', async () => {
+    await renderApp('/staff/floor?date=2026-11-10')
+
+    const list = await screen.findByRole('table', { name: 'Bookings' })
+    const tanaka = within(list).getByRole('row', { name: /Mika Tanaka/ })
+    expect(within(tanaka).getByRole('button', { name: 'Arrived: Mika Tanaka' })).toHaveAttribute('data-rank', 'primary')
+    expect(within(tanaka).getByRole('button', { name: 'Seated: Mika Tanaka' })).toHaveAttribute('data-rank', 'secondary')
+    expect(within(tanaka).getByRole('button', { name: 'No-show: Mika Tanaka' })).toHaveAttribute('data-rank', 'secondary')
+    const seated = within(list).getByRole('row', { name: /Jan de Vries/ })
+    expect(within(seated).getByRole('button', { name: 'Close bill: Jan de Vries' })).toHaveAttribute('data-rank', 'primary')
   })
 
   it('closes a seated party bill from the menu', async () => {

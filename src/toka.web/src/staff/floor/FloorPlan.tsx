@@ -1,54 +1,90 @@
 import type { FloorBooking, FloorResource } from './floorApi'
 
-type TableState = { label: string; tone: 'busy' | 'next' | 'free' }
+type Tone = 'seated' | 'arrived' | 'next' | 'free'
+
+type TableState = { label: string; tone: Tone; /** A second line inside the table, when there is something to say. */ detail: string }
 
 /** What each Table is doing: who is on it now, else who is next, else free. */
 function stateOf(code: string, bookings: FloorBooking[]): TableState {
   const onTable = bookings.filter((b) => b.tables.includes(code))
-  const now = onTable.find((b) => b.status === 'seated' || b.status === 'arrived')
-  if (now) return { label: `${now.status}, ${now.guestName} (${now.partySize})`, tone: 'busy' }
+  const now = onTable.find((b) => b.status === 'seated') ?? onTable.find((b) => b.status === 'arrived')
+  if (now) return { label: `${now.status}, ${now.guestName} (${now.partySize})`, tone: now.status === 'seated' ? 'seated' : 'arrived', detail: now.status === 'arrived' ? 'arrived' : '' }
   const next = onTable.filter((b) => b.status === 'confirmed').sort((a, b) => a.localTime.localeCompare(b.localTime))[0]
-  if (next) return { label: `next ${next.localTime}, ${next.guestName} (${next.partySize})`, tone: 'next' }
-  return { label: 'free', tone: 'free' }
+  if (next) return { label: `next ${next.localTime}, ${next.guestName} (${next.partySize})`, tone: 'next', detail: next.localTime }
+  return { label: 'free', tone: 'free', detail: '' }
 }
 
-const fills = { busy: 'var(--ink)', next: 'var(--surface)', free: 'var(--paper)' }
-const texts = { busy: 'var(--paper)', next: 'var(--ink)', free: 'var(--muted)' }
+/**
+ * One look per state, never colour alone: seated is solid ink; arrived is a heavy outline with the
+ * word inside; booked next is dashed with the time inside; free is a light outline.
+ */
+const looks: Record<Tone, { fill: string; text: string; stroke: number; dash?: string; label: string }> = {
+  seated: { fill: 'var(--ink)', text: 'var(--paper)', stroke: 0.3, label: 'Seated' },
+  arrived: { fill: 'var(--surface)', text: 'var(--ink)', stroke: 0.9, label: 'Arrived' },
+  next: { fill: 'var(--paper)', text: 'var(--ink)', stroke: 0.3, dash: '1 0.6', label: 'Booked next' },
+  free: { fill: 'var(--paper)', text: 'var(--muted)', stroke: 0.2, label: 'Free' },
+}
+
+const byNumber = new Intl.Collator('en', { numeric: true })
 
 /**
- * The room drawn to scale, with a text list beside it saying the same thing: the drawing is for
- * a glance, the list for screen readers and for anyone who reads faster than they look.
+ * The room drawn to scale, with a key and a text list beside it saying the same thing: the
+ * drawing is for a glance, the list for screen readers and for anyone who reads faster than they
+ * look.
  */
 export function FloorPlan({ resources, bookings }: { resources: FloorResource[]; bookings: FloorBooking[] }) {
-  const states = new Map(resources.map((r) => [r.code, stateOf(r.code, bookings)]))
+  const tables = [...resources].sort((a, b) => byNumber.compare(a.code, b.code))
+  const states = new Map(tables.map((r) => [r.code, stateOf(r.code, bookings)]))
   return (
     <div className="grid gap-3 lg:grid-cols-[1fr_16rem]">
-      <svg role="img" aria-label="Floor plan of the dining room and tatami rooms" viewBox="0 0 100 60" className="w-full rounded-sm border border-rule bg-paper">
-        {resources.map((r) => {
-          const state = states.get(r.code)!
-          return (
-            <g key={r.id}>
-              <rect
-                x={r.x}
-                y={r.y}
-                width={r.width}
-                height={r.height}
-                rx={r.area === 'tatami-room' ? 0.5 : 1}
-                fill={fills[state.tone]}
-                stroke="var(--ink)"
-                strokeWidth={0.3}
-                strokeDasharray={state.tone === 'next' ? '1 0.6' : undefined}
-              />
-              <text x={r.x + r.width / 2} y={r.y + r.height / 2} textAnchor="middle" dominantBaseline="middle" fontSize={2.6} fill={texts[state.tone]}>
-                {r.code}
-              </text>
-            </g>
-          )
-        })}
-      </svg>
-      <ul aria-label="Tables" className="tabular divide-y divide-rule text-s-xs">
-        {resources.map((r) => (
-          <li key={r.id} className="py-1">{`${r.code}: ${states.get(r.code)!.label}`}</li>
+      <div className="space-y-2">
+        <svg role="img" aria-label="Floor plan of the dining room and tatami rooms" viewBox="0 0 100 60" className="w-full rounded-sm border border-rule bg-paper">
+          {tables.map((r) => {
+            const state = states.get(r.code)!
+            const look = looks[state.tone]
+            const middle = r.y + r.height / 2
+            return (
+              <g key={r.id}>
+                <rect
+                  x={r.x}
+                  y={r.y}
+                  width={r.width}
+                  height={r.height}
+                  rx={r.area === 'tatami-room' ? 0.5 : 1}
+                  fill={look.fill}
+                  stroke={state.tone === 'free' ? 'var(--muted)' : 'var(--ink)'}
+                  strokeWidth={look.stroke}
+                  strokeDasharray={look.dash}
+                />
+                <text x={r.x + r.width / 2} y={state.detail ? middle - 1.4 : middle} textAnchor="middle" dominantBaseline="middle" fontSize={2.6} fontWeight={600} fill={look.text}>
+                  {r.code}
+                </text>
+                {state.detail && (
+                  <text x={r.x + r.width / 2} y={middle + 1.8} textAnchor="middle" dominantBaseline="middle" fontSize={2.1} fill={look.text} className="tabular">
+                    {state.detail}
+                  </text>
+                )}
+              </g>
+            )
+          })}
+        </svg>
+        <ul aria-label="Key" className="flex flex-wrap gap-x-4 gap-y-1 text-s-xs text-muted">
+          {(Object.keys(looks) as Tone[]).map((tone) => (
+            <li key={tone} className="flex items-center gap-1.5">
+              <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3">
+                <rect x={0.75} y={0.75} width={10.5} height={10.5} rx={1.5} fill={looks[tone].fill} stroke={tone === 'free' ? 'var(--muted)' : 'var(--ink)'} strokeWidth={tone === 'arrived' ? 2 : 1} strokeDasharray={looks[tone].dash ? '2 1.5' : undefined} />
+              </svg>
+              {looks[tone].label}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <ul aria-label="Tables" className="tabular divide-y divide-rule self-start text-s-xs">
+        {tables.map((r) => (
+          <li key={r.id} className="py-1">
+            <span className="font-semibold">{r.code}</span>
+            {`: ${states.get(r.code)!.label}`}
+          </li>
         ))}
       </ul>
     </div>

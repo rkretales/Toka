@@ -14,5 +14,8 @@ export function formatMoney(money: Money, language: string) {
   }).format(money.amount)
 }
 
+/** The time now (hh:mm, 24-hour) in the restaurant's time zone, not the browser's. */
+export const nowIn = (timeZone: string) => new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
+
 /** Today's date (yyyy-mm-dd) in the restaurant's time zone, not the browser's. */
 export const todayIn = (timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())

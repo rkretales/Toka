@@ -8,6 +8,7 @@ import { PhoneBookingForm } from './PhoneBookingForm'
 import { statusLabel, useFloor, useSetStatus, useWaitlistStatus, useWalkIn, type FloorBooking, type FloorStatus } from './floorApi'
 import { DateInput } from '../ui/fields'
 
+/** The likely next step first; it is the one outlined button, the others are quieter. */
 const actionsFor: Record<string, { status: FloorStatus; label: string }[]> = {
   confirmed: [
     { status: 'arrived', label: 'Arrived' },
@@ -15,6 +16,11 @@ const actionsFor: Record<string, { status: FloorStatus; label: string }[]> = {
     { status: 'no-show', label: 'No-show' },
   ],
   arrived: [{ status: 'seated', label: 'Seated' }],
+}
+
+const rowAction = {
+  primary: 'ml-1 h-7 rounded-sm border border-ink px-2 text-s-xs font-medium hover:bg-surface',
+  secondary: 'ml-1 h-7 rounded-sm px-2 text-s-xs text-muted underline underline-offset-2 hover:text-ink',
 }
 
 /** The host stand: who is coming, where they sit, what is happening on each table. */
@@ -34,19 +40,19 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_24rem]">
       <div className="min-w-0 space-y-6">
-        <header className="flex flex-wrap items-end gap-4">
+        <header className="flex flex-wrap items-end gap-x-4 gap-y-2">
           <h1 className="text-s-xl font-semibold">Floor</h1>
           <div className="w-44 text-s-xs">
             <DateInput label="Date" value={date} onChange={onDateChange} />
           </div>
-          <p className="tabular ml-auto text-muted">
+          <p role="status" className="min-w-0 flex-1 pb-1.5 text-muted">
+            {notice}
+          </p>
+          <p className="tabular pb-1.5 text-muted">
             {bookings.length} bookings, {covers} covers
           </p>
         </header>
 
-        <p role="status" className="min-h-5 text-muted">
-          {notice}
-        </p>
         {failure && (
           <p role="alert" className="flex items-center gap-2 text-error">
             <CircleAlert size={16} strokeWidth={1.5} aria-hidden="true" />
@@ -95,19 +101,20 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
                 </td>
                 <td className="py-2">{statusLabel[b.status]}</td>
                 <td className="py-2 text-right whitespace-nowrap">
-                  {(actionsFor[b.status] ?? []).map((a) => (
+                  {(actionsFor[b.status] ?? []).map((a, i) => (
                     <button
                       key={a.status}
                       type="button"
+                      data-rank={i === 0 ? 'primary' : 'secondary'}
                       aria-label={`${a.label}: ${b.guestName}`}
                       onClick={() => setStatus.mutate({ id: b.id, status: a.status })}
-                      className="ml-1 h-7 rounded-sm border border-rule px-2 text-s-xs hover:bg-surface"
+                      className={i === 0 ? rowAction.primary : rowAction.secondary}
                     >
                       {a.label}
                     </button>
                   ))}
                   {b.status === 'seated' && (
-                    <button type="button" aria-label={`Close bill: ${b.guestName}`} onClick={() => setBillFor(b)} className="ml-1 h-7 rounded-sm bg-ink px-2 text-s-xs text-paper hover:opacity-90">
+                    <button type="button" data-rank="primary" aria-label={`Close bill: ${b.guestName}`} onClick={() => setBillFor(b)} className={rowAction.primary}>
                       Close bill
                     </button>
                   )}

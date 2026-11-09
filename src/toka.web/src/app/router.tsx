@@ -59,7 +59,7 @@ const staffRoute = createRoute({
 const staffHomeRoute = createRoute({
   getParentRoute: () => staffRoute,
   path: '/',
-  component: lazyRouteComponent(() => import('../staff/StaffHome'), 'StaffHome'),
+  component: lazyRouteComponent(() => import('../staff/today/TodayPage'), 'TodayPage'),
 })
 
 const soldOutRoute = createRoute({
