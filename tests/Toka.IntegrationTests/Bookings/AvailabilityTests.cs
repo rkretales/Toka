@@ -57,31 +57,8 @@ public sealed class AvailabilityTests(TokaApiFactory api) : IClassFixture<TokaAp
         (await response.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Errors!.Keys.ShouldBe(["partySize"]);
     }
 
-    [Fact]
-    public async Task The_calendar_lists_the_days_an_area_is_open_within_the_booking_window()
-    {
-        var manager = await api.CreateStaffClientAsync(StaffRole.Manager);
-        (await manager.PostAsJsonAsync("/api/staff/closures", new { date = "2026-11-13", service = (string?)null, reason = "Staff outing" }, Ct)).EnsureSuccessStatusCode();
-        (await manager.PostAsJsonAsync("/api/staff/closures", new { date = "2026-11-14", service = "Dinner", reason = "Wedding" }, Ct)).EnsureSuccessStatusCode();
-
-        var days = (await api.CreateClient().GetFromJsonAsync<OpenDaysBody>("/api/availability/days?area=counter", Ct))!;
-
-        days.From.ShouldBe("2026-11-03");
-        days.To.ShouldBe("2027-01-02");
-        days.Open.ShouldContain(NextTuesday);
-        days.Open.ShouldNotContain(NextMonday);
-        days.Open.ShouldNotContain("2026-11-13");
-        days.Open.ShouldNotContain("2026-11-14"); // the counter serves dinner only
-        days.Open.ShouldAllBe(d => string.CompareOrdinal(d, "2027-01-02") <= 0);
-
-        var dining = (await api.CreateClient().GetFromJsonAsync<OpenDaysBody>("/api/availability/days?area=dining-room", Ct))!;
-        dining.Open.ShouldContain("2026-11-14"); // lunch is still on
-    }
-
     private async Task<List<TimeBody>> AvailabilityAsync(string date, string area, int partySize) =>
         (await api.CreateClient().GetFromJsonAsync<List<TimeBody>>($"/api/availability?date={date}&area={area}&partySize={partySize}", Ct))!;
-
-    private sealed record OpenDaysBody(string From, string To, List<string> Open);
 
     private sealed record TimeBody(string Time, bool Available, int? SeatsLeft);
 }

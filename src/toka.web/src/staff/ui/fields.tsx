@@ -14,7 +14,7 @@ function Field({ label, errors, hint, children }: FieldProps & { children: (ids:
   const message = errors?.[0] ?? hint
   return (
     <div>
-      <label htmlFor={id} className="block font-medium">
+      <label id={`${id}-label`} htmlFor={id} className="block font-medium">
         {label}
       </label>
       {children({ id, describedBy: message ? messageId : undefined })}
@@ -58,7 +58,10 @@ type DateInputProps = FieldProps & {
   align?: 'start' | 'end'
 }
 
-/** A staff date: the shared Calendar in its compact size, opening on the restaurant's today. */
+/**
+ * A staff date: the shared Calendar in its compact size, opening on the restaurant's today. Until
+ * the restaurant (and so today) has loaded, it shows but does not open; an empty bound means none.
+ */
 export function DateInput({ label, errors, hint, value, onChange, min = '2020-01-01', max, align }: DateInputProps) {
   const restaurant = useRestaurant()
   const today = restaurant.data ? todayIn(restaurant.data.timeZone) : undefined
@@ -74,9 +77,10 @@ export function DateInput({ label, errors, hint, value, onChange, min = '2020-01
           align={align}
           value={value}
           onChange={onChange}
-          min={min}
-          max={max ?? (today ? addDays(today, 730) : '2099-12-31')}
+          min={min || '2020-01-01'}
+          max={max || (today ? addDays(today, 730) : '2099-12-31')}
           start={today}
+          disabled={!today}
         />
       )}
     </Field>

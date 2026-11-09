@@ -148,7 +148,7 @@ export function BookPage() {
                 </div>
               ) : (
                 <p className="mt-2 text-muted" aria-busy={days.isPending}>
-                  {days.isError ? t('menu.error') : '…'}
+                  {days.isError ? t('calendar.error') : '…'}
                 </p>
               )}
             </div>

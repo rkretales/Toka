@@ -281,6 +281,7 @@
   "calendar": {
     "previousMonth": "Previous month",
     "nextMonth": "Next month",
-    "choose": "Choose a date"
+    "choose": "Choose a date",
+    "error": "Open days could not be loaded. Please try again shortly."
   }
 }

@@ -34,10 +34,10 @@ describe('catering enquiries', () => {
     expect(screen.getByText('€38.00 per guest')).toBeInTheDocument()
 
     await user.selectOptions(screen.getByLabelText('Package'), 'p2')
-    await user.click(await screen.findByRole('button', { name: 'Date' }))
+    await user.click(await screen.findByRole('button', { name: 'Date Choose a date' }))
     expect(screen.getByRole('button', { name: 'Saturday 7 November 2026' })).toHaveAttribute('aria-disabled', 'true')
     await user.click(screen.getByRole('button', { name: 'Friday 20 November 2026' }))
-    expect(screen.getByRole('button', { name: 'Date' })).toHaveTextContent('Fri 20 Nov 2026')
+    expect(screen.getByRole('button', { name: 'Date Fri 20 Nov 2026' })).toHaveFocus()
     await user.clear(screen.getByLabelText('Guests'))
     await user.type(screen.getByLabelText('Guests'), '24')
     await user.type(screen.getByLabelText('Address'), 'Harbour Hall, Quay 4')

@@ -20,8 +20,9 @@ function Chooser({ initial = '' }: { initial?: string }) {
 
 const day = (name: string) => screen.getByRole('button', { name })
 
-/** Past the month buttons (Previous is disabled on the first month) into the grid. */
+/** Past the two month buttons, which stay focusable even at the ends of the window, into the grid. */
 async function tabIntoGrid(user: ReturnType<typeof userEvent.setup>) {
+  await user.tab()
   await user.tab()
   await user.tab()
 }
@@ -62,12 +63,31 @@ describe('calendar', () => {
     await tabIntoGrid(user)
     await user.keyboard('{ArrowLeft}{ArrowLeft}')
     expect(day('Tuesday 3 November 2026')).toHaveFocus() // the window starts on the 3rd
-    expect(screen.getByRole('button', { name: 'Previous month' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Previous month' })).toHaveAttribute('aria-disabled', 'true')
 
     expect(day('Monday 9 November 2026')).toHaveAttribute('aria-disabled', 'true')
     expect(day('Monday 2 November 2026')).toHaveAttribute('aria-disabled', 'true')
     await user.click(day('Monday 9 November 2026'))
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('keeps focus on the month button at the end of the window, and in place after an edge key', async () => {
+    const user = userEvent.setup()
+    render(<Chooser />)
+    await tabIntoGrid(user)
+    await user.keyboard('{ArrowLeft}') // already on the first day: nothing moves
+
+    const next = screen.getByRole('button', { name: 'Next month' })
+    await user.click(next)
+    await user.click(next)
+    expect(screen.getByText('January 2027')).toBeInTheDocument()
+    expect(next).toHaveAttribute('aria-disabled', 'true')
+    await user.click(next)
+    expect(screen.getByText('January 2027')).toBeInTheDocument()
+    expect(next).toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: 'Previous month' }))
+    expect(screen.getByRole('button', { name: 'Previous month' })).toHaveFocus()
   })
 
   it('has no detectable accessibility violations', async () => {

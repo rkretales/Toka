@@ -157,6 +157,11 @@ function ChangeForm({ token, booking, onDone }: { token: string; booking: Manage
             />
           )}
         </GuestField>
+        {days.isError && (
+          <p role="alert" className="col-span-3 text-g-sm text-error">
+            {t('calendar.error')}
+          </p>
+        )}
         <GuestField label={t('book.time')}>
           {(id) => (
             <select id={id} value={time} onChange={(e) => setTime(e.target.value)} className={guestControl}>

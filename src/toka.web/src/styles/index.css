@@ -272,6 +272,34 @@ select:not([multiple]) {
   cursor: pointer;
 }
 
+/*
+ * Windows High Contrast replaces backgrounds, which would hide the drawn dot, tick and the
+ * calendar's chosen day; draw them in system colours instead.
+ */
+@media (forced-colors: active) {
+  input[type='radio'],
+  input[type='checkbox'] {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  input[type='radio']::before,
+  input[type='checkbox']::before {
+    background: CanvasText;
+  }
+
+  input[type='checkbox']:checked {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  td[aria-selected='true'] > button {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
 /* Popovers grow from their trigger. */
 @keyframes popover-in {
   from {

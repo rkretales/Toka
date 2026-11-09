@@ -23,7 +23,8 @@ type CalendarProps = {
 /**
  * A month grid after the WAI-ARIA date picker pattern: one tab stop, arrow keys move by day and
  * week, Home and End to the ends of the week, Page Up and Page Down by month. Days that cannot be
- * chosen stay focusable, so a keyboard or screen reader user hears that they exist and are closed.
+ * chosen stay focusable, so a keyboard or screen reader user hears that they exist and are closed;
+ * the month buttons at the ends of the window likewise stay focusable rather than drop focus.
  */
 export function Calendar({ value, onChange, min, max, isAvailable = () => true, start, autoFocus = false, compact = false }: CalendarProps) {
   const { t, i18n } = useTranslation()
@@ -48,7 +49,8 @@ export function Calendar({ value, onChange, min, max, isAvailable = () => true, 
 
   const moveTo = (date: string) => {
     const next = clamp(date, min, max)
-    focusActive.current = true
+    // At the edge of the window nothing moves; a flag left set would pull focus in later.
+    focusActive.current = next !== active
     setActive(next)
     setMonth(monthOf(next))
   }
@@ -89,19 +91,19 @@ export function Calendar({ value, onChange, min, max, isAvailable = () => true, 
         <div className="flex">
           <button
             type="button"
-            onClick={() => turnMonth(-1)}
-            disabled={month <= monthOf(min)}
+            onClick={() => month <= monthOf(min) || turnMonth(-1)}
+            aria-disabled={month <= monthOf(min) || undefined}
             aria-label={t('calendar.previousMonth')}
-            className={`grid ${cell} place-items-center rounded-sm hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40`}
+            className={`grid ${cell} place-items-center rounded-sm hover:bg-surface aria-disabled:cursor-not-allowed aria-disabled:opacity-40`}
           >
             <Chevron direction="left" />
           </button>
           <button
             type="button"
-            onClick={() => turnMonth(1)}
-            disabled={month >= monthOf(max)}
+            onClick={() => month >= monthOf(max) || turnMonth(1)}
+            aria-disabled={month >= monthOf(max) || undefined}
             aria-label={t('calendar.nextMonth')}
-            className={`grid ${cell} place-items-center rounded-sm hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40`}
+            className={`grid ${cell} place-items-center rounded-sm hover:bg-surface aria-disabled:cursor-not-allowed aria-disabled:opacity-40`}
           >
             <Chevron direction="right" />
           </button>

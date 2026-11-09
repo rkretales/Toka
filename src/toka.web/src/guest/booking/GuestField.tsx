@@ -9,7 +9,7 @@ export function GuestField({ label, hint, errors, children }: { label: string; h
   const message = errors?.[0] ?? hint
   return (
     <div>
-      <label htmlFor={id} className="block font-medium">
+      <label id={`${id}-label`} htmlFor={id} className="block font-medium">
         {label}
       </label>
       {children(id, message ? messageId : undefined)}
