@@ -129,7 +129,8 @@
     "serviceTitle": {
       "Lunch": "昼",
       "Dinner": "夜"
-    }
+    },
+    "timeTaken": "その時間はちょうど埋まりました。最新の時間から別の時間をお選びください。"
   },
   "pay": {
     "title": "{{amount}} のお支払い",

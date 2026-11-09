@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../../app/i18n'
 import { expectNoAxeViolations } from '../../test/axe'
 import { renderApp } from '../../test/renderApp'
@@ -94,7 +94,11 @@ describe('guest booking flow', () => {
     await fillBooking(user, /dining room/i)
     await user.click(screen.getByRole('button', { name: 'Book' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('That time was just taken. Please choose another.')
+    // Said at the times, which are fetched afresh, with focus there and the taken time cleared.
+    const timeGroup = await screen.findByRole('radiogroup', { name: 'Time' })
+    expect(timeGroup).toHaveAccessibleDescription('That time was just taken. Please choose another; the times below are up to date.')
+    await vi.waitFor(() => expect(timeGroup).toContainElement(document.activeElement as HTMLElement))
+    expect(within(timeGroup).getByRole('radio', { name: /^18:30/ })).not.toBeChecked()
   })
 
   it('names what is missing before asking the server, marks each field and moves focus to the first', async () => {

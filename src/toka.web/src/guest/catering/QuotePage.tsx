@@ -29,6 +29,11 @@ export function QuotePage({ token }: { token: string }) {
   const [confirmingCancel, setConfirmingCancel] = useState(false)
   const [guestsProblem, setGuestsProblem] = useState(false)
   const [sameCount, setSameCount] = useState(false)
+  // Whatever the guest does next, the notes and problems from what they did before go.
+  const startAction = () => {
+    for (const mutation of [accept, balance, change, cancel]) mutation.reset()
+    setSameCount(false)
+  }
   // Asking "cancel this event?" moves focus to the question, as the booking page does.
   useEffect(() => {
     if (confirmingCancel) document.getElementById('cancel-question')?.focus()
@@ -147,7 +152,7 @@ export function QuotePage({ token }: { token: string }) {
             <>
               <p className="text-muted">{t('quote.terms', { deposit: money(q.deposit), date: dueOn })}</p>
               {accept.isError && <FormAlert>{problemMessage(accept.error, t)}</FormAlert>}
-              <button type="button" disabled={accept.isPending} onClick={() => accept.mutate(v.number, { onSuccess: pay })} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:bg-rule disabled:text-muted">
+              <button type="button" disabled={accept.isPending} onClick={() => { startAction(); accept.mutate(v.number, { onSuccess: pay }) }} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:bg-rule disabled:text-muted">
                 {t('quote.accept', { amount: money(q.deposit) })}
               </button>
             </>
@@ -156,7 +161,7 @@ export function QuotePage({ token }: { token: string }) {
             <>
               <p className="text-muted">{t('quote.balanceDue', { amount: money(q.balance), date: dueOn })}</p>
               {balance.isError && <FormAlert>{problemMessage(balance.error, t)}</FormAlert>}
-              <button type="button" disabled={balance.isPending} onClick={() => balance.mutate(undefined, { onSuccess: pay })} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:bg-rule disabled:text-muted">
+              <button type="button" disabled={balance.isPending} onClick={() => { startAction(); balance.mutate(undefined, { onSuccess: pay }) }} className="rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:bg-rule disabled:text-muted">
                 {t('quote.payBalance', { amount: money(q.balance) })}
               </button>
             </>
@@ -183,6 +188,7 @@ export function QuotePage({ token }: { token: string }) {
                     return
                   }
                   setGuestsProblem(false)
+                  startAction()
                   if (wanted === q.guests) {
                     setSameCount(true)
                     return
@@ -209,8 +215,7 @@ export function QuotePage({ token }: { token: string }) {
                         value={guests ?? String(q.guests)}
                         onChange={(e) => {
                           setGuests(e.target.value)
-                          setSameCount(false)
-                          change.reset()
+                          startAction()
                         }}
                         aria-describedby={describedBy}
                         aria-invalid={bad || undefined}
@@ -233,10 +238,10 @@ export function QuotePage({ token }: { token: string }) {
             )}
             {q.canCancel && !confirmingCancel && (
               <button
+                id="open-quote-cancel"
                 type="button"
                 onClick={() => {
-                  change.reset()
-                  setSameCount(false)
+                  startAction()
                   setConfirmingCancel(true)
                 }}
                 className="py-3 underline underline-offset-4"
@@ -259,7 +264,14 @@ export function QuotePage({ token }: { token: string }) {
                   <button type="button" onClick={() => cancel.mutate(undefined, { onSuccess: () => setConfirmingCancel(false) })} disabled={cancel.isPending} className="rounded-sm bg-ink px-5 py-3 text-paper hover:opacity-90 disabled:opacity-60">
                     {t('quote.cancelYes')}
                   </button>
-                  <button type="button" onClick={() => setConfirmingCancel(false)} className="py-3 underline underline-offset-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmingCancel(false)
+                      requestAnimationFrame(() => document.getElementById('open-quote-cancel')?.focus())
+                    }}
+                    className="py-3 underline underline-offset-4"
+                  >
                     {t('quote.cancelNo')}
                   </button>
                 </div>

@@ -1,7 +1,9 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { CircleAlert } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ApiProblem } from '../../app/api'
 import { checkContact, focusFirstError, problemMessage, serverFieldErrors, type FieldErrors } from '../forms'
 import { Calendar, CalendarSkeleton } from '../../app/Calendar'
 import { formatMoney, todayIn } from '../../app/format'
@@ -48,15 +50,18 @@ export function BookPage() {
   }
 
   const form = useRef<HTMLFormElement>(null)
+  const queryClient = useQueryClient()
+  // The time chosen went to someone else while the guest was filling in the form.
+  const [taken, setTaken] = useState(false)
   // Errors appear once the guest has tried to book, then update as they type.
   const [tried, setTried] = useState(false)
   const check = (): FieldErrors => {
     const errors: FieldErrors = {}
     if (date === '') errors.date = t('form.date')
-    else if (time === '') errors.time = t('form.time')
+    else if (time === '') errors.time = taken ? t('book.timeTaken') : t('form.time')
     return { ...errors, ...checkContact(guest, t, { phone: false }) }
   }
-  const clientErrors = tried ? check() : {}
+  const clientErrors = tried || taken ? check() : {}
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -69,6 +74,15 @@ export function BookPage() {
     create.mutate(
       { area, date, time, partySize, guest, language, occasion, allergies: chosenAllergies, dietaryNotes, seatingPreference, notes: '' },
       {
+        onError: (error) => {
+          if (error instanceof ApiProblem && error.code === 'booking.capacity_taken') {
+            // Clear the time, fetch the times again and say so there, with focus on the times.
+            setTime('')
+            setTaken(true)
+            void queryClient.invalidateQueries({ queryKey: ['availability'] })
+            requestAnimationFrame(() => focusFirstError(form.current, { time: 'taken' }))
+          }
+        },
         onSuccess: (booking) => {
           if (booking.paymentId) {
             rememberPaymentFor(booking.paymentId, `/booking/${booking.manageToken}`)
@@ -204,7 +218,10 @@ export function BookPage() {
                       key={offer.time}
                       className="tabular relative inline-flex min-h-11 min-w-20 cursor-pointer flex-col items-center justify-center rounded-sm border border-rule px-3 py-1.5 has-checked:border-ink has-checked:bg-ink has-checked:text-paper has-disabled:cursor-not-allowed has-disabled:text-muted has-disabled:line-through has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[var(--shu)]"
                     >
-                      <input type="radio" name="time" value={offer.time} checked={time === offer.time} disabled={!offer.available} onChange={() => setTime(offer.time)} className="sr-only" />
+                      <input type="radio" name="time" value={offer.time} checked={time === offer.time} disabled={!offer.available} onChange={() => {
+                        setTime(offer.time)
+                        setTaken(false)
+                      }} className="sr-only" />
                       {offer.time}
                       {offer.seatsLeft !== null && offer.available && <span className="text-g-sm opacity-80">{t('book.seatsLeft', { count: offer.seatsLeft })}</span>}
                     </label>

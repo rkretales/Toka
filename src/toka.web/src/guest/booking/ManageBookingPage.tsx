@@ -136,10 +136,10 @@ export function ManageBookingPage({ token }: { token: string }) {
 
         {changeable.includes(b.status) && mode === 'view' && (
           <div className="mt-6 flex flex-wrap gap-4">
-            <button type="button" onClick={() => setMode('change')} className="rounded-sm border border-ink px-5 py-3 hover:bg-surface">
+            <button id="open-change" type="button" onClick={() => setMode('change')} className="rounded-sm border border-ink px-5 py-3 hover:bg-surface">
               {t('manage.change')}
             </button>
-            <button type="button" onClick={() => setMode('cancel')} className="py-3 text-muted underline underline-offset-4 hover:text-ink">
+            <button id="open-cancel" type="button" onClick={() => setMode('cancel')} className="py-3 text-muted underline underline-offset-4 hover:text-ink">
               {t('manage.cancel')}
             </button>
           </div>
@@ -157,7 +157,14 @@ export function ManageBookingPage({ token }: { token: string }) {
               <button type="button" onClick={() => cancel.mutate(undefined, { onSuccess: () => setMode('view') })} disabled={cancel.isPending} className="rounded-sm bg-ink px-5 py-3 text-paper hover:opacity-90 disabled:opacity-60">
                 {t('manage.cancelYes')}
               </button>
-              <button type="button" onClick={() => setMode('view')} className="py-3 underline underline-offset-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('view')
+                  requestAnimationFrame(() => document.getElementById('open-cancel')?.focus())
+                }}
+                className="py-3 underline underline-offset-4"
+              >
                 {t('manage.cancelNo')}
               </button>
             </div>
@@ -309,7 +316,14 @@ function ChangeForm({ token, booking, onDone, onChanged }: { token: string; book
         <button type="submit" disabled={change.isPending || time === ''} className="rounded-sm bg-shu px-5 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:bg-rule disabled:text-muted">
           {t('manage.save')}
         </button>
-        <button type="button" onClick={onDone} className="py-3 underline underline-offset-4">
+        <button
+          type="button"
+          onClick={() => {
+            onDone()
+            requestAnimationFrame(() => document.getElementById('open-change')?.focus())
+          }}
+          className="py-3 underline underline-offset-4"
+        >
           {t('manage.back')}
         </button>
       </div>

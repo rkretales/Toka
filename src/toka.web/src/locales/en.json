@@ -129,7 +129,8 @@
     "serviceTitle": {
       "Lunch": "Lunch",
       "Dinner": "Dinner"
-    }
+    },
+    "timeTaken": "That time was just taken. Please choose another; the times below are up to date."
   },
   "pay": {
     "title": "Pay {{amount}}",
