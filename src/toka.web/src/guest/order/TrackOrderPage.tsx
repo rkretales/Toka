@@ -39,7 +39,7 @@ export function TrackOrderPage({ token }: { token: string }) {
         </h1>
         {!finished && <p className="mt-2 text-muted">{t('order.trackIntro')}</p>}
         <p className="tabular mt-6">
-          {t('order.readyOn', { date: guestDate(o.date, i18n.language, 'short'), time: o.slotTime })}
+          {t('order.readyOn', { date: guestDate(o.date, i18n.language, 'long'), time: o.slotTime })}
         </p>
         <p className="mt-1 text-muted">{o.method === 'delivery' && o.address ? t('order.deliveryTo', { address: o.address }) : t('order.pickup')}</p>
       </div>

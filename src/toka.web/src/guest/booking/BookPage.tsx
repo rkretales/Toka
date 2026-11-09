@@ -219,9 +219,11 @@ export function BookPage() {
 
             {date !== '' && fullServices.length > 0 && (
               <div className="max-w-prose space-y-3 border-l-2 border-rule pl-4">
-                <p className="text-muted">{t('book.waitlistIntro')}</p>
+                {!waitlist.isSuccess && <p className="text-muted">{t('book.waitlistIntro')}</p>}
                 {waitlist.isSuccess ? (
-                  <p className="font-medium">{t('book.waitlisted')}</p>
+                  <p id="waitlisted" role="status" tabIndex={-1} className="font-medium outline-none">
+                    {t('book.waitlisted')}
+                  </p>
                 ) : (
                   <div className="flex flex-wrap gap-3">
                     {fullServices.map((service) => (
@@ -229,7 +231,7 @@ export function BookPage() {
                         key={service}
                         type="button"
                         disabled={guest.name.trim() === '' || guest.email.trim() === '' || waitlist.isPending}
-                        onClick={() => waitlist.mutate({ date, service, area, partySize, name: guest.name, email: guest.email, phone: guest.phone })}
+                        onClick={() => waitlist.mutate({ date, service, area, partySize, name: guest.name, email: guest.email, phone: guest.phone }, { onSuccess: () => requestAnimationFrame(() => document.getElementById('waitlisted')?.focus()) })}
                         className="rounded-sm border border-ink px-4 py-2 hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {t('book.waitlistJoin', { service: t(`book.service.${service}`) })}

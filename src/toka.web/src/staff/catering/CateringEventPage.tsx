@@ -36,9 +36,15 @@ function EventActions({ eventId, status }: { eventId: string; status: CateringSt
       {status === 'confirmed' && <p className="text-s-xs text-muted">Waiting for the balance before delivery.</p>}
       {cancellable.has(status) &&
         (confirmingCancel ? (
-          <button type="button" onClick={() => move.mutate('cancelled', { onSettled: () => setConfirmingCancel(false) })} className="h-8 rounded-sm border border-error px-2 text-s-xs text-error">
-            Cancel event (refund per the 14-day rule)
-          </button>
+          <span role="group" aria-label="Cancel this event?" className="inline-flex flex-wrap items-center gap-2">
+            <span className="font-medium">Cancel this event? The refund follows the 14-day rule.</span>
+            <button type="button" onClick={() => move.mutate('cancelled', { onSettled: () => setConfirmingCancel(false) })} className="h-8 rounded-sm border border-error px-2 text-s-xs text-error">
+              Yes, cancel
+            </button>
+            <button type="button" onClick={() => setConfirmingCancel(false)} className="h-8 rounded-sm px-2 text-s-xs underline">
+              Keep it
+            </button>
+          </span>
         ) : (
           <button type="button" onClick={() => setConfirmingCancel(true)} className="h-8 rounded-sm px-2 text-s-xs text-muted underline">
             Cancel event

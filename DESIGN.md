@@ -106,6 +106,7 @@ This file is the single source of truth for how Tōka looks. If CSS or component
     - *quiet* is text only, underlined.
   - Two overlays on the staff app, kept apart on purpose: a *side panel* edits one row of a long table and is not modal, so the table stays usable beside it (Menu, Costing); a *sheet* is a modal task that interrupts the list (the floor's phone booking, walk-in, waitlist and bill). Both slide in at the right edge, full width on a phone, close on Escape and give focus back to the button that opened them.
   - Long staff tables keep their header in view (sticky `thead`), right-align numbers that never wrap, and scroll sideways inside their frame when the screen is narrower than the table.
+  - The Kitchen Screen is the exception: each ticket's next step is a filled button, because the pass is read and tapped at arm's length mid-service and every ticket has exactly one next step; Reject stays quiet text.
   - Row actions in a staff table rank the same way: the likely next step is the one outlined button, the alternatives are quiet text (Arrived, then Seated and No-show). A screen never stacks a filled button on every row.
   - Every component has default, hover, active, focus-visible, disabled and loading states.
   - Labels always sit above fields, and validation messages appear inline below them.

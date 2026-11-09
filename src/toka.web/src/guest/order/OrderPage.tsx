@@ -213,7 +213,7 @@ export function OrderPage() {
 
         {/* From lg the basket stays in view beside the menu; taller than the window, it scrolls inside with the button pinned at its foot. */}
         <form ref={form} id="basket" onSubmit={placeOrder} noValidate aria-labelledby="basket-title" className="col-span-12 scroll-mt-6 space-y-6 lg:sticky lg:top-8 lg:col-span-5 lg:max-h-[calc(100dvh-4rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
-          <h2 id="basket-title" className="font-serif text-g-xl">
+          <h2 id="basket-title" tabIndex={-1} className="font-serif text-g-xl outline-none">
             {t('order.basket')}
           </h2>
           {items.length === 0 || !basket ? (
@@ -354,7 +354,15 @@ export function OrderPage() {
       {/* Below lg the basket sits under the whole menu: keep the total, and the way to it, in reach. */}
       {count > 0 && !basketInView && (
         <div className="fixed inset-x-0 bottom-0 z-10 border-t border-rule bg-paper/95 px-6 py-3 backdrop-blur-sm lg:hidden">
-          <a href="#basket" className="mx-auto flex max-w-6xl items-center justify-between gap-4 rounded-sm bg-shu px-4 py-3 text-shu-fg hover:opacity-90">
+          <a
+            href="#basket"
+            onClick={(event) => {
+              event.preventDefault()
+              const heading = document.getElementById('basket-title')
+              heading?.scrollIntoView?.({ block: 'start' })
+              heading?.focus({ preventScroll: true })
+            }}
+            className="mx-auto flex max-w-6xl items-center justify-between gap-4 rounded-sm bg-shu px-4 py-3 text-shu-fg hover:opacity-90">
             <span className="tabular">
               {t('order.items', { count })}
               {basket && ` · ${formatMoney(basket.total, language)}`}

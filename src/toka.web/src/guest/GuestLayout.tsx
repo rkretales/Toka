@@ -1,9 +1,10 @@
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
 import { Menu, X } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ThemeToggle } from '../app/ThemeToggle'
 import { useDisclosure } from '../app/useDisclosure'
+import { PageTitleContext } from './pageTitle'
 import { useDocumentTitle } from '../app/useDocumentTitle'
 
 const navItems = [
@@ -37,7 +38,8 @@ export function GuestLayout({ children }: { children?: ReactNode }) {
   const otherLanguage = i18n.language === 'ja' ? 'en' : 'ja'
   const { open, buttonProps } = useDisclosure('site-nav')
   const pathname = useRouterState({ select: (state) => state.location.pathname })
-  useDocumentTitle(`${pageTitle(pathname, children !== undefined, t)} · Tōka 灯花`)
+  const [ownTitle, setOwnTitle] = useState<string | null>(null)
+  useDocumentTitle(`${ownTitle ?? pageTitle(pathname, children !== undefined, t)} · Tōka 灯花`)
 
   return (
     <div data-region="guest" className="min-h-dvh bg-paper text-ink">
@@ -101,7 +103,7 @@ export function GuestLayout({ children }: { children?: ReactNode }) {
       </header>
 
       <main id="main" className="mx-auto max-w-6xl px-6 md:px-10">
-        {children ?? <Outlet />}
+        <PageTitleContext.Provider value={setOwnTitle}>{children ?? <Outlet />}</PageTitleContext.Provider>
       </main>
 
       <footer className="mx-auto mt-24 max-w-6xl px-6 text-g-sm text-muted md:px-10">

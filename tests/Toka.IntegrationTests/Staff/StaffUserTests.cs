@@ -94,6 +94,8 @@ public sealed partial class StaffUserTests(TokaApiFactory api) : IClassFixture<T
         change.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await change.Content.ReadFromJsonAsync<ProblemBody>(Ct))!.Code.ShouldBe("staff.demo_user");
         stranger.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        // A subdomain of an example domain is still an example address.
+        (await manager.PostAsJsonAsync("/api/staff/users", new { name = "Sub Domain", email = "sub.domain@test.example.com", role = "Host" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.Created);
     }
 
     [Fact]

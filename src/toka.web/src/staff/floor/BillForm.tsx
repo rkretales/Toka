@@ -141,7 +141,7 @@ export function BillForm({ booking, onClosed, onCancel }: { booking: FloorBookin
         )}
       </fieldset>
       {missing.length > 0 ? (
-        <FormAlert>{missing.length > 1 ? 'Add at least one dish, and choose how they paid.' : missing[0]}</FormAlert>
+        <FormAlert>{missing.length > 1 ? 'Add at least one dish, and choose how they paid.' : missing[0] === 'Choose how they paid.' ? 'Check the highlighted field.' : missing[0]}</FormAlert>
       ) : (
         close.isError && <FormAlert>{staffProblem(close.error, 'The bill could not be closed.')}</FormAlert>
       )}

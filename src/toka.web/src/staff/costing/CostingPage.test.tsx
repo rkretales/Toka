@@ -53,7 +53,7 @@ describe('costing screen', () => {
 
     const alertList = await screen.findByRole('list', { name: 'Margin alerts' })
     expect(within(alertList).getByText('Bream sashimi')).toBeInTheDocument()
-    expect(within(alertList).getByText('32.7% (target 30%)')).toBeInTheDocument()
+    expect(within(alertList).getByRole('listitem')).toHaveTextContent('32.7% · target 30% · +2.7 pts')
 
     const costs = screen.getByRole('table', { name: 'Dish costs' })
     const bream = within(costs).getByRole('row', { name: /Bream sashimi/ })

@@ -207,7 +207,11 @@ export function QuotePage({ token }: { token: string }) {
                         inputMode="numeric"
                         min={10}
                         value={guests ?? String(q.guests)}
-                        onChange={(e) => setGuests(e.target.value)}
+                        onChange={(e) => {
+                          setGuests(e.target.value)
+                          setSameCount(false)
+                          change.reset()
+                        }}
                         aria-describedby={describedBy}
                         aria-invalid={bad || undefined}
                         className={guestControl}
@@ -228,7 +232,15 @@ export function QuotePage({ token }: { token: string }) {
               </form>
             )}
             {q.canCancel && !confirmingCancel && (
-              <button type="button" onClick={() => setConfirmingCancel(true)} className="py-3 underline underline-offset-4">
+              <button
+                type="button"
+                onClick={() => {
+                  change.reset()
+                  setSameCount(false)
+                  setConfirmingCancel(true)
+                }}
+                className="py-3 underline underline-offset-4"
+              >
                 {t('quote.cancel')}
               </button>
             )}

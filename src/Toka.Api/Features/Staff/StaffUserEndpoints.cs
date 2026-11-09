@@ -78,7 +78,7 @@ public static partial class StaffUserEndpoints
         if (IsDemo(configuration) && !IsExampleAddress(address))
         {
             // The public demo must not become a way to send email to strangers.
-            return Problems.Validation("email", "In the demo, invitations go only to example addresses (example.com or .test).");
+            return Problems.Validation("email", "In the demo, invitations go only to example addresses: example.com, example.org, example.net or a .test address, or a subdomain of one.");
         }
 
         StaffUser? user = null;
@@ -289,7 +289,8 @@ public static partial class StaffUserEndpoints
     private static bool IsExampleAddress(string address)
     {
         var domain = address[(address.LastIndexOf('@') + 1)..].ToLowerInvariant();
-        return domain is "example.com" or "example.org" or "example.net" || domain.EndsWith(".test", StringComparison.Ordinal) || domain == "test";
+        string[] examples = ["example.com", "example.org", "example.net"];
+        return examples.Any(e => domain == e || domain.EndsWith($".{e}", StringComparison.Ordinal)) || domain.EndsWith(".test", StringComparison.Ordinal) || domain == "test";
     }
 
     private static IResult UnknownRole() => Problems.Validation("role", $"Use one of {string.Join(", ", StaffRoles.All)}.");

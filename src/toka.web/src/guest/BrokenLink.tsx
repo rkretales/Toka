@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { usePageTitle } from './pageTitle'
 import { useTranslation } from 'react-i18next'
 
 const next = {
@@ -13,6 +14,7 @@ const next = {
  */
 export function BrokenLink({ message, kind }: { message: string; kind: keyof typeof next }) {
   const { t } = useTranslation()
+  usePageTitle(t('notFound.linkTitle'))
   return (
     <section aria-labelledby="broken-link-title" className="border-t border-rule pt-12 md:pt-16">
       <h1 id="broken-link-title" className="font-serif text-g-2xl font-light">

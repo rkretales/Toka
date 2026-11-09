@@ -67,13 +67,17 @@ export function CostingPage() {
           ) : (
             <ul aria-labelledby="alerts-title" className="mt-2 divide-y divide-rule border-y border-rule">
               {alerts.data.map((alert) => (
-                <li key={alert.id} className="flex min-h-9 flex-wrap items-center gap-x-2 py-1">
-                  <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" className="text-warning" />
-                  <span className="font-medium">{alert.name.en}</span>
-                  {alert.kind === 'set-menu' && <span className="text-muted">set menu</span>}
-                  {/* Listed by how far over target; the overshoot is shown so the order reads. */}
-                  <span className="tabular ml-auto whitespace-nowrap">{`${percent(alert.foodCostPercent)} (target ${alert.targetFoodCostPercent}%)`}</span>
-                  <span className="tabular w-20 text-right font-medium whitespace-nowrap">{`+${(alert.foodCostPercent - alert.targetFoodCostPercent).toFixed(1)} pts`}</span>
+                // Listed by how far over target; the overshoot is shown so the order reads. Name above, figures below on a phone.
+                <li key={alert.id} className="grid grid-cols-[1rem_1fr] items-baseline gap-x-2 py-1.5 sm:grid-cols-[1rem_1fr_auto]">
+                  <TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" className="self-center text-warning" />
+                  <span>
+                    <span className="font-medium">{alert.name.en}</span>
+                    {alert.kind === 'set-menu' && <span className="text-muted"> · set menu</span>}
+                  </span>
+                  <span className="tabular col-start-2 whitespace-nowrap text-muted sm:col-start-3 sm:text-right">
+                    {`${percent(alert.foodCostPercent)} · target ${alert.targetFoodCostPercent}% · `}
+                    <span className="font-medium text-ink">{`+${(alert.foodCostPercent - alert.targetFoodCostPercent).toFixed(1)} pts`}</span>
+                  </span>
                 </li>
               ))}
             </ul>

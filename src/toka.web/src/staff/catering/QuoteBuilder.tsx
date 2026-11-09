@@ -68,7 +68,7 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
           <option value="">No package</option>
           {(packages.data ?? []).map((p) => (
             <option key={p.package.id} value={p.package.id}>
-              {p.package.name.en} · {formatMoney(p.package.pricePerGuest, 'en')} per guest
+              {p.package.name.en} · {formatMoney(p.package.pricePerGuest, 'en')}/guest
             </option>
           ))}
         </SelectField>
