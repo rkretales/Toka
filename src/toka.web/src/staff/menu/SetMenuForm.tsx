@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronRight, CircleAlert, Plus, Trash2 } from 'lucide-react'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { fieldErrorsOf } from '../../app/api'
@@ -252,7 +252,8 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone, onSaved }: Prop
                         )}
                       </select>
                       {problem?.dish && (
-                        <p id={dishErrorId} className="mt-1 text-s-xs text-error">
+                        <p id={dishErrorId} className="mt-1 flex items-start gap-1 text-s-xs text-error">
+                          <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" className="mt-px shrink-0" />
                           {problem.dish}
                         </p>
                       )}
@@ -318,7 +319,8 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone, onSaved }: Prop
           })}
         </ol>
         {coursesError && (
-          <p id={coursesErrorId} className="mt-1 text-s-xs text-error">
+          <p id={coursesErrorId} className="mt-1 flex items-start gap-1 text-s-xs text-error">
+            <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" className="mt-px shrink-0" />
             {coursesError}
           </p>
         )}

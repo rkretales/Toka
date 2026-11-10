@@ -31,7 +31,7 @@ export function MicroSeasonMasthead({ today }: { today: Date }) {
         {season.name}
       </p>
       <div className="col-span-9 md:col-span-6">
-        <p className="text-g-sm tracking-wide text-muted" aria-hidden="true">
+        <p className="text-g-sm tracking-wide text-muted [&:lang(ja)]:tracking-normal" aria-hidden="true">
           {t('home.seasonLabel')}
         </p>
         {i18n.language === 'ja' ? (

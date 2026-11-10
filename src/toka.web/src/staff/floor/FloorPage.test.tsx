@@ -165,7 +165,7 @@ describe('floor', () => {
     await user.click(await within(form).findByRole('button', { name: 'Add Sea bream' }))
     await user.click(within(form).getByRole('button', { name: 'Add Sea bream' }))
     await user.click(within(form).getByRole('radio', { name: 'Card' }))
-    await user.click(within(form).getByRole('button', { name: 'Close bill' }))
+    await user.click(within(form).getByRole('button', { name: 'Close bill · €48.00' }))
 
     await vi.waitFor(() => expect(billPost).toEqual({ lines: [{ dishId: 'd1', setMenuId: null, quantity: 2 }], paymentMethod: 'card' }))
     expect(await screen.findByRole('status')).toHaveTextContent('Bill closed: €48.00')

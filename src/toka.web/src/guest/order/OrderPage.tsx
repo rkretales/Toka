@@ -5,7 +5,7 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { ApiProblem } from '../../app/api'
 import { checkContact, focusFirstError, problemMessage, serverFieldErrors, type FieldErrors } from '../forms'
-import { formatMoney, nowIn, todayIn } from '../../app/format'
+import { formatMoney, todayIn } from '../../app/format'
 import { addDays, formatDate, weekdayOf } from '../../app/dates'
 import { useLocalized } from '../../app/useLocalized'
 import { rememberPaymentFor, useRestaurant } from '../booking/bookingApi'
@@ -38,16 +38,16 @@ function saveBasket(quantities: Record<string, number>) {
   }
 }
 
-/** Orders are taken Tuesday to Sunday from 17:00 for the same evening; Monday is closed. */
-const ordersOpenAt = '17:00'
+/**
+ * Orders are taken for the same evening (delivery and takeaway from 17:00), from midnight until the
+ * last slot, Tuesday to Sunday; Monday is closed.
+ */
 const closedWeekday = 0 // Monday, Monday-first
 
-/** When ordering next opens, in words: today, tomorrow, or the weekday. */
-function nextOpening(today: string, now: string, language: 'en' | 'ja', t: TFunction) {
-  let day = today
-  if (weekdayOf(day) === closedWeekday || now >= ordersOpenAt) day = addDays(day, 1)
+/** When ordering next opens, once it is closed for today, in words: tomorrow, or the weekday. */
+function nextOpening(today: string, language: 'en' | 'ja', t: TFunction) {
+  let day = addDays(today, 1)
   if (weekdayOf(day) === closedWeekday) day = addDays(day, 1)
-  if (day === today) return t('order.opens.today')
   if (day === addDays(today, 1)) return t('order.opens.tomorrow')
   return t('order.opens.on', { day: formatDate(day, language === 'ja' ? 'ja-JP' : 'en-IE', { weekday: 'long' }) })
 }
@@ -81,7 +81,12 @@ export function OrderPage() {
 
   const basket = quote.data
   // The server's price is for an earlier basket (or not here yet): the lines show at once, the total waits.
-  const pricing = items.length > 0 && (!basket || quote.isPlaceholderData)
+  const priceFailed = items.length > 0 && quote.isError
+  const pricing = items.length > 0 && !priceFailed && (!basket || quote.isPlaceholderData)
+  // Priced for this very basket: only then is a total shown, or an order sent.
+  const priced = basket && !pricing && !priceFailed ? basket : undefined
+  // A time that filled while the guest was choosing is said at the time, where focus goes.
+  const slotFull = submit.error instanceof ApiProblem && submit.error.code === 'order.slot_full'
   // The basket's lines come from what the guest chose, named as the menu above names them; each line's
   // amount is the server's once it has priced this basket, and the menu price until then.
   const dishes = (menu.data?.sections ?? []).flatMap((section) => section.dishes)
@@ -97,6 +102,17 @@ export function OrderPage() {
   const [tried, setTried] = useState(false)
   const count = items.reduce((sum, item) => sum + item.quantity, 0)
   const basketInView = useInView('basket')
+  const bar = useRef<HTMLDivElement>(null)
+  const barShown = count > 0 && !basketInView
+  useEffect(() => {
+    if (!barShown) return
+    const root = document.documentElement
+    const before = root.style.scrollPaddingBottom
+    root.style.scrollPaddingBottom = `${(bar.current?.getBoundingClientRect().height ?? 80) + 16}px`
+    return () => {
+      root.style.scrollPaddingBottom = before
+    }
+  }, [barShown])
   const available = (slots.data ?? []).filter((s) => s.available)
   const changed = submit.error instanceof ApiProblem && submit.error.code === 'order.basket_changed' ? (submit.error.extensions.basket as PricedBasket | undefined) : undefined
   // Problems about the address wait until the guest has finished the postcode (left the field, or tried to order),
@@ -135,13 +151,17 @@ export function OrderPage() {
       return
     }
     // Sent only against the price of this very basket, never one still being worked out.
-    if (!basket || pricing || blocking.length > 0 || addressProblem || closed) return
+    if (priceFailed) {
+      document.getElementById('price-failed')?.focus()
+      return
+    }
+    if (!priced || submit.isPending || blocking.length > 0 || addressProblem || closed) return
     const order = {
       method,
       date,
       slot,
       items,
-      expectedTotal: basket.total.amount,
+      expectedTotal: priced.total.amount,
       guest,
       street: address.street,
       postcode: address.postcode,
@@ -161,7 +181,16 @@ export function OrderPage() {
             void navigate({ to: '/pay/$paymentId', params: { paymentId: placed.paymentId } })
           }
         },
-        onError: () => void quote.refetch(),
+        onError: (error) => {
+          void quote.refetch()
+          // Focus goes to what went wrong: the time when it filled, a field the server named, or the message.
+          requestAnimationFrame(() => {
+            const fields = serverFieldErrors(error, t)
+            if (error instanceof ApiProblem && error.code === 'order.slot_full') document.querySelector<HTMLElement>('[data-order-slot]')?.focus()
+            else if (Object.keys(fields).length > 0) focusFirstError(form.current, fields)
+            else document.getElementById('order-problem')?.focus()
+          })
+        },
       },
     )
   }
@@ -180,7 +209,7 @@ export function OrderPage() {
             <h2 id="closed-title" className="font-serif text-g-lg">
               {t('order.closedTitle')}
             </h2>
-            <p className="mt-1 max-w-prose text-muted">{t('order.closedBody', { when: restaurant.data ? nextOpening(date, nowIn(restaurant.data.timeZone), language, t) : '' })}</p>
+            <p className="mt-1 max-w-prose text-muted">{t('order.closedBody', { when: date ? nextOpening(date, language, t) : '' })}</p>
           </div>
         </section>
       )}
@@ -249,9 +278,20 @@ export function OrderPage() {
               </div>
               <div className="flex justify-between py-2 font-medium">
                 <dt>{method === 'delivery' && !postcodeKnown ? t('order.totalBeforeDelivery') : t('order.total')}</dt>
-                <dd data-total aria-live="polite">{pricing || !basket ? pendingTotal : formatMoney(basket.total, language)}</dd>
+                <dd data-total aria-live="polite">{priced ? formatMoney(priced.total, language) : priceFailed ? '—' : pendingTotal}</dd>
               </div>
             </dl>
+          )}
+          {priceFailed && (
+            <p id="price-failed" role="alert" tabIndex={-1} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-error outline-none">
+              <span className="inline-flex items-start gap-1.5">
+                <CircleAlert size={16} strokeWidth={1.5} aria-hidden="true" className="mt-1 shrink-0" />
+                {t('order.priceFailed')}
+              </span>
+              <button type="button" onClick={() => void quote.refetch()} className="py-2 text-ink underline underline-offset-4">
+                {t('order.retry')}
+              </button>
+            </p>
           )}
 
           <fieldset>
@@ -292,14 +332,25 @@ export function OrderPage() {
           )}
           {basket?.minimumOrder && <p className="text-g-sm text-muted">{t('order.minimum', { amount: formatMoney(basket.minimumOrder, language) })}</p>}
 
-          <GuestField label={method === 'delivery' ? t('order.deliveredAround') : t('order.readyAt')}>
-            {(id) =>
+          <GuestField label={method === 'delivery' ? t('order.deliveredAround') : t('order.readyAt')} error={slotFull ? (problemMessage(submit.error, t) ?? undefined) : undefined}>
+            {(id, describedBy, bad) =>
               closed ? (
                 <p id={id} className="mt-1 text-muted">
                   {t('order.closedTitle')}
                 </p>
               ) : (
-                <select id={id} value={slot} onChange={(e) => setSlot(e.target.value)} className={guestControl}>
+                <select
+                  id={id}
+                  data-order-slot
+                  value={slot}
+                  onChange={(e) => {
+                    setSlot(e.target.value)
+                    if (slotFull) submit.reset()
+                  }}
+                  aria-describedby={describedBy}
+                  aria-invalid={bad || undefined}
+                  className={guestControl}
+                >
                   <option value="asap">{t('order.asap')}</option>
                   {available.map((s) => (
                     <option key={s.time} value={s.time}>
@@ -343,28 +394,37 @@ export function OrderPage() {
             {Object.keys(clientErrors).length > 0 ? (
               <FormAlert>{t('form.check')}</FormAlert>
             ) : (
-              (blocking.length > 0 || submit.isError) && (
-                <div role="alert" className="space-y-1 text-error">
+              (blocking.length > 0 || (submit.isError && !slotFull)) && (
+                <div id="order-problem" role="alert" tabIndex={-1} className="space-y-1 text-error outline-none">
                   {blocking.map((p) => (
                     <p key={`${p.code}${p.dishId ?? ''}`}>{basketProblem(p)}</p>
                   ))}
-                  {submit.isError && <p>{problemMessage(submit.error, t)}</p>}
+                  {submit.isError && !slotFull && <p>{problemMessage(submit.error, t)}</p>}
                   {changed && <p>{t('order.changed', { amount: money(changed.total.amount) })}</p>}
                 </div>
               )
             )}
-            <button type="submit" disabled={submit.isPending || closed} aria-describedby={closed ? 'closed-title' : undefined} className="w-full rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:bg-rule disabled:text-muted">
-              {closed && restaurant.data
-                ? t('order.opensAt', { when: nextOpening(date, nowIn(restaurant.data.timeZone), language, t) })
-                : t('order.submit', { amount: basket ? formatMoney(basket.total, language) : money(0) })}
+            {/* Busy, not disabled, while sending, so focus stays here until it moves to what went wrong. */}
+            <button
+              type="submit"
+              disabled={closed}
+              aria-disabled={submit.isPending || undefined}
+              aria-describedby={closed ? 'closed-title' : undefined}
+              className="w-full rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:bg-rule disabled:text-muted aria-disabled:opacity-60"
+            >
+              {closed
+                ? t('order.opensAt', { when: nextOpening(date, language, t) })
+                : priced
+                  ? t('order.submit', { amount: formatMoney(priced.total, language) })
+                  : t('order.submitNoTotal')}
             </button>
           </div>
         </form>
       </div>
 
       {/* Below lg the basket sits under the whole menu: keep the total, and the way to it, in reach. */}
-      {count > 0 && !basketInView && (
-        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-rule bg-paper/95 px-6 py-3 backdrop-blur-sm lg:hidden">
+      {barShown && (
+        <div ref={bar} className="fixed inset-x-0 bottom-0 z-10 border-t border-rule bg-paper/95 px-6 py-3 backdrop-blur-sm lg:hidden">
           <a
             href="#basket"
             onClick={(event) => {
@@ -376,7 +436,7 @@ export function OrderPage() {
             className="mx-auto flex max-w-6xl items-center justify-between gap-4 rounded-sm bg-shu px-4 py-3 text-shu-fg hover:opacity-90">
             <span className="tabular">
               {t('order.items', { count })}
-              {basket && !pricing && ` · ${formatMoney(basket.total, language)}`}
+              {priced && ` · ${formatMoney(priced.total, language)}`}
             </span>
             <span className="font-medium">{t('order.review')}</span>
           </a>

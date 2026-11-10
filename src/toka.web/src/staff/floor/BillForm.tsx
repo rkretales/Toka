@@ -87,7 +87,8 @@ export function BillForm({ booking, onClosed, onCancel }: { booking: FloorBookin
         }}
       />
       {menu.isPending && <p className="text-muted">Loading the menu…</p>}
-      <div className="max-h-[55dvh] overflow-y-auto border-y border-rule">
+      {/* scroll-pt: a dish tabbed to (either way) scrolls clear of its section's stuck heading. */}
+      <div className="max-h-[55dvh] scroll-pt-11 overflow-y-auto border-y border-rule">
         {shown.map((group) => {
           const headingId = `${titleId}-${group.id}`
           return (
@@ -147,8 +148,8 @@ export function BillForm({ booking, onClosed, onCancel }: { booking: FloorBookin
         close.isError && <FormAlert>{staffProblem(close.error, 'The bill could not be closed.')}</FormAlert>
       )}
       <PanelFoot>
-        <button type="submit" disabled={close.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-50">
-          Close bill
+        <button type="submit" disabled={close.isPending} className="tabular h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-50">
+          Close bill · {formatMoney({ amount: total, currency }, 'en')}
         </button>
         <button type="button" onClick={onCancel} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
           Cancel

@@ -80,6 +80,61 @@ describe('online ordering', () => {
     expect(within(basketForm).queryByText('Working out the total…')).not.toBeInTheDocument()
   })
 
+  it('says when the total could not be worked out, offers to try again, and goes there on ordering', async () => {
+    let failing = true
+    server.use(
+      http.post('/api/baskets/quote', () => (failing ? HttpResponse.json({ title: 'Service Unavailable', status: 503 }, { status: 503 }) : HttpResponse.json(basket(52)))),
+    )
+    const user = userEvent.setup()
+    await renderApp('/order')
+
+    await fillOrder(user)
+    const basketForm = screen.getByRole('form', { name: 'Your order' })
+    const problem = await within(basketForm).findByText('We could not work out the total.')
+    expect(within(basketForm).queryByText('Working out the total…')).not.toBeInTheDocument()
+    // No price is offered until there is one.
+    const order = within(basketForm).getByRole('button', { name: 'Order and pay' })
+    await user.click(order)
+    await vi.waitFor(() => expect(problem.closest('[tabindex="-1"]')).toHaveFocus())
+
+    failing = false
+    await user.click(within(basketForm).getByRole('button', { name: 'Try again' }))
+    expect(await within(basketForm).findByText('€52.00', { selector: '[data-total]' })).toBeInTheDocument()
+    expect(within(basketForm).getByRole('button', { name: 'Order and pay €52.00' })).toBeInTheDocument()
+  })
+
+  it('puts focus on what went wrong when an order is refused', async () => {
+    server.use(http.post('/api/orders', () => HttpResponse.json({ title: 'Service Unavailable', status: 503 }, { status: 503 })))
+    const user = userEvent.setup()
+    await renderApp('/order')
+
+    await fillOrder(user)
+    await screen.findByText('€52.00', { selector: '[data-total]' })
+    await user.click(screen.getByRole('button', { name: 'Order and pay €52.00' }))
+
+    const alert = await screen.findByRole('alert')
+    await vi.waitFor(() => expect(alert).toHaveFocus())
+  })
+
+  it('says a time that filled meanwhile at the time, with focus there', async () => {
+    server.use(
+      http.post('/api/orders', () =>
+        HttpResponse.json({ status: 409, code: 'order.slot_full', title: 'That time is full. Please choose another.' }, { status: 409, headers: { 'Content-Type': 'application/problem+json' } }),
+      ),
+    )
+    const user = userEvent.setup()
+    await renderApp('/order')
+
+    await fillOrder(user)
+    await screen.findByText('€52.00', { selector: '[data-total]' })
+    await user.click(screen.getByRole('button', { name: 'Order and pay €52.00' }))
+
+    const readyAt = screen.getByLabelText('Ready at')
+    await vi.waitFor(() => expect(readyAt).toHaveFocus())
+    expect(readyAt).toHaveAttribute('aria-invalid', 'true')
+    expect(readyAt).toHaveAccessibleDescription(/That time is now full/)
+  })
+
   it('keeps the running total in reach while the guest is still choosing', async () => {
     const user = userEvent.setup()
     await renderApp('/order')
@@ -142,12 +197,12 @@ describe('online ordering', () => {
       await renderApp('/order')
 
       const closed = await screen.findByRole('region', { name: 'We are not taking orders right now' })
-      expect(closed).toHaveTextContent('Orders open tomorrow from 17:00')
+      expect(closed).toHaveTextContent('You can order tomorrow, for that evening')
       await user.click(screen.getByRole('button', { name: 'Add Salmon and roe bento' }))
       expect(await screen.findByText('€52.00', { selector: '[data-total]' })).toBeInTheDocument()
       // The button says when ordering opens rather than offering to pay now.
-      expect(screen.getByRole('button', { name: 'Ordering opens tomorrow at 17:00' })).toBeDisabled()
-      expect(screen.getByRole('button', { name: 'Ordering opens tomorrow at 17:00' })).toHaveAccessibleDescription(/We are not taking orders right now/)
+      expect(screen.getByRole('button', { name: 'Ordering opens tomorrow' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Ordering opens tomorrow' })).toHaveAccessibleDescription(/We are not taking orders right now/)
     } finally {
       vi.useRealTimers()
     }

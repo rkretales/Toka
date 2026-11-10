@@ -185,19 +185,23 @@
   }
 
   /*
-   * Staff fields focused for an error scroll into view with their label above them, and clear of a
-   * side panel's or sheet's stuck bars (its close bar, a sheet's stuck heading, the Save bar).
+   * Whatever is focused in a side panel or sheet (a field, Add course, Find a dish), by Tab or after
+   * an error, scrolls clear of its stuck bars: the close bar and a sheet's stuck heading above, the
+   * Save bar below. A field also brings its label into view above it.
    */
+  [data-side-panel] {
+    scroll-padding-top: 3rem;
+    scroll-padding-bottom: 4rem;
+  }
+  dialog {
+    scroll-padding-top: 5rem;
+    scroll-padding-bottom: 4rem;
+  }
   #staff-main :is(input, select, textarea) {
     scroll-margin-top: 2.5rem;
   }
-  [data-side-panel] :is(input, select, textarea) {
-    scroll-margin-top: 4.5rem;
-    scroll-margin-bottom: 4.5rem;
-  }
-  dialog :is(input, select, textarea) {
-    scroll-margin-top: 6.5rem;
-    scroll-margin-bottom: 4.5rem;
+  :is([data-side-panel], dialog) :is(input, select, textarea) {
+    scroll-margin-top: 1.5rem;
   }
 
   /* Headings break where a reader would: balanced lines, and in Japanese at phrase boundaries. */
@@ -406,4 +410,18 @@ html:lang(ja) .text-g-2xl {
   html:lang(ja) .text-g-xl {
     font-size: min(1.889rem, 2.8vw);
   }
+}
+
+/*
+ * Inside a staff table frame each cell draws its own row rule (separate borders, no spacing), so a
+ * held (sticky) cell carries its 1px rule with it as the table scrolls, instead of covering the row's
+ * collapsed border or doubling it.
+ */
+[data-table-frame] table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+[data-table-frame] tr.border-b > :is(td, th),
+[data-table-frame] thead.border-b > tr > th {
+  border-bottom: 1px solid var(--rule);
 }

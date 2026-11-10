@@ -82,7 +82,7 @@ describe('bill form', () => {
     expect(within(form).getByLabelText('Yuzu sorbet quantity')).toHaveTextContent('1')
     expect(within(form).getByText('€32.00')).toBeInTheDocument()
 
-    await user.click(within(form).getByRole('button', { name: 'Close bill' }))
+    await user.click(within(form).getByRole('button', { name: /^Close bill · €/ }))
     await vi.waitFor(() =>
       expect(billPosts).toEqual([
         {
@@ -102,7 +102,7 @@ describe('bill form', () => {
     const form = screen.getByRole('form', { name: 'Bill: Jan de Vries' })
     await within(form).findByRole('button', { name: 'Add Sea bream' })
 
-    await user.click(within(form).getByRole('button', { name: 'Close bill' }))
+    await user.click(within(form).getByRole('button', { name: /^Close bill · €/ }))
 
     expect(within(form).getByRole('alert')).toHaveTextContent('Add at least one dish, and choose how they paid.')
     expect(within(form).getByLabelText('Find a dish')).toHaveFocus()

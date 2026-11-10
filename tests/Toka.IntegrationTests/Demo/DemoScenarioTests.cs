@@ -84,6 +84,22 @@ public sealed class DemoScenarioTests(TokaApiFactory api) : IClassFixture<TokaAp
     }
 
     [Fact]
+    public async Task An_unpaid_order_is_held_no_later_than_its_own_slot()
+    {
+        var demo = await ScenarioApiAsync();
+        var manager = await demo.CreateStaffClientAsync(StaffRole.Manager);
+        var scenarios = (await (await manager.PostAsync("/api/staff/demo/scenarios/reset", null, Ct)).Content.ReadFromJsonAsync<List<ScenarioBody>>(Ct))!;
+        var awaiting = scenarios.Single(s => s.Group == "Orders" && s.Title.StartsWith("Awaiting payment", StringComparison.Ordinal));
+
+        await using var scope = demo.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TokaDbContext>();
+        var order = await db.Orders.SingleAsync(o => o.Reference == awaiting.Reference, Ct);
+
+        order.PaymentDueBy.ShouldNotBeNull();
+        order.PaymentDueBy.Value.ShouldBeLessThanOrEqualTo(order.SlotStartsAt);
+    }
+
+    [Fact]
     public async Task Two_resets_at_once_both_succeed()
     {
         var demo = await ScenarioApiAsync();

@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiProblem } from '../../app/api'
+import { addDays } from '../../app/dates'
 import { formatMoney, guestDate, todayIn } from '../../app/format'
 import { problemMessage } from '../forms'
 import { managedKey, markJustBooked, useRestaurant, type PaymentView } from './bookingApi'
@@ -161,7 +162,8 @@ function Summary({ payment, showRefund, showHold }: { payment: PaymentView; show
   const holdTime = (instant: string, zone: string) => {
     const time = clockOf(instant)
     const day = dayOf(instant)
-    return day === todayIn(zone) ? time : t('pay.holdDay', { time, day: guestDate(day, i18n.language, 'short') })
+    if (time === '00:00') return untilWhen(instant)
+    return day === todayIn(zone) ? time : untilWhen(instant)
   }
   const locale = japanese ? 'ja-JP' : 'en-IE'
   // Instants from the server, read on the restaurant's clock wherever the guest is.
@@ -169,6 +171,14 @@ function Summary({ payment, showRefund, showHold }: { payment: PaymentView; show
   const clockOf = (instant: string) => at(instant, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   // The restaurant's calendar day of an instant, so the date is written as every guest date is ("Tue 7 Sep").
   const dayOf = (instant: string) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(instant))
+  // A time with its day: "18:00 on Tue 7 Sep". Midnight is the end of the day before ("the end of
+  // Tue 10 Nov" / 11月10日(火) 24:00), never a bare "00:00" that reads as the start of the next.
+  const untilWhen = (instant: string) => {
+    const time = clockOf(instant)
+    const day = dayOf(instant)
+    if (time === '00:00') return t('pay.endOfDay', { day: guestDate(addDays(day, -1), i18n.language, 'short') })
+    return t('pay.holdDay', { time, day: guestDate(day, i18n.language, 'short') })
+  }
   const hold = showHold && what.payBy && timeZone && (payment.purpose === 'booking-deposit' || payment.purpose === 'order') && (
     <p className="mt-3 font-medium">{t(`pay.holdUntil.${payment.purpose}`, { time: holdTime(what.payBy, timeZone) })}</p>
   )
@@ -184,7 +194,7 @@ function Summary({ payment, showRefund, showHold }: { payment: PaymentView; show
             {!what.refundableUntil
               ? t('pay.refundRule')
               : new Date(what.refundableUntil).getTime() > openedAt
-                ? t('pay.refundUntil', { when: t('pay.holdDay', { time: clockOf(what.refundableUntil), day: guestDate(dayOf(what.refundableUntil), i18n.language, 'short') }) })
+                ? t('pay.refundUntil', { when: untilWhen(what.refundableUntil) })
                 : t('pay.noRefund')}
           </p>
           )}

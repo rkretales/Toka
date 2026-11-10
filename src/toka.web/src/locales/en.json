@@ -185,7 +185,8 @@
       "booking-deposit": "Your table is held until {{time}}. Pay by then to confirm it.",
       "order": "Your order is held until {{time}}. Pay by then to send it to the kitchen."
     },
-    "holdDay": "{{time}} on {{day}}"
+    "holdDay": "{{time}} on {{day}}",
+    "endOfDay": "the end of {{day}}"
   },
   "manage": {
     "title": "Your booking",
@@ -241,6 +242,8 @@
     "basket": "Your order",
     "empty": "Nothing yet. Add something from the menu.",
     "pricing": "Working out the total…",
+    "priceFailed": "We could not work out the total.",
+    "retry": "Try again",
     "method": "How",
     "delivery": "Delivery",
     "takeaway": "Takeaway",
@@ -263,6 +266,7 @@
     "notes": "Notes for the kitchen",
     "age": "I am 18 or over. The order includes alcohol; ID is checked on hand-over.",
     "submit": "Order and pay {{amount}}",
+    "submitNoTotal": "Order and pay",
     "changed": "New total: {{amount}}. Check your order and confirm again.",
     "trackTitle": "Order {{reference}}",
     "trackIntro": "This page updates by itself.",
@@ -283,7 +287,7 @@
     "items_other": "{{count}} items",
     "review": "Review order",
     "closedTitle": "We are not taking orders right now",
-    "closedBody": "Orders open {{when}} from 17:00, for that evening. You can fill your basket now and order then.",
+    "closedBody": "You can order {{when}}, for that evening: delivery and takeaway run from 17:00. Fill your basket now and order then.",
     "opens": {
       "today": "today",
       "tomorrow": "tomorrow",
@@ -295,7 +299,7 @@
     "pickup": "Takeaway, collected from Tōka, Lantern Lane 1",
     "now": "now",
     "totalBeforeDelivery": "Total before delivery",
-    "opensAt": "Ordering opens {{when}} at 17:00",
+    "opensAt": "Ordering opens {{when}}",
     "readyOn": "For {{date}}, {{time}}",
     "rejectedNote": "The kitchen could not take this order and it has been refunded in full. We are sorry.",
     "orderAgain": "Order again"

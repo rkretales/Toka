@@ -109,7 +109,7 @@ export function KitchenScreen() {
                         {late > 0 && (
                           <p className="flex items-center gap-1 text-s-xs font-semibold whitespace-nowrap text-error">
                             <AlarmClock size={14} strokeWidth={1.5} aria-hidden="true" />
-                            {`${lateness(late)} late`}
+                            {`Late ${lateness(late)}`}
                           </p>
                         )}
                       </header>

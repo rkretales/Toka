@@ -39,7 +39,7 @@ public sealed class DemoScenarios(TokaDbContext db, RestaurantClock clock, Resta
 
     /// <summary>
     /// A held deposit or order payment waits this long instead of the real 10–15 minutes, so the
-    /// "awaiting payment" scenarios can still be tried later in the day.
+    /// "awaiting payment" scenarios can still be tried later in the day (an order's, no later than its slot).
     /// </summary>
     private static readonly TimeSpan HeldPaymentFor = TimeSpan.FromDays(1);
     private const string EmailDomain = "test.example.com";
@@ -376,7 +376,9 @@ public sealed class DemoScenarios(TokaDbContext db, RestaurantClock clock, Resta
             if (status == OrderStatus.PendingPayment)
             {
                 order.PaymentId = AddPayment(PaymentPurpose.Order, order.Id, order.Gross, $"Order {order.Reference}").Id;
-                order.PaymentDueBy = now + HeldPaymentFor;
+                // Held long enough to try the pay page later in the day, but never past the order's own slot.
+                var heldUntil = now + HeldPaymentFor;
+                order.PaymentDueBy = order.SlotStartsAt < heldUntil ? order.SlotStartsAt : heldUntil;
             }
             else
             {

@@ -17,6 +17,14 @@ describe('pay page opened from an email', () => {
   // Today is Tuesday 3 November, so a hold that ends today shows only its time.
   beforeEach(() => pinToday())
 
+  it('writes a hold that ends at midnight as the end of the day before, not 00:00', async () => {
+    // Midnight in Amsterdam at the start of Wednesday 4 November.
+    server.use(http.get('/api/payments/p1', () => HttpResponse.json({ ...payment('pending'), for: { ...forBooking, payBy: '2026-11-03T23:00:00Z' } })))
+    await renderApp('/pay/p1')
+
+    expect(await screen.findByText('Your table is held until the end of Tue 3 Nov. Pay by then to confirm it.')).toBeInTheDocument()
+  })
+
   it('writes the refund deadline as the hold is written: the time, then the day', async () => {
     server.use(http.get('/api/payments/p1', () => HttpResponse.json({ ...payment('pending'), for: { ...forBooking, refundableUntil: '2027-09-07T16:00:00Z' } })))
     await renderApp('/pay/p1')

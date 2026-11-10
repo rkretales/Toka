@@ -243,6 +243,10 @@ function ChangeForm({ token, booking, onDone, onChanged }: { token: string; book
   const money = (amount: number) => formatMoney({ amount, currency: booking.depositPaid.currency }, i18n.language)
 
   const [nothing, setNothing] = useState(false)
+  // Said under the buttons, and scrolled into view there with the button still above it.
+  useEffect(() => {
+    if (nothing) document.getElementById('nothing-changed')?.scrollIntoView?.({ block: 'nearest' })
+  }, [nothing])
   const submit = (event: FormEvent) => {
     event.preventDefault()
     // Saving what is already booked would only say "changed"; it says so instead and sends nothing.
@@ -337,7 +341,11 @@ function ChangeForm({ token, booking, onDone, onChanged }: { token: string; book
         </button>
       </div>
       {/* Under the buttons, so the message never pushes the button just pressed out of view. */}
-      {nothing && !change.isError && <p role="status">{t('manage.nothingChanged')}</p>}
+      {nothing && !change.isError && (
+        <p id="nothing-changed" role="status">
+          {t('manage.nothingChanged')}
+        </p>
+      )}
     </form>
   )
 }

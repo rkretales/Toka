@@ -62,7 +62,7 @@ describe('kitchen screen', () => {
     try {
       await renderApp('/staff/kitchen')
 
-      expect(await screen.findByRole('article', { name: 'TO-LATE' })).toHaveTextContent('12 min late')
+      expect(await screen.findByRole('article', { name: 'TO-LATE' })).toHaveTextContent('Late 12 min')
       expect(screen.getByRole('article', { name: 'TO-SOON' })).not.toHaveTextContent('late')
       expect(screen.getByRole('article', { name: 'TO-DONE' })).not.toHaveTextContent('late')
     } finally {
