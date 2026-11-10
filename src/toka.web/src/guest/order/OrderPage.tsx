@@ -81,7 +81,23 @@ export function OrderPage() {
 
   const basket = quote.data
   // The server's price is for an earlier basket (or not here yet): the lines show at once, the total waits.
-  const priceFailed = items.length > 0 && quote.isError
+  // Try again keeps the message (and its button, now busy) on the page while it works, so focus has
+  // somewhere to stay; then focus goes on to the total, or back to Try again if it failed again.
+  const [retrying, setRetrying] = useState(false)
+  // A new object each time, so each retry's outcome moves focus once it is drawn.
+  const [retried, setRetried] = useState<{ priced: boolean } | null>(null)
+  useEffect(() => {
+    if (retried) document.getElementById(retried.priced ? 'order-total' : 'price-retry')?.focus()
+  }, [retried])
+  const retry = () => {
+    if (retrying) return
+    setRetrying(true)
+    void quote.refetch().then((result) => {
+      setRetrying(false)
+      setRetried({ priced: !result.isError })
+    })
+  }
+  const priceFailed = items.length > 0 && (quote.isError || retrying)
   const pricing = items.length > 0 && !priceFailed && (!basket || quote.isPlaceholderData)
   // Priced for this very basket: only then is a total shown, or an order sent.
   const priced = basket && !pricing && !priceFailed ? basket : undefined
@@ -142,6 +158,17 @@ export function OrderPage() {
 
   const basketProblem = (p: { code: string; message: string }) => (language === 'en' || !i18n.exists(`problem.${p.code}`) ? p.message : t(`problem.${p.code}`))
 
+  // A refused order: focus goes to what went wrong, once it is drawn: the time when it filled, a field
+  // the server named, or the message.
+  useEffect(() => {
+    const error = submit.error
+    if (!error) return
+    const fields = serverFieldErrors(error, t)
+    if (error instanceof ApiProblem && error.code === 'order.slot_full') document.querySelector<HTMLElement>('[data-order-slot]')?.focus()
+    else if (Object.keys(fields).length > 0) focusFirstError(form.current, fields)
+    else document.getElementById('order-problem')?.focus()
+  }, [submit.error, t])
+
   const placeOrder = (event: FormEvent) => {
     event.preventDefault()
     setTried(true)
@@ -181,16 +208,7 @@ export function OrderPage() {
             void navigate({ to: '/pay/$paymentId', params: { paymentId: placed.paymentId } })
           }
         },
-        onError: (error) => {
-          void quote.refetch()
-          // Focus goes to what went wrong: the time when it filled, a field the server named, or the message.
-          requestAnimationFrame(() => {
-            const fields = serverFieldErrors(error, t)
-            if (error instanceof ApiProblem && error.code === 'order.slot_full') document.querySelector<HTMLElement>('[data-order-slot]')?.focus()
-            else if (Object.keys(fields).length > 0) focusFirstError(form.current, fields)
-            else document.getElementById('order-problem')?.focus()
-          })
-        },
+        onError: () => void quote.refetch(),
       },
     )
   }
@@ -252,7 +270,7 @@ export function OrderPage() {
         </section>
 
         {/* From lg the basket stays in view beside the menu; taller than the window, it scrolls inside with the button pinned at its foot. */}
-        <form ref={form} id="basket" onSubmit={placeOrder} noValidate aria-labelledby="basket-title" className="col-span-12 scroll-mt-6 space-y-6 lg:sticky lg:top-8 lg:col-span-5 lg:max-h-[calc(100dvh-4rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
+        <form ref={form} id="basket" onSubmit={placeOrder} noValidate aria-labelledby="basket-title" className="col-span-12 scroll-mt-6 space-y-6 lg:sticky lg:top-8 lg:col-span-5 lg:max-h-[calc(100dvh-4rem)] lg:scroll-pb-36 lg:self-start lg:overflow-y-auto lg:pr-1">
           <h2 id="basket-title" tabIndex={-1} className="font-serif text-g-xl outline-none">
             {t('order.basket')}
           </h2>
@@ -276,7 +294,7 @@ export function OrderPage() {
                 <dt>{t('order.deliveryFee')}</dt>
                 <dd>{method !== 'delivery' ? '—' : !postcodeKnown ? t('order.feeByPostcode') : pricing || !basket ? '…' : basket.deliveryFee.amount === 0 ? t('order.free') : formatMoney(basket.deliveryFee, language)}</dd>
               </div>
-              <div className="flex justify-between py-2 font-medium">
+              <div id="order-total" tabIndex={-1} className="flex justify-between py-2 font-medium outline-none">
                 <dt>{method === 'delivery' && !postcodeKnown ? t('order.totalBeforeDelivery') : t('order.total')}</dt>
                 <dd data-total aria-live="polite">{priced ? formatMoney(priced.total, language) : priceFailed ? '—' : pendingTotal}</dd>
               </div>
@@ -288,8 +306,8 @@ export function OrderPage() {
                 <CircleAlert size={16} strokeWidth={1.5} aria-hidden="true" className="mt-1 shrink-0" />
                 {t('order.priceFailed')}
               </span>
-              <button type="button" onClick={() => void quote.refetch()} className="py-2 text-ink underline underline-offset-4">
-                {t('order.retry')}
+              <button type="button" id="price-retry" onClick={retry} aria-disabled={retrying || undefined} className="py-2 text-ink underline underline-offset-4 aria-disabled:no-underline aria-disabled:opacity-60">
+                {retrying ? t('order.retrying') : t('order.retry')}
               </button>
             </p>
           )}
@@ -409,12 +427,15 @@ export function OrderPage() {
               type="submit"
               disabled={closed}
               aria-disabled={submit.isPending || undefined}
+              aria-busy={submit.isPending || undefined}
               aria-describedby={closed ? 'closed-title' : undefined}
               className="w-full rounded-sm bg-shu px-6 py-3 text-shu-fg hover:opacity-90 disabled:cursor-not-allowed disabled:bg-rule disabled:text-muted aria-disabled:opacity-60"
             >
               {closed
                 ? t('order.opensAt', { when: nextOpening(date, language, t) })
-                : priced
+                : submit.isPending
+                  ? t('order.sending')
+                  : priced
                   ? t('order.submit', { amount: formatMoney(priced.total, language) })
                   : t('order.submitNoTotal')}
             </button>

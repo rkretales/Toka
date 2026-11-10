@@ -60,7 +60,7 @@ export function TodayPage() {
       </div>
       {can('Manager', 'Kitchen') && (
         <div className="grid gap-8 lg:grid-cols-2 lg:[&>*:only-child]:col-span-2">
-          {can('Manager', 'Kitchen') && <Orders date={today} />}
+          {can('Manager', 'Kitchen') && <Orders date={today} now={nowIn(timeZone)} />}
           {can('Manager') && <Catering today={today} />}
         </div>
       )}
@@ -178,7 +178,7 @@ const stages = [
   { status: 'out-for-delivery', title: 'Out' },
 ]
 
-function Orders({ date }: { date: string }) {
+function Orders({ date, now }: { date: string; now: string }) {
   const board = useKitchenOrders(date)
   const open = (board.data ?? []).filter(isOpen)
   const due = open.filter((t) => ['placed', 'accepted', 'preparing'].includes(t.status)).sort((a, b) => a.slotTime.localeCompare(b.slotTime))[0]
@@ -197,7 +197,15 @@ function Orders({ date }: { date: string }) {
               <Figure key={stage.status} term={stage.title} value={String(open.filter((t) => t.status === stage.status).length)} />
             ))}
           </dl>
-          <p className="tabular text-muted">{due ? `Next due ${due.slotTime}, ${due.reference}` : open.length === 0 ? 'No open orders.' : 'Everything is cooked; the rest is on its way out.'}</p>
+          {due && due.slotTime < now ? (
+            // Past its time: said as the kitchen says it, with the clock, not in passing grey.
+            <p className="tabular flex items-center gap-1 font-medium">
+              <Clock size={14} strokeWidth={1.5} aria-hidden="true" />
+              {`Next due ${due.slotTime}, ${due.reference} · Late ${lateness(minutesFrom(due.slotTime, now))}`}
+            </p>
+          ) : (
+            <p className="tabular text-muted">{due ? `Next due ${due.slotTime}, ${due.reference}` : open.length === 0 ? 'No open orders.' : 'Everything is cooked; the rest is on its way out.'}</p>
+          )}
         </>
       )}
     </Panel>

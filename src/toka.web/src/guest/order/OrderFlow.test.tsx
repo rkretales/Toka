@@ -97,10 +97,41 @@ describe('online ordering', () => {
     await user.click(order)
     await vi.waitFor(() => expect(problem.closest('[tabindex="-1"]')).toHaveFocus())
 
+    // Failing again, the message stays and focus goes back to Try again.
+    await user.click(within(basketForm).getByRole('button', { name: 'Try again' }))
+    // (A failed price check is retried twice by itself first, so this takes a few seconds.)
+    await vi.waitFor(() => expect(within(basketForm).getByRole('button', { name: 'Try again' })).toHaveFocus(), { timeout: 8000 })
+    expect(within(basketForm).getByText('We could not work out the total.')).toBeInTheDocument()
+
+    // Working, focus goes on to the total it found.
     failing = false
     await user.click(within(basketForm).getByRole('button', { name: 'Try again' }))
     expect(await within(basketForm).findByText('€52.00', { selector: '[data-total]' })).toBeInTheDocument()
+    await vi.waitFor(() => expect(within(basketForm).getByText('€52.00', { selector: '[data-total]' }).closest('[tabindex="-1"]')).toHaveFocus())
     expect(within(basketForm).getByRole('button', { name: 'Order and pay €52.00' })).toBeInTheDocument()
+  })
+
+  it('says it is ordering while the order is sent', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    server.use(
+      http.post('/api/orders', async () => {
+        await held
+        return HttpResponse.json({ title: 'Service Unavailable', status: 503 }, { status: 503 })
+      }),
+    )
+    const user = userEvent.setup()
+    await renderApp('/order')
+
+    await fillOrder(user)
+    await screen.findByText('€52.00', { selector: '[data-total]' })
+    await user.click(screen.getByRole('button', { name: 'Order and pay €52.00' }))
+
+    const sending = await screen.findByRole('button', { name: 'Ordering…' })
+    expect(sending).toHaveAttribute('aria-busy', 'true')
+    expect(sending).toHaveFocus()
+    release()
+    await vi.waitFor(() => expect(screen.getByRole('alert')).toHaveFocus())
   })
 
   it('puts focus on what went wrong when an order is refused', async () => {

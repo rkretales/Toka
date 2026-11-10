@@ -138,6 +138,8 @@
 
   /* Staff scale: 14px base, ratio 1.2; the small step is 13px, for meta lines read at arm's length. */
   --text-s-xs: 0.8125rem;
+  /* A whole-pixel line (20px), so rows of mixed lines round alike and held cells' rules meet the row's. */
+  --text-s-xs--line-height: 1.25rem;
   --text-s-base: 0.875rem;
   --text-s-lg: 1.05rem;
   --text-s-xl: 1.26rem;
@@ -420,6 +422,9 @@ html:lang(ja) .text-g-2xl {
 [data-table-frame] table {
   border-collapse: separate;
   border-spacing: 0;
+}
+[data-table-frame] tbody :is(a, button, input, select, textarea) {
+  scroll-margin-top: 4rem;
 }
 [data-table-frame] tr.border-b > :is(td, th),
 [data-table-frame] thead.border-b > tr > th {

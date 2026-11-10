@@ -132,6 +132,15 @@ describe('today', () => {
     expect(screen.queryByRole('region', { name: 'Catering' })).not.toBeInTheDocument()
   })
 
+  it('says when the next order is late, as the kitchen does', async () => {
+    signInAs('Kitchen')
+    server.use(http.get('/api/staff/kitchen/orders', () => HttpResponse.json([ticket('a', 'preparing', '16:10'), ticket('b', 'placed', '19:30')])))
+    await renderApp('/staff')
+
+    const orders = await screen.findByRole('region', { name: 'Orders' })
+    expect(await within(orders).findByText(/Next due 16:10/)).toHaveTextContent('Next due 16:10, TO-A · Late 80 min')
+  })
+
   it('says how late a guest is, as the floor does', async () => {
     signInAs('Host')
     server.use(
