@@ -4,27 +4,71 @@
 :root {
   --paper: oklch(0.975 0.004 85);
   --surface: oklch(0.953 0.006 85);
+  /* A card lifted off the page: a step lighter than paper in light, a step lighter than sumi in dark. */
+  --raised: oklch(0.992 0.003 85);
   --ink: oklch(0.23 0.008 60);
   --muted: oklch(0.47 0.01 60);
   --rule: oklch(0.87 0.008 80);
+  /*
+   * The edge of anything typed into or chosen from (inputs, selects, textareas, the date button,
+   * allergen and time toggles): a fired-clay grey, 3.7:1 or more against paper, surface and raised
+   * (WCAG 1.4.11). `rule` stays the quiet hairline for dividers and cards, which need no such contrast.
+   * It also draws every outlined control (secondary buttons, row actions, joined toggles' frames,
+   * the demo sign-in cards) and bounds a meter's track; at 60% it edges a colourless status pill (a static chip takes it whole).
+   */
+  --field-edge: oklch(0.58 0.012 70);
+  /*
+   * shu fills (the seal, the call to action); shu-ink is the same red as text or a line on paper,
+   * a step deeper than the fill so a thin stroke keeps its colour: 6.3:1 on paper, 6.0:1 on a set
+   * menu's sheet, 5.7:1 on shu-soft.
+   */
   --shu: oklch(0.53 0.165 38);
   --shu-fg: oklch(0.985 0.004 85);
+  --shu-ink: oklch(0.49 0.155 38);
+  --shu-soft: oklch(0.945 0.028 45);
   --success: oklch(0.5 0.1 155);
+  --success-soft: oklch(0.945 0.03 155);
   --warning: oklch(0.58 0.12 75);
+  --warning-soft: oklch(0.95 0.045 85);
+  /*
+   * The Preparing column's accent on the Orders bar: a gold (#9d7700) that clears >= 3.5:1
+   * against both column headers (#f1eee9) and card tracks (#fdfcfa), and stays apart from New's
+   * shu-ink under deuteranopia. Dark hands it back to warning, already well apart there.
+   */
+  --stage-preparing: oklch(0.59 0.13 88);
   --error: oklch(0.5 0.17 22);
+  --error-soft: oklch(0.945 0.028 22);
+  --info: oklch(0.5 0.08 240);
+  --info-soft: oklch(0.945 0.02 240);
   --overlay-shadow: 0 8px 24px oklch(0.2 0.01 60 / 0.12);
+  /* The one resting elevation: a staff card sits a hair off the page, still drawn by its 1px edge. */
+  --card-shadow: 0 1px 2px oklch(0.2 0.01 60 / 0.06), 0 1px 1px oklch(0.2 0.01 60 / 0.04);
   /* Dims the page behind a modal sheet. */
-  --scrim: oklch(0.2 0.01 250 / 0.35);
+  --scrim: oklch(0.2 0.01 60 / 0.35);
   color-scheme: light;
 }
 
-/* The staff app shifts neutrals cool; same lightness steps. */
+/*
+ * One house, two rooms: the staff app keeps the guest site's warm stone-washi neutrals (hue 78–82,
+ * chroma 0.004–0.008) and warm sumi ink, a touch crisper so dense tables stay sharp.
+ */
 [data-region='staff'] {
-  --paper: oklch(0.975 0.003 250);
-  --surface: oklch(0.953 0.005 250);
-  --ink: oklch(0.23 0.008 250);
-  --muted: oklch(0.47 0.01 250);
-  --rule: oklch(0.87 0.006 250);
+  --paper: oklch(0.978 0.004 82);
+  --surface: oklch(0.95 0.007 80);
+  --raised: oklch(0.992 0.003 85);
+  --ink: oklch(0.22 0.008 60);
+  --muted: oklch(0.46 0.01 65);
+  --rule: oklch(0.865 0.008 78);
+  /*
+   * The next-step key (the Kitchen Screen's ticket button, Seat for a party waiting on Floor), tapped
+   * at arm's length: solid ink under paper in light. Dark inverts it the same way with a warm
+   * paper-ivory key (#e1ded8, set with the dark staff neutrals below) rather than pure white glare:
+   * 13.0:1 against the ticket, sumi words on it at 13.8:1, so it stands well clear of an outlined
+   * `muted`-edged secondary such as Reject.
+   */
+  --action: var(--ink);
+  --action-fg: var(--paper);
+  --action-edge: var(--ink);
 }
 
 /*
@@ -48,15 +92,31 @@
   :root:not([data-theme='light']) {
     --paper: oklch(0.19 0.006 60);
     --surface: oklch(0.23 0.007 60);
+    --raised: oklch(0.215 0.007 60);
     --ink: oklch(0.92 0.006 85);
     --muted: oklch(0.72 0.008 70);
     --rule: oklch(0.33 0.008 60);
-    --shu: oklch(0.7 0.13 42);
-    --shu-fg: oklch(0.19 0.006 60);
+    /* Field edges lift to warm ash on sumi: 3.8:1 or more against paper, surface and raised. */
+    --field-edge: oklch(0.57 0.01 70);
+    /*
+     * Lacquer vermilion under bright ivory: 5.05:1 for the words on it, and 3.45:1 against the
+     * sumi page so a filled CTA stands cleanly off the ground without washing out to salmon.
+     */
+    --shu: oklch(0.545 0.165 36);
+    --shu-fg: oklch(0.98 0.008 80);
+    --shu-ink: oklch(0.72 0.135 42);
+    --shu-soft: oklch(0.29 0.05 38);
     --success: oklch(0.74 0.1 155);
+    --success-soft: oklch(0.28 0.035 155);
     --warning: oklch(0.8 0.11 80);
+    --warning-soft: oklch(0.3 0.04 80);
+    --stage-preparing: var(--warning);
     --error: oklch(0.7 0.15 22);
+    --error-soft: oklch(0.28 0.05 22);
+    --info: oklch(0.76 0.07 240);
+    --info-soft: oklch(0.28 0.03 240);
     --overlay-shadow: 0 8px 24px oklch(0 0 0 / 0.4);
+    --card-shadow: 0 1px 2px oklch(0 0 0 / 0.35);
     --scrim: oklch(0 0 0 / 0.5);
     --series-1: #3987e5;
     --series-2: #d95926;
@@ -71,26 +131,46 @@
   }
 
   :root:not([data-theme='light']) [data-region='staff'] {
-    --paper: oklch(0.19 0.006 250);
-    --surface: oklch(0.23 0.007 250);
-    --ink: oklch(0.92 0.006 250);
-    --muted: oklch(0.72 0.008 250);
-    --rule: oklch(0.33 0.008 250);
+    --paper: oklch(0.185 0.006 60);
+    --surface: oklch(0.225 0.007 60);
+    --raised: oklch(0.215 0.007 60);
+    --ink: oklch(0.925 0.006 85);
+    --muted: oklch(0.72 0.008 70);
+    --rule: oklch(0.33 0.008 60);
+    --action: oklch(0.9 0.008 82);
+    --action-fg: var(--paper);
+    --action-edge: oklch(0.9 0.008 82);
   }
 }
 
 :root[data-theme='dark'] {
   --paper: oklch(0.19 0.006 60);
   --surface: oklch(0.23 0.007 60);
+  --raised: oklch(0.215 0.007 60);
   --ink: oklch(0.92 0.006 85);
   --muted: oklch(0.72 0.008 70);
   --rule: oklch(0.33 0.008 60);
-  --shu: oklch(0.7 0.13 42);
-  --shu-fg: oklch(0.19 0.006 60);
+  /* Field edges lift to warm ash on sumi: 3.8:1 or more against paper, surface and raised. */
+  --field-edge: oklch(0.57 0.01 70);
+  /*
+   * Lacquer vermilion under bright ivory: 5.05:1 for the words on it, and 3.45:1 against the
+   * sumi page so a filled CTA stands cleanly off the ground without washing out to salmon.
+   */
+  --shu: oklch(0.545 0.165 36);
+  --shu-fg: oklch(0.98 0.008 80);
+  --shu-ink: oklch(0.72 0.135 42);
+  --shu-soft: oklch(0.29 0.05 38);
   --success: oklch(0.74 0.1 155);
+  --success-soft: oklch(0.28 0.035 155);
   --warning: oklch(0.8 0.11 80);
+  --warning-soft: oklch(0.3 0.04 80);
+  --stage-preparing: var(--warning);
   --error: oklch(0.7 0.15 22);
+  --error-soft: oklch(0.28 0.05 22);
+  --info: oklch(0.76 0.07 240);
+  --info-soft: oklch(0.28 0.03 240);
   --overlay-shadow: 0 8px 24px oklch(0 0 0 / 0.4);
+  --card-shadow: 0 1px 2px oklch(0 0 0 / 0.35);
   --scrim: oklch(0 0 0 / 0.5);
   --series-1: #3987e5;
   --series-2: #d95926;
@@ -106,11 +186,15 @@
 
 /* Dark staff neutrals: declared on the region too, or the light staff values above would win. */
 :root[data-theme='dark'] [data-region='staff'] {
-  --paper: oklch(0.19 0.006 250);
-  --surface: oklch(0.23 0.007 250);
-  --ink: oklch(0.92 0.006 250);
-  --muted: oklch(0.72 0.008 250);
-  --rule: oklch(0.33 0.008 250);
+  --paper: oklch(0.185 0.006 60);
+  --surface: oklch(0.225 0.007 60);
+  --raised: oklch(0.215 0.007 60);
+  --ink: oklch(0.925 0.006 85);
+  --muted: oklch(0.72 0.008 70);
+  --rule: oklch(0.33 0.008 60);
+  --action: oklch(0.9 0.008 82);
+  --action-fg: var(--paper);
+  --action-edge: oklch(0.9 0.008 82);
 }
 
 @theme inline {
@@ -119,12 +203,25 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-rule: var(--rule);
+  --color-field-edge: var(--field-edge);
   --color-shu: var(--shu);
   --color-shu-fg: var(--shu-fg);
+  --color-shu-ink: var(--shu-ink);
+  --color-shu-soft: var(--shu-soft);
+  --color-raised: var(--raised);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-error: var(--error);
+  --color-success-soft: var(--success-soft);
+  --color-warning-soft: var(--warning-soft);
+  --color-stage-preparing: var(--stage-preparing);
+  --color-error-soft: var(--error-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
   --color-scrim: var(--scrim);
+  --color-action: var(--action);
+  --color-action-fg: var(--action-fg);
+  --color-action-edge: var(--action-edge);
 
   /* The system Mincho and Gothic stand in for the Japanese faces until those load. */
   --font-serif: 'Spectral', 'Shippori Mincho', 'Yu Mincho', 'Hiragino Mincho ProN', serif;
@@ -149,9 +246,14 @@
   --text-s-lg: 1.05rem;
   --text-s-xl: 1.26rem;
   --text-s-2xl: 1.512rem;
+  /* The sixth staff step (29px): the day's figures on Today, read across a room. */
+  --text-s-3xl: 1.814rem;
+  --text-s-3xl--line-height: 1.15;
 
   --radius-sm: 2px;
   --radius-md: 6px;
+
+  --shadow-card: var(--card-shadow);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -162,6 +264,22 @@
     color: var(--ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+  }
+
+  /*
+   * Light type on a dark ground blooms under subpixel smoothing (cream ink on sumi reads a weight
+   * heavier than it is set), so the dark theme asks for greyscale smoothing by name, on the root and
+   * on any subtree that carries the theme itself, whichever way the theme was chosen.
+   */
+  [data-theme='dark'] {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
   }
 
   :lang(ja) {
@@ -231,7 +349,7 @@
     font-feature-settings: 'palt';
   }
   :focus-visible {
-    outline: 2px solid var(--shu);
+    outline: 2px solid var(--shu-ink);
     outline-offset: 2px;
   }
 
@@ -399,6 +517,23 @@ select:not([multiple]) {
  */
 body.has-action-alert :is(#main, #staff-main) {
   padding-bottom: 8rem;
+}
+
+/*
+ * A staff screen's title is set in the house serif, as the guest site's headings are; everything
+ * operational beneath it stays in the sans with tabular figures. Spectral stops at 500, so the
+ * weight is set here, outside any layer, where it wins over a screen's own weight utility.
+ */
+[data-region='staff'] h1 {
+  font-family: var(--font-serif);
+  font-size: var(--text-s-2xl);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+/* Today, the landing screen, sets its title a step larger (29px), level with the day's figures. */
+[data-region='staff'] h1.text-s-3xl {
+  font-size: var(--text-s-3xl);
 }
 
 /*

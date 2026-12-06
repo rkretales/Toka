@@ -2,16 +2,34 @@ import type { HubConnection } from '@microsoft/signalr'
 
 const connections = new Map<string, Promise<HubConnection>>()
 
+/** Whether a hub is delivering updates: said on screens that are read live, so a stale board is never taken for a current one. */
+export type LiveStatus = 'connecting' | 'live' | 'reconnecting' | 'offline'
+const statuses = new Map<string, LiveStatus>()
+const watchers = new Map<string, Set<(status: LiveStatus) => void>>()
+function report(path: string, status: LiveStatus) {
+  statuses.set(path, status)
+  watchers.get(path)?.forEach((watcher) => watcher(status))
+}
+
 /** SignalR loads with the first live screen, not with every page. */
 function connect(path: string) {
   let connection = connections.get(path)
   if (!connection) {
     connection = import('@microsoft/signalr').then(({ HubConnectionBuilder, LogLevel }) => {
       const hub = new HubConnectionBuilder().withUrl(path).withAutomaticReconnect().configureLogging(LogLevel.Warning).build()
-      return hub.start().then(() => hub)
+      hub.onreconnecting(() => report(path, 'reconnecting'))
+      hub.onreconnected(() => report(path, 'live'))
+      hub.onclose(() => report(path, 'offline'))
+      return hub.start().then(() => {
+        report(path, 'live')
+        return hub
+      })
     })
     // A failed start is not cached, so the next subscriber tries again.
-    connection.catch(() => connections.delete(path))
+    connection.catch(() => {
+      connections.delete(path)
+      report(path, 'offline')
+    })
     connections.set(path, connection)
   }
   return connection
@@ -49,5 +67,17 @@ export function subscribe<TArgs extends unknown[]>(path: string, event: string, 
   ready.then((hub) => hub.on(event, listener)).catch((error: unknown) => console.warn(`Live updates unavailable for ${path}`, error))
   return () => {
     void ready.then((hub) => hub.off(event, listener)).catch(() => undefined)
+  }
+}
+
+/** Follows a hub's connection: called at once with where it stands, then on every change; returns a stop function. */
+export function watchConnection(path: string, onChange: (status: LiveStatus) => void): () => void {
+  const watching = watchers.get(path) ?? new Set()
+  watchers.set(path, watching)
+  watching.add(onChange)
+  onChange(statuses.get(path) ?? 'connecting')
+  connect(path).catch(() => undefined)
+  return () => {
+    watching.delete(onChange)
   }
 }

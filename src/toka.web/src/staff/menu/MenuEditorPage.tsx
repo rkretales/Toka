@@ -15,7 +15,7 @@ type Editing = { kind: 'dish'; dish?: AdminDish } | { kind: 'set-menu'; setMenu?
 const channelLabels: Record<string, string> = { 'dine-in': 'Dine-in', online: 'Online' }
 
 const primaryButton = 'inline-flex h-8 items-center gap-1.5 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90'
-const secondaryButton = 'inline-flex h-8 items-center gap-1.5 rounded-sm border border-rule px-3 hover:bg-surface'
+const secondaryButton = 'inline-flex h-8 items-center gap-1.5 rounded-sm border border-field-edge px-3 hover:bg-surface'
 const editButton = 'h-8 rounded-sm px-2 underline underline-offset-2 hover:text-muted'
 
 /** Below xl, or beside the side panel, the Japanese name drops under the English one so the pinned column stays narrow. */

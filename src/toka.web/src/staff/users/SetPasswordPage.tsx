@@ -56,7 +56,7 @@ export function SetPasswordPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 aria-invalid={errors.password ? true : undefined}
                 aria-describedby={errors.password ? `${passwordId}-error` : undefined}
-                className="mt-1 h-9 w-full rounded-sm border border-rule bg-paper px-2 aria-invalid:border-error"
+                className="mt-1 h-9 w-full rounded-sm border border-field-edge bg-paper px-2 aria-invalid:border-error"
               />
               {errors.password && (
                 <p id={`${passwordId}-error`} className="mt-1 text-s-xs text-error">
@@ -76,7 +76,7 @@ export function SetPasswordPage() {
                 onChange={(e) => setRepeat(e.target.value)}
                 aria-invalid={mismatch ? true : undefined}
                 aria-describedby={mismatch ? `${repeatId}-error` : undefined}
-                className="mt-1 h-9 w-full rounded-sm border border-rule bg-paper px-2 aria-invalid:border-error"
+                className="mt-1 h-9 w-full rounded-sm border border-field-edge bg-paper px-2 aria-invalid:border-error"
               />
               {mismatch && (
                 <p id={`${repeatId}-error`} className="mt-1 text-s-xs text-error">

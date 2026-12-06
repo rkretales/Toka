@@ -184,7 +184,7 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone, onSaved }: Prop
             </option>
           ))}
         </SelectField>
-        <TextField label="Price per guest incl. VAT" inputMode="decimal" className="tabular mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2 text-right aria-invalid:border-error" value={price} onChange={(e) => setPrice(e.target.value)} errors={errors.grossPricePerGuest} />
+        <TextField label="Price per guest incl. VAT" inputMode="decimal" className="tabular mt-1 h-8 w-full rounded-sm border border-field-edge bg-paper px-2 text-right aria-invalid:border-error" value={price} onChange={(e) => setPrice(e.target.value)} errors={errors.grossPricePerGuest} />
       </div>
       <SelectField label="VAT category" hint="Food for a kaiseki; a drinks pairing is sold as alcohol." value={vatCategory} onChange={(e) => setVatCategory(e.target.value)} errors={errors.vatCategory}>
         {(vatCategories.data ?? [{ code: vatCategory, name: vatCategory, ratePercent: 0 }]).map((c) => (
@@ -226,7 +226,7 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone, onSaved }: Prop
                         data-course={c.key}
                         data-action="dish"
                         onChange={(e) => update(c.key, { dishId: e.target.value })}
-                        className="h-8 w-full rounded-sm border border-rule bg-paper px-2 aria-invalid:border-error"
+                        className="h-8 w-full rounded-sm border border-field-edge bg-paper px-2 aria-invalid:border-error"
                       >
                         <option value="">Choose a dish…</option>
                         {sections.map((section) => {
@@ -324,7 +324,7 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone, onSaved }: Prop
             {coursesError}
           </p>
         )}
-        <button type="button" data-action="add-course" onClick={add} className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-sm border border-rule px-3 hover:bg-surface">
+        <button type="button" data-action="add-course" onClick={add} className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-sm border border-field-edge px-3 hover:bg-surface">
           <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
           Add course
         </button>
@@ -363,7 +363,7 @@ export function SetMenuForm({ setMenu, sections, dishes, onDone, onSaved }: Prop
         <button type="submit" disabled={save.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
           Save set menu
         </button>
-        <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
+        <button type="button" onClick={onDone} className="h-8 rounded-sm border border-field-edge px-3 hover:bg-surface">
           Cancel
         </button>
       </PanelFoot>

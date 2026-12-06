@@ -6,9 +6,11 @@ import { todayIn } from '../../app/format'
 import { useRestaurant } from '../../guest/booking/bookingApi'
 import { friendly } from './problems'
 
-const control = 'mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2 aria-invalid:border-error'
+/** A field's frame without its height: a form's controls stand at h-8; a toolbar's date may stand taller. */
+const frame = 'mt-1 w-full rounded-sm border border-field-edge bg-paper px-2 aria-invalid:border-error'
+const control = `${frame} h-8`
 
-type FieldProps = { label: string; errors?: string[]; hint?: string }
+type FieldProps = { label: string; errors?: string[]; hint?: string; /** The label beside the control on one line, for a toolbar; a form keeps it above. */ inline?: boolean }
 
 /**
  * A form's summary line, with its icon. When it appears, focus moves to the first field marked
@@ -34,14 +36,14 @@ export function FormAlert({ children }: { children: ReactNode }) {
   )
 }
 
-function Field({ label, errors, hint, children }: FieldProps & { children: (ids: { id: string; describedBy?: string }) => ReactNode }) {
+function Field({ label, errors, hint, inline, children }: FieldProps & { children: (ids: { id: string; describedBy?: string }) => ReactNode }) {
   const id = useId()
   const messageId = `${id}-message`
   const problem = errors?.[0] === undefined ? undefined : friendly(errors[0], label)
   const message = problem ?? hint
   return (
-    <div>
-      <label id={`${id}-label`} htmlFor={id} className="block font-medium">
+    <div className={inline ? 'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 [&>:nth-child(2)]:mt-0 [&>p]:col-span-2' : undefined}>
+      <label id={`${id}-label`} htmlFor={id} className={inline ? 'font-medium text-muted' : 'block font-medium'}>
         {label}
       </label>
       {children({ id, describedBy: message ? messageId : undefined })}
@@ -90,23 +92,25 @@ type DateInputProps = FieldProps & {
   min?: string
   max?: string
   align?: 'start' | 'end'
+  /** The control's height, in place of the form's h-8: h-9 sets it level with a toolbar's other controls. */
+  height?: 'h-8' | 'h-9'
 }
 
 /**
  * A staff date: the shared Calendar in its compact size, opening on the restaurant's today. Until
  * the restaurant (and so today) has loaded, it shows but does not open; an empty bound means none.
  */
-export function DateInput({ label, errors, hint, value, onChange, min = '2020-01-01', max, align }: DateInputProps) {
+export function DateInput({ label, errors, hint, inline, value, onChange, min = '2020-01-01', max, align, height = 'h-8' }: DateInputProps) {
   const restaurant = useRestaurant()
   const today = restaurant.data ? todayIn(restaurant.data.timeZone) : undefined
   return (
-    <Field label={label} errors={errors} hint={hint}>
+    <Field label={label} errors={errors} hint={hint} inline={inline}>
       {({ id, describedBy }) => (
         <DateField
           id={id}
           describedBy={describedBy}
           invalid={Boolean(errors?.length)}
-          className={control}
+          className={`${frame} ${height}`}
           compact
           align={align}
           value={value}

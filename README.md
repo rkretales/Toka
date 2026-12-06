@@ -15,7 +15,7 @@ The guest site opens on the current micro-season, one of the 72 in the old calen
 
 The host's floor: the room to scale, who is seated, arrived or booked next, the counter and the waitlist.
 
-![Staff floor plan for Tuesday 10 November](docs/screenshots/staff-floor.png)
+![Staff floor plan for Thursday 5 November](docs/screenshots/staff-floor.png)
 
 The Kitchen Screen: today's delivery and takeaway orders by stage, with late tickets and ID checks in words.
 

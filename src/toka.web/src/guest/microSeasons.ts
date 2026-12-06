@@ -14,7 +14,16 @@ export type MicroSeason = {
   english: string
   start: MonthDay
   end: MonthDay
+  /** Its place among the 72 kō, counted as the old calendar does: 1 is the first of spring (東風解凍). */
+  ordinal: number
+  /** The first day of the Micro-season that follows. */
+  next: MonthDay
+  /** The solar term (二十四節気) it belongs to; each holds three Micro-seasons. */
+  solarTerm: { name: string; english: string }
 }
+
+/** How many Micro-seasons the year holds. */
+export const microSeasonCount = 72
 
 type Entry = [name: string, reading: string, kana: string, english: string, month: number, day: number]
 
@@ -96,6 +105,36 @@ const entries: Entry[] = [
 
 const key = (month: number, day: number) => month * 100 + day
 
+/** The 24 solar terms, from the start of spring; each spans three Micro-seasons. */
+const solarTerms: [name: string, english: string][] = [
+  ['立春', 'Start of spring'],
+  ['雨水', 'Rainwater'],
+  ['啓蟄', 'Insects awaken'],
+  ['春分', 'Spring equinox'],
+  ['清明', 'Clear and bright'],
+  ['穀雨', 'Grain rain'],
+  ['立夏', 'Start of summer'],
+  ['小満', 'Lesser ripening'],
+  ['芒種', 'Grain in ear'],
+  ['夏至', 'Summer solstice'],
+  ['小暑', 'Lesser heat'],
+  ['大暑', 'Greater heat'],
+  ['立秋', 'Start of autumn'],
+  ['処暑', 'Heat withdraws'],
+  ['白露', 'White dew'],
+  ['秋分', 'Autumn equinox'],
+  ['寒露', 'Cold dew'],
+  ['霜降', 'Frost falls'],
+  ['立冬', 'Start of winter'],
+  ['小雪', 'Lesser snow'],
+  ['大雪', 'Greater snow'],
+  ['冬至', 'Winter solstice'],
+  ['小寒', 'Lesser cold'],
+  ['大寒', 'Greater cold'],
+]
+
+const firstOfSpring = entries.findIndex(([name]) => name === '東風解凍')
+
 function dayBefore({ month, day }: MonthDay): MonthDay {
   const date = new Date(2001, month - 1, day - 1) // 2001: any non-leap year works for fixed dates
   return { month: date.getMonth() + 1, day: date.getDate() }
@@ -110,5 +149,9 @@ export function microSeasonOn(date: Date): MicroSeason {
 
   const [name, reading, kana, english, month, day] = entries[index]
   const [, , , , nextMonth, nextDay] = entries[(index + 1) % entries.length]
-  return { name, reading, kana, english, start: { month, day }, end: dayBefore({ month: nextMonth, day: nextDay }) }
+  const next = { month: nextMonth, day: nextDay }
+  // The list runs by calendar year; the old calendar counts from the start of spring.
+  const ordinal = ((index - firstOfSpring + entries.length) % entries.length) + 1
+  const [termName, termEnglish] = solarTerms[Math.floor((ordinal - 1) / 3)]
+  return { name, reading, kana, english, start: { month, day }, end: dayBefore(next), ordinal, next, solarTerm: { name: termName, english: termEnglish } }
 }

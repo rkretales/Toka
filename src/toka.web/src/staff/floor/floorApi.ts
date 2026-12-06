@@ -29,6 +29,35 @@ export type FloorBooking = {
 
 export type FloorResource = { id: string; code: string; area: string; seats: number; x: number; y: number; width: number; height: number }
 
+/** The counter is one bar of eight seats sold by sitting, not a set of Tables. */
+export const counterSeats = 8
+
+/** The counter's sittings that day, each with the seats taken (a no-show or cancelled party frees its seats). */
+export function counterSittings(bookings: FloorBooking[]) {
+  const atCounter = bookings.filter((b) => b.area === 'counter' && b.status !== 'no-show' && b.status !== 'cancelled')
+  return [...new Set(atCounter.map((b) => b.localTime))].sort().map((time) => ({ time, taken: atCounter.filter((b) => b.localTime === time).reduce((sum, b) => sum + b.partySize, 0) }))
+}
+
+export type FloorTone = 'seated' | 'arrived' | 'next' | 'late' | 'free'
+
+/** A stool at the counter looks as its party's table would: seated, arrived, late or booked next. */
+function stoolToneFor(booking: FloorBooking, clock: string | null): FloorTone {
+  if (booking.status === 'seated') return 'seated'
+  if (booking.status === 'arrived') return 'arrived'
+  // A party that has eaten and gone has left its stools free.
+  if (booking.status === 'completed') return 'free'
+  return clock && booking.localTime < clock ? 'late' : 'next'
+}
+
+/** Ordered visual tones for every occupied counter seat at a given sitting. */
+export function counterStoolTones(bookings: FloorBooking[], time: string, clock: string | null): Exclude<FloorTone, 'free'>[] {
+  return bookings
+    .filter((b) => b.area === 'counter' && b.localTime === time && b.status !== 'no-show' && b.status !== 'cancelled')
+    .flatMap((b) => Array.from({ length: b.partySize }, () => stoolToneFor(b, clock)))
+    .filter((tone): tone is Exclude<FloorTone, 'free'> => tone !== 'free')
+    .slice(0, counterSeats)
+}
+
 export type WaitlistEntry = { id: string; name: string; email: string; phone: string; service: string; area: string; partySize: number; status: string; canSeatNow: boolean }
 
 export type Bill = { id: string; covers: number; gross: Money; net: Money }

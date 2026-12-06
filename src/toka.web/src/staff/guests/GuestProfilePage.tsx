@@ -155,11 +155,11 @@ function GuestEditor({ guest }: { guest: GuestProfile }) {
       </fieldset>
       <label className="block">
         <span className="block font-medium">Preferences</span>
-        <input value={preferences} onChange={(e) => setPreferences(e.target.value)} className="mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2" />
+        <input value={preferences} onChange={(e) => setPreferences(e.target.value)} className="mt-1 h-8 w-full rounded-sm border border-field-edge bg-paper px-2" />
       </label>
       <label className="block">
         <span className="block font-medium">Notes</span>
-        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className="mt-1 w-full rounded-sm border border-rule bg-paper px-2 py-1" />
+        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className="mt-1 w-full rounded-sm border border-field-edge bg-paper px-2 py-1" />
       </label>
       {update.isError && <FormAlert>{staffProblem(update.error, 'The notes could not be saved.')}</FormAlert>}
       {/* Busy, not disabled, while saving: focus stays on Save, and the saved note says it went through. */}
@@ -188,7 +188,7 @@ function MergeDuplicate({ guest }: { guest: GuestProfile }) {
     <div className="space-y-1">
       <label className="block text-s-xs">
         <span className="block font-medium">Merge this profile into another</span>
-        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find the profile to keep" className="mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2" />
+        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find the profile to keep" className="mt-1 h-8 w-full rounded-sm border border-field-edge bg-paper px-2" />
       </label>
       <ActionAlert error={merge.error} subject={mergeSubject(others.find((m) => m.id === merge.variables))} onDismiss={() => merge.reset()} />
       <ul className="text-s-xs">
@@ -208,7 +208,7 @@ function MergeDuplicate({ guest }: { guest: GuestProfile }) {
                   merge.reset()
                   focusSoon(`merge-question-${m.id}`)
                 }}
-                className="h-8 rounded-sm border border-rule px-2 max-sm:w-full"
+                className="h-8 rounded-sm border border-field-edge px-2 max-sm:w-full"
               >
                 Merge into {m.name}
               </button>
@@ -236,7 +236,7 @@ function MergeDuplicate({ guest }: { guest: GuestProfile }) {
                       merge.reset()
                       focusSoon(`merge-${m.id}`)
                     }}
-                    className="h-8 rounded-sm border border-rule px-3"
+                    className="h-8 rounded-sm border border-field-edge px-3"
                   >
                     Keep both
                   </button>
@@ -283,7 +283,7 @@ function PrivacyActions({ guest }: { guest: GuestProfile }) {
       <p className="text-s-xs text-muted">For a guest who asks what we hold, or asks to be forgotten. Bills and totals are kept, as tax law requires.</p>
       <div className="flex flex-wrap gap-2">
         {/* Busy while it gathers the file (aria-disabled, so focus stays), then says it is done. */}
-        <button type="button" aria-disabled={exporting === 'busy' || undefined} onClick={() => void download()} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface aria-disabled:opacity-60">
+        <button type="button" aria-disabled={exporting === 'busy' || undefined} onClick={() => void download()} className="h-8 rounded-sm border border-field-edge px-3 hover:bg-surface aria-disabled:opacity-60">
           {exporting === 'busy' ? 'Exporting…' : 'Export data'}
         </button>
         <button
@@ -324,7 +324,7 @@ function PrivacyActions({ guest }: { guest: GuestProfile }) {
                 anonymise.reset()
                 focusSoon('anonymise')
               }}
-              className="h-8 rounded-sm border border-rule px-3"
+              className="h-8 rounded-sm border border-field-edge px-3"
             >
               Keep
             </button>

@@ -31,10 +31,20 @@ export function applyStoredTheme() {
   }
 }
 
+/** Every theme switch on the page shows the same theme: one may sit in the header and another in the footer. */
+const listeners = new Set<() => void>()
+export function subscribeTheme(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
 /** Overrides the system light/dark setting; remembered on this device when storage allows. */
 export function rememberTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme
   applyThemeColor(theme)
+  listeners.forEach((listener) => listener())
   try {
     localStorage.setItem(storageKey, theme)
   } catch {

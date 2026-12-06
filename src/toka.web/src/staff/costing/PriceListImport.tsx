@@ -43,7 +43,7 @@ export function PriceListImport() {
       <input id={inputId} type="file" accept=".csv,text/csv" aria-describedby={hintId} onChange={choose} className="peer sr-only" />
       <label
         htmlFor={inputId}
-        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border border-rule px-3 hover:bg-surface peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-shu"
+        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border border-field-edge px-3 hover:bg-surface peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-shu"
       >
         <Upload size={16} strokeWidth={1.5} aria-hidden="true" />
         Import supplier price list (CSV)

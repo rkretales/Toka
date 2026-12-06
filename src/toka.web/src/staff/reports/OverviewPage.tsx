@@ -59,7 +59,7 @@ export function OverviewPage() {
               type="button"
               aria-pressed={'days' in range && range.days === n}
               onClick={() => setRange({ days: n })}
-              className="h-8 rounded-sm border border-rule px-3 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
+              className="h-8 rounded-sm border border-field-edge px-3 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
             >
               Last {n} days
             </button>

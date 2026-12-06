@@ -97,6 +97,9 @@ describe('floor', () => {
     // A booked table shows when its party is due.
     expect(within(plan).getByText('19:00')).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Tables' })).toHaveTextContent('T1: seated, Jan de Vries (2)')
+    // A party is called by its family name, particles kept, with its size: on a two-top as on every larger table.
+    expect(within(plan).getByText('de Vries · 2')).toBeInTheDocument()
+    expect(within(plan).getByText('Tanaka · 4')).toBeInTheDocument()
     const legend = screen.getByRole('list', { name: 'Key' })
     expect(within(legend).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Seated', 'Arrived', 'Booked next', 'Late', 'Free'])
   })
@@ -127,8 +130,46 @@ describe('floor', () => {
     await renderApp('/staff/floor?date=2026-11-10')
 
     const plan = await screen.findByRole('img', { name: /floor plan/i })
-    expect(within(plan).getByText('arrived')).toBeInTheDocument()
+    expect(within(plan).getByText('Arrived')).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Tables' })).toHaveTextContent('T5: arrived, Mika Tanaka (2)')
+    // Arrived is amber, the colour for waiting; red is kept for a late party. Free is the free table's own outline.
+    const key = screen.getByRole('list', { name: 'Key' })
+    expect(key.querySelector('[data-key="arrived"]')).toHaveClass('border-warning', 'bg-warning-soft')
+    expect(key.querySelector('[data-key="late"]')).toHaveClass('border-error', 'bg-error-soft')
+    expect(key.querySelector('[data-key="free"]')).toHaveClass('border-muted')
+  })
+
+  it('offers an arrived party one step, Seat, beside its Arrived status', async () => {
+    day = [booking('a1', 'Mika Tanaka', 'arrived', { tables: ['T5'] })]
+    const user = userEvent.setup()
+    await renderApp('/staff/floor?date=2026-11-10')
+
+    const tanaka = within(await screen.findByRole('table', { name: 'Bookings' })).getByRole('row', { name: /Mika Tanaka/ })
+    // The pill says where the party is; the button is the verb, and nothing on the row says "Seated" yet.
+    expect(within(tanaka).getByText('Arrived')).toBeInTheDocument()
+    expect(within(tanaka).queryByText('Seated')).not.toBeInTheDocument()
+    await user.click(within(tanaka).getByRole('button', { name: 'Seat: Mika Tanaka' }))
+    expect(statusPosts).toEqual([{ id: 'a1', body: { status: 'seated' } }])
+  })
+
+  it('shows one service of the day when the host asks for it', async () => {
+    day = [booking('l1', 'Anna Lind', 'completed', { localTime: '12:30', partySize: 4 }), booking('d1', 'Mika Tanaka', 'confirmed', { tables: ['T5'] })]
+    const user = userEvent.setup()
+    await renderApp('/staff/floor?date=2026-11-10')
+
+    const list = await screen.findByRole('table', { name: 'Bookings' })
+    const service = screen.getByRole('group', { name: 'Service' })
+    expect(within(service).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(list).getByRole('row', { name: /Anna Lind/ })).toBeInTheDocument()
+
+    await user.click(within(service).getByRole('button', { name: 'Lunch' }))
+    expect(within(list).getByRole('row', { name: /Anna Lind/ })).toBeInTheDocument()
+    expect(within(list).queryByRole('row', { name: /Mika Tanaka/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Lunch: 1 booking, 4 covers')).toBeInTheDocument()
+
+    await user.click(within(service).getByRole('button', { name: 'Dinner' }))
+    expect(within(list).getByRole('row', { name: /Mika Tanaka/ })).toBeInTheDocument()
+    expect(within(list).queryByRole('row', { name: /Anna Lind/ })).not.toBeInTheDocument()
   })
 
   it('says where the host is looking when a row action does not go through, naming the party', async () => {
@@ -150,8 +191,14 @@ describe('floor', () => {
     const list = await screen.findByRole('table', { name: 'Bookings' })
     const tanaka = within(list).getByRole('row', { name: /Mika Tanaka/ })
     expect(within(tanaka).getByRole('button', { name: 'Arrived: Mika Tanaka' })).toHaveAttribute('data-rank', 'primary')
-    expect(within(tanaka).getByRole('button', { name: 'Seated: Mika Tanaka' })).toHaveAttribute('data-rank', 'secondary')
+    expect(within(tanaka).getByRole('button', { name: 'Seat: Mika Tanaka' })).toHaveAttribute('data-rank', 'secondary')
     expect(within(tanaka).getByRole('button', { name: 'No-show: Mika Tanaka' })).toHaveAttribute('data-rank', 'secondary')
+    // Every row action is drawn in an edge that can be seen (never the hairline), and No-show is set apart in error.
+    expect(within(tanaka).getByRole('button', { name: 'Seat: Mika Tanaka' })).toHaveClass('border-field-edge')
+    expect(within(tanaka).getByRole('button', { name: 'Seat: Mika Tanaka' })).not.toHaveAttribute('data-tone')
+    expect(within(tanaka).getByRole('button', { name: 'No-show: Mika Tanaka' })).toHaveAttribute('data-tone', 'destructive')
+    expect(within(tanaka).getByRole('button', { name: 'No-show: Mika Tanaka' })).toHaveClass('border-error', 'text-error')
+    for (const button of within(tanaka).getAllByRole('button')) expect(button).not.toHaveClass('border-rule')
     const seated = within(list).getByRole('row', { name: /Jan de Vries/ })
     expect(within(seated).getByRole('button', { name: 'Close bill: Jan de Vries' })).toHaveAttribute('data-rank', 'primary')
   })

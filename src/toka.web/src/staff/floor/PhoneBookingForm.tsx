@@ -118,7 +118,7 @@ export function PhoneBookingForm({ date: floorDate, from, onBooked }: { date: st
     )
   }
 
-  const field = 'mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2'
+  const field = 'mt-1 h-8 w-full rounded-sm border border-field-edge bg-paper px-2'
   return (
     <form aria-label="Phone booking" onSubmit={submit} noValidate className="space-y-3 text-s-xs">
       {/* The heading stays in view under the sheet's close bar, and Book at its foot, however long the form. */}

@@ -162,7 +162,7 @@ function VatRow({ category, onSaved }: { category: StaffSettings['vatCategories'
             onKeyDown={(e) => {
               if (e.key === 'Enter') submit()
             }}
-            className="tabular h-8 w-20 rounded-sm border border-rule bg-paper px-2 text-right aria-invalid:border-error"
+            className="tabular h-8 w-20 rounded-sm border border-field-edge bg-paper px-2 text-right aria-invalid:border-error"
           />
           {/* The unit, shown; the field's name already says it. */}
           <span aria-hidden="true" className="ml-1.5 text-muted">
@@ -171,7 +171,7 @@ function VatRow({ category, onSaved }: { category: StaffSettings['vatCategories'
         </td>
         <td className="py-1 pl-3 text-right whitespace-nowrap">
           {/* The row names the category, so the button only needs to say Save; its full name keeps the category for screen readers. Busy, not disabled, so focus stays on it. */}
-          <button type="button" onClick={submit} aria-disabled={save.isPending || undefined} className="h-8 rounded-sm border border-rule px-2 text-s-xs hover:bg-surface aria-disabled:opacity-60">
+          <button type="button" onClick={submit} aria-disabled={save.isPending || undefined} className="h-8 rounded-sm border border-field-edge px-2 text-s-xs hover:bg-surface aria-disabled:opacity-60">
             Save{' '}
             <span className="sr-only">{category.name}</span>
           </button>
@@ -270,7 +270,7 @@ function Closures({ onSaved }: { onSaved: (message: string) => void }) {
                   aria-label={`Remove the closure on ${longDate(c.date)}`}
                   aria-disabled={(remove.isPending && remove.variables?.id === c.id) || undefined}
                   onClick={() => removeAt(index)}
-                  className="grid size-8 place-items-center rounded-sm border border-rule hover:bg-surface aria-disabled:opacity-60"
+                  className="grid size-8 place-items-center rounded-sm border border-field-edge hover:bg-surface aria-disabled:opacity-60"
                 >
                   <Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />
                 </button>

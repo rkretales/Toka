@@ -4,6 +4,7 @@
     "home": "Tōka home",
     "menu": "Menu",
     "book": "Book a table",
+    "bookShort": "Book",
     "order": "Order",
     "catering": "Catering",
     "switchLanguage": "日本語",
@@ -24,15 +25,39 @@
       "counterPrice": "Omakase €165",
       "tatamiTitle": "Tatami rooms",
       "tatamiBody": "Two private rooms for four to ten guests, with their own server. Minimum spend applies.",
-      "tatamiPrice": "From €600 per room"
+      "tatamiPrice": "From €600 per room",
+      "diningMeta": "Tables for 1–6 · Lunch and dinner",
+      "counterMeta": "8 seats · 18:00 and 20:45",
+      "tatamiMeta": "2 rooms · 4–10 guests",
+      "reserve": "Reserve"
     },
-    "hoursTitle": "Hours",
+    "hoursTitle": "Hours & location",
     "lunch": "Lunch, Thursday to Sunday, 12:00–14:30",
     "dinner": "Dinner, Tuesday to Sunday, 18:00–22:00",
     "closed": "Closed on Mondays",
     "findTitle": "Find us",
     "address": "Lantern Lane 1, 1001 Harbour City",
-    "directions": "Five minutes on foot from Old Harbour station. Look for the paper lantern by the door."
+    "directions": "Five minutes on foot from Old Harbour Station. Look for the paper lantern by the door.",
+    "viewMenu": "View the menu",
+    "plate": {
+      "position": "kō {{n}} of {{total}}",
+      "next": "Next from {{date}}",
+      "calendar": "The 72 micro-seasons"
+    },
+    "status": {
+      "closed": "Closed today",
+      "dinner": "Open today for dinner, 18:00–22:00",
+      "both": "Open today for lunch and dinner"
+    },
+    "reserveBody": "Tables open 60 days ahead. The counter and the tatami rooms take a deposit.",
+    "map": {
+      "alt": "Map: Tōka at Lantern Lane 1, five minutes on foot from Old Harbour Station.",
+      "station": "Old Harbour Station",
+      "lane": "Lantern Lane",
+      "harbour": "Old Harbour",
+      "walk": "5 min on foot",
+      "address": "Lantern Lane 1"
+    }
   },
   "footer": {
     "contact": "Reservations: reservations@toka.test",
@@ -50,6 +75,7 @@
     "alaCarte": "À la carte",
     "perGuest": "{{price}} per guest",
     "contains": "Contains: {{list}}",
+    "noAllergens": "No listed allergens",
     "filterLegend": "Leave out dishes containing",
     "hidden_one": "{{count}} item hidden",
     "hidden_other": "{{count}} items hidden",
@@ -58,7 +84,14 @@
     "allergenNote": "Allergens are declared for every dish. Tell us about allergies when you book; the kitchen will adapt what it can.",
     "soldOut": "Sold out today",
     "filterToggle": "Leave out allergens",
-    "setMenusHidden": "The set menus are left out: each includes {{list}}. The kitchen can adapt a set menu; tell us when you book."
+    "setMenusHidden": "The set menus are left out: each includes {{list}}. The kitchen can adapt a set menu; tell us when you book.",
+    "sectionsLabel": "Menu sections",
+    "clearAll": "Clear all",
+    "leftOut_one": "{{count}} left out",
+    "leftOut_other": "{{count}} left out",
+    "nextTitle": "Come to the table",
+    "nextBody": "Reserve a table for the season, or order from the kitchen for takeaway or delivery.",
+    "orderTakeaway": "Order takeaway"
   },
   "allergen": {
     "gluten": "Gluten",

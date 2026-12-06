@@ -19,7 +19,7 @@ describe('guest menu page', () => {
     await renderApp('/menu')
 
     const kaiseki = await screen.findByRole('region', { name: 'Short kaiseki' })
-    expect(within(kaiseki).getByText('€95.00 per guest')).toBeInTheDocument()
+    expect(within(kaiseki).getByText('€95 per guest')).toBeInTheDocument()
     expect(within(kaiseki).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       expect.stringContaining('Sea bream, kelp-cured'),
       expect.stringContaining('Yuzu sorbet'),
@@ -27,9 +27,24 @@ describe('guest menu page', () => {
 
     const sashimi = screen.getByRole('region', { name: 'Sashimi' })
     const seaBream = within(sashimi).getByRole('listitem', { name: 'Sea bream, kelp-cured' })
-    expect(within(seaBream).getByText('€24.00')).toBeInTheDocument()
+    expect(within(seaBream).getByText('€24')).toBeInTheDocument()
     expect(within(seaBream).getByText('Contains: fish, soy')).toBeInTheDocument()
     expect(within(seaBream).queryByText('Sold out today')).not.toBeInTheDocument()
+    // A dish with nothing declared says so, rather than leaving the guest to guess.
+    expect(within(seaBream).queryByText('No listed allergens')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('listitem', { name: 'Yuzu sorbet' })).getByText('No listed allergens')).toBeInTheDocument()
+  })
+
+  it('always marks one entry of the index: the first, until a section is being read', async () => {
+    await renderApp('/menu')
+    await screen.findByRole('region', { name: 'Sashimi' })
+
+    const index = within(screen.getByRole('navigation', { name: 'Menu sections' })).getAllByRole('link')
+    expect(index.map((link) => [link.textContent, link.getAttribute('aria-current')])).toEqual([
+      ['Set menus', 'true'],
+      ['Sashimi', null],
+      ['Sweets', null],
+    ])
   })
 
   it('marks dishes the kitchen has sold out today', async () => {
@@ -62,6 +77,14 @@ describe('guest menu page', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Fish' }))
 
     expect(toggle).toHaveTextContent('Leave out allergens (1)')
+  })
+
+  it('closes the card with the two ways on: a table, or takeaway', async () => {
+    await renderApp('/menu')
+
+    const next = await screen.findByRole('region', { name: 'Come to the table' })
+    expect(within(next).getByRole('link', { name: 'Book a table' })).toHaveAttribute('href', '/book')
+    expect(within(next).getByRole('link', { name: 'Order takeaway' })).toHaveAttribute('href', '/order')
   })
 
   it('shows Japanese names first when the site is in Japanese', async () => {

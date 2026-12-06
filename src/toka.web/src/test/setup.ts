@@ -4,7 +4,14 @@ import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 import { server } from './server'
 
 // SignalR is a live-update layer over normal fetching; component tests cover the fetched state.
-vi.mock('../app/live', () => ({ subscribe: () => () => undefined, subscribeOrder: () => () => undefined }))
+vi.mock('../app/live', () => ({
+  subscribe: () => () => undefined,
+  subscribeOrder: () => () => undefined,
+  watchConnection: (_path: string, onChange: (status: string) => void) => {
+    onChange('live')
+    return () => undefined
+  },
+}))
 
 // jsdom has no modal dialogs. Browsers open with showModal() and, on close(), fire 'close' a task
 // later; tests get the same, so a sheet that reacts to its close event is tested as it runs.

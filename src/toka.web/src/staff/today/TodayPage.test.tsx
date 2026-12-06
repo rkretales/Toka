@@ -115,8 +115,8 @@ describe('today', () => {
 
     const service = await screen.findByRole('region', { name: 'Service' })
     expect(floorDates).toContain('2026-11-10')
-    expect(within(service).getByText('Lunch').closest('div')).toHaveTextContent('Lunch4 covers1 booking')
-    expect(within(service).getByText('Dinner').closest('div')).toHaveTextContent('Dinner7 covers3 bookings')
+    expect(within(service).getByText('Lunch', { selector: 'dt' }).closest('div')).toHaveTextContent('Lunch4 covers1 booking')
+    expect(within(service).getByText('Dinner', { selector: 'dt' }).closest('div')).toHaveTextContent('Dinner7 covers3 bookings')
     expect(within(service).getByText('Waitlist').closest('div')).toHaveTextContent('Waitlist2 waiting1 can be seated now')
 
     const next = screen.getByRole('list', { name: 'Coming next' })
@@ -130,6 +130,76 @@ describe('today', () => {
     // The kitchen and catering are not the host's to see.
     expect(screen.queryByRole('region', { name: 'Orders' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Catering' })).not.toBeInTheDocument()
+  })
+
+  it('sets the covers on the half hour, says how much of the house a service fills, and lists dietary notes', async () => {
+    signInAs('Host')
+    server.use(
+      http.get('/api/staff/floor', () =>
+        HttpResponse.json({
+          date: '2026-11-10',
+          resources: [
+            { id: 'r1', code: 'T1', area: 'dining-room', seats: 2, x: 6, y: 6, width: 8, height: 8 },
+            { id: 'r7', code: 'T7', area: 'dining-room', seats: 4, x: 40, y: 6, width: 12, height: 8 },
+          ],
+          bookings: [
+            booking('d1', 'Sofia Rossi', '18:10', 'seated'),
+            booking('d2', 'Camille Laurent', '19:00', 'confirmed', { partySize: 3, tables: ['T7'], dietaryNotes: 'Pescatarian' }),
+          ],
+        }),
+      ),
+    )
+    await renderApp('/staff')
+
+    // 18:10 counts in the 18:00 half hour, and the empty half hour between keeps its place.
+    const pacing = await screen.findByRole('list', { name: 'Covers by arrival time' })
+    expect(within(pacing).getAllByRole('listitem').map((item) => item.querySelector('.sr-only')?.textContent)).toEqual(['18:00, 2 covers', '18:30, 0 covers', '19:00, 3 covers'])
+    // Six seats at the tables and eight at the counter.
+    const service = screen.getByRole('region', { name: 'Service' })
+    expect(within(service).getByText('Dinner', { selector: 'dt' }).closest('div')).toHaveTextContent('Dinner7 covers3 bookings7 / 14 seats')
+    // The bar's empty part is bounded by an edge that can be seen, never a fill a shade off the card.
+    const track = within(service).getByText('Dinner', { selector: 'dt' }).closest('div')!.querySelector('[data-capacity-track]')
+    expect(track).toHaveClass('border', 'border-field-edge')
+    expect(track).not.toHaveClass('bg-surface')
+    expect(within(screen.getByRole('list', { name: 'Dietary notes' })).getByRole('listitem')).toHaveTextContent('19:00T7 · 3 guests · Pescatarian')
+  })
+
+  it('names each service under its own run of the chart, with its first and last half hour', async () => {
+    signInAs('Host')
+    const at = (id: string, time: string) => booking(id, `Guest ${id}`, time, 'confirmed')
+    server.use(
+      http.get('/api/staff/floor', () =>
+        HttpResponse.json({ date: '2026-11-10', resources: [], bookings: [at('l1', '12:00'), at('l2', '13:00'), at('d1', '17:00'), at('d2', '18:00'), at('d3', '19:00'), at('d4', '20:30')] }),
+      ),
+    )
+    await renderApp('/staff')
+
+    const pacing = await screen.findByRole('list', { name: 'Covers by arrival time' })
+    const columns = within(pacing).getAllByRole('listitem')
+    expect(columns).toHaveLength(11)
+    // Lunch and dinner are named where each begins, and one rule stands in the break between them.
+    expect([...pacing.querySelectorAll('[data-service-name]')].map((name) => name.textContent)).toEqual(['Lunch', 'Dinner'])
+    expect(pacing.querySelectorAll('[data-service-break]')).toHaveLength(1)
+    expect(columns[3].querySelector('[data-service-break]')).not.toBeNull()
+    // Each service's first and last half hour is named, 20:30 included; 20:00 beside it gives way.
+    expect([...pacing.querySelectorAll('[data-time-label]')].map((label) => label.textContent)).toEqual(['12:00', '13:00', '17:00', '18:00', '19:00', '20:30'])
+    // One tick style along the axis: an hour between (19:00) is set exactly as a service's first and last half hour are.
+    const labelStyles = new Set([...pacing.querySelectorAll('[data-time-label]')].map((label) => label.className))
+    expect(labelStyles.size).toBe(1)
+    expect([...labelStyles][0]).toContain('font-medium')
+    expect([...labelStyles][0]).not.toContain('text-muted')
+  })
+
+  it('folds catering to one line when there is nothing to quote, chase or serve', async () => {
+    signInAs('Manager')
+    server.use(http.get('/api/staff/catering', () => HttpResponse.json([event('e3', 'balance-paid', '2026-11-30')])))
+    await renderApp('/staff')
+
+    // Once the events are in, the panel is replaced by its one-line form.
+    await screen.findByText('Nothing to quote, no balance overdue and no events in the next 7 days.')
+    const catering = screen.getByRole('region', { name: 'Catering' })
+    expect(within(catering).getByRole('link', { name: 'Open catering' })).toHaveAttribute('href', '/staff/catering')
+    expect(within(catering).queryByText('To quote')).not.toBeInTheDocument()
   })
 
   it('says when the next order is late, as the kitchen does', async () => {
@@ -160,8 +230,8 @@ describe('today', () => {
     await renderApp('/staff')
 
     const service = await screen.findByRole('region', { name: 'Service' })
-    expect(await within(service).findByText('Dinner')).toBeInTheDocument()
-    expect(within(service).getByText('Dinner').closest('div')).toHaveTextContent('Dinner7 covers3 bookings')
+    expect(await within(service).findByText('Dinner', { selector: 'dt' })).toBeInTheDocument()
+    expect(within(service).getByText('Dinner', { selector: 'dt' }).closest('div')).toHaveTextContent('Dinner7 covers3 bookings')
     expect(within(service).queryByText('Waitlist')).not.toBeInTheDocument()
     expect(within(service).queryByRole('link', { name: 'Open the floor' })).not.toBeInTheDocument()
     expect(await screen.findByRole('list', { name: 'Allergies' })).toHaveTextContent('sesame')

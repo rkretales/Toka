@@ -28,3 +28,17 @@ export function useKitchenOrders(date: string) {
 
 /** Orders still in the kitchen's hands. */
 export const isOpen = (t: Ticket) => t.status !== 'completed' && t.status !== 'rejected'
+
+/**
+ * The stages in the order a ticket moves, each with its own colour, shared by the Kitchen Screen's
+ * columns and Today's bar: vermilion for what has just come in and needs an answer, warm slate once
+ * accepted, gold on the stove, moss when ready, cerulean on the road. A colour never stands alone:
+ * the stage's name and count go with it.
+ */
+export const kitchenStages = [
+  { status: 'placed', title: 'New', short: 'New', accent: 'bg-shu-ink' },
+  { status: 'accepted', title: 'Accepted', short: 'Accepted', accent: 'bg-muted' },
+  { status: 'preparing', title: 'Preparing', short: 'Preparing', accent: 'bg-stage-preparing' },
+  { status: 'ready', title: 'Ready', short: 'Ready', accent: 'bg-success' },
+  { status: 'out-for-delivery', title: 'Out for delivery', short: 'Out', accent: 'bg-info' },
+]

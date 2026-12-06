@@ -24,6 +24,26 @@ describe('guest home', () => {
     expect(within(masthead).getByText('Maple leaves and ivy turn yellow')).toBeInTheDocument()
     expect(within(masthead).getByText('2–6 November')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Book a table' }).length).toBeGreaterThan(0)
+    expect(screen.getByRole('heading', { name: 'Hours & location' })).toBeInTheDocument()
+  })
+
+  it('keeps a compact Book in the phone header on every page, the home page included', async () => {
+    const user = userEvent.setup()
+    await renderApp('/')
+
+    // One word to the eye, the whole action to a screen reader; filled vermilion, as Book a table is in the wider header.
+    const book = document.querySelector<HTMLAnchorElement>('[data-phone-book]')!
+    expect(book).toHaveTextContent(/^Book$/)
+    expect(book).toHaveAccessibleName('Book a table')
+    expect(book).toHaveAttribute('href', '/book')
+    expect(book).toHaveClass('bg-shu', 'text-shu-fg')
+    expect(book).not.toHaveClass('border-ink')
+
+    await user.click(screen.getAllByRole('button', { name: '日本語' })[0])
+    await screen.findByRole('link', { name: 'お品書き' })
+    const yoyaku = document.querySelector<HTMLAnchorElement>('[data-phone-book]')!
+    expect(yoyaku).toHaveTextContent(/^予約$/)
+    expect(yoyaku).toHaveAccessibleName('ご予約')
   })
 
   it('folds the pages behind one button on a small screen, and Escape folds them away', async () => {
@@ -45,11 +65,12 @@ describe('guest home', () => {
     const user = userEvent.setup()
     await renderApp('/')
 
-    await user.click(screen.getByRole('button', { name: '日本語' }))
+    // The switch is in the phone's header row and in the navigation; a browser displays one of the two, jsdom lays out neither.
+    await user.click(screen.getAllByRole('button', { name: '日本語' })[0])
 
     expect(await screen.findByRole('link', { name: 'お品書き' })).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('ja')
-    expect(screen.getByRole('button', { name: 'English' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'English' })).toHaveLength(2)
   })
 
   it('keeps a lost visitor inside the site, with a way on', async () => {

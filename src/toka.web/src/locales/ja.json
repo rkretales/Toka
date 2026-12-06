@@ -4,6 +4,7 @@
     "home": "灯花 ホーム",
     "menu": "お品書き",
     "book": "ご予約",
+    "bookShort": "予約",
     "order": "お持ち帰り・配達",
     "catering": "ケータリング",
     "switchLanguage": "English",
@@ -24,15 +25,39 @@
       "counterPrice": "おまかせ €165",
       "tatamiTitle": "座敷",
       "tatamiBody": "四名様から十名様までの個室が二間。専任の係がご案内します。最低ご利用金額がございます。",
-      "tatamiPrice": "一室 €600より"
+      "tatamiPrice": "一室 €600より",
+      "diningMeta": "1〜6名様 · 昼・夜",
+      "counterMeta": "8席 · 18:00・20:45",
+      "tatamiMeta": "2間 · 4〜10名様",
+      "reserve": "予約する"
     },
-    "hoursTitle": "営業時間",
+    "hoursTitle": "営業時間・アクセス",
     "lunch": "昼　木曜〜日曜　12:00–14:30",
     "dinner": "夜　火曜〜日曜　18:00–22:00",
     "closed": "月曜定休",
     "findTitle": "アクセス",
     "address": "〒1001 ハーバーシティ ランタン通り⁠1",
-    "directions": "オールドハーバー駅から徒歩5分。入口の提灯が目印です。"
+    "directions": "オールドハーバー駅から徒歩5分。入口の提灯が目印です。",
+    "viewMenu": "お品書きを見る",
+    "plate": {
+      "position": "第{{n}}候／七十二候",
+      "next": "次の候は{{date}}から",
+      "calendar": "七十二候"
+    },
+    "status": {
+      "closed": "本日は定休日です",
+      "dinner": "本日は夜のみ営業　18:00–22:00",
+      "both": "本日は昼・夜ともに営業"
+    },
+    "reserveBody": "ご予約は60日先まで承ります。カウンターと座敷は予約金をお預かりします。",
+    "map": {
+      "alt": "地図：灯花はランタン通り1番、オールドハーバー駅から徒歩5分です。",
+      "station": "オールドハーバー駅",
+      "lane": "ランタン通り",
+      "harbour": "旧港",
+      "walk": "徒歩5分",
+      "address": "ランタン通り1"
+    }
   },
   "footer": {
     "contact": "ご予約：reservations@toka.test",
@@ -50,6 +75,7 @@
     "alaCarte": "アラカルト",
     "perGuest": "お一人⁠様 {{price}}",
     "contains": "アレルゲン：{{list}}",
+    "noAllergens": "表示対象のアレルゲンなし",
     "filterLegend": "次を含む料理を除く",
     "hidden_one": "{{count}}品を非表示",
     "hidden_other": "{{count}}品を非表示",
@@ -58,7 +84,14 @@
     "allergenNote": "すべての料理にアレルゲンを表示しています。アレルギーはご予約時にお知らせください。可能な限り対応いたします。",
     "soldOut": "本日終了",
     "filterToggle": "アレルゲンで絞り込む",
-    "setMenusHidden": "コースは表示していません（{{list}}を含みます）。コースは厨房で調整できますので、ご予約の際にお知らせください。"
+    "setMenusHidden": "コースは表示していません（{{list}}を含みます）。コースは厨房で調整できますので、ご予約の際にお知らせください。",
+    "sectionsLabel": "お品書きの目次",
+    "clearAll": "すべて解除",
+    "leftOut_one": "{{count}}件を除外",
+    "leftOut_other": "{{count}}件を除外",
+    "nextTitle": "お席へどうぞ",
+    "nextBody": "季節のお席のご予約、またはお持ち帰り・配達のご注文を承ります。",
+    "orderTakeaway": "お持ち帰りを注文する"
   },
   "allergen": {
     "gluten": "小麦",

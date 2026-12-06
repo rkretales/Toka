@@ -253,7 +253,7 @@ export function OrderPage() {
                       <span className="text-g-sm text-muted">{t('order.soldOut')}</span>
                     ) : (
                       <span className="flex items-center gap-2">
-                        <button type="button" aria-label={t('order.remove', { name: primary(dish.name) })} disabled={!quantities[dish.id]} onClick={() => change(dish.id, -1)} className="grid size-9 place-items-center rounded-sm border border-rule disabled:opacity-40">
+                        <button type="button" aria-label={t('order.remove', { name: primary(dish.name) })} disabled={!quantities[dish.id]} onClick={() => change(dish.id, -1)} className="grid size-9 place-items-center rounded-sm border border-field-edge disabled:opacity-40">
                           <Minus size={16} strokeWidth={1.5} aria-hidden="true" />
                         </button>
                         <span className="tabular w-5 text-center">{quantities[dish.id] ?? 0}</span>

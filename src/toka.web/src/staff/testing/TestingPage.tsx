@@ -7,7 +7,7 @@ import { useStaffMember } from '../auth'
 type Scenario = { group: string; title: string; detail: string; reference: string; path: string }
 
 const groups: { name: string; intro: string }[] = [
-  { name: "Today's service", intro: 'A dinner in full swing, even on a day Tōka is closed: try Arrived, Seated, No-show and closing a bill on the floor.' },
+  { name: "Today's service", intro: 'A dinner in full swing, even on a day Tōka is closed: try Arrived, Seat, No-show and closing a bill on the floor.' },
   { name: 'Bookings', intro: 'Guest links for the next open day: change or cancel a booking, or pay or decline a deposit.' },
   { name: 'Orders', intro: 'One order in each status: move them along on the kitchen screen, or follow one as the guest.' },
   { name: 'Catering', intro: 'One event in each status: send a quote, accept it as the guest, pay the balance.' },
@@ -69,12 +69,12 @@ export function TestingPage() {
               <button type="button" onClick={() => reset.mutate()} disabled={reset.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper disabled:opacity-60">
                 {reset.isPending ? 'Resetting…' : 'Reset test data'}
               </button>
-              <button type="button" onClick={() => setConfirming(false)} className="h-8 rounded-sm border border-rule px-3">
+              <button type="button" onClick={() => setConfirming(false)} className="h-8 rounded-sm border border-field-edge px-3">
                 Keep it
               </button>
             </>
           ) : (
-            <button type="button" onClick={() => setConfirming(true)} className="h-8 rounded-sm border border-rule px-3">
+            <button type="button" onClick={() => setConfirming(true)} className="h-8 rounded-sm border border-field-edge px-3">
               Reset test data…
             </button>
           )}

@@ -16,6 +16,9 @@ describe('staff sign-in', () => {
     await renderApp('/staff')
 
     expect(await screen.findByRole('heading', { name: 'Staff sign-in' })).toBeInTheDocument()
+    // The door has the house's own theme switch, and the email field shows the shape of a staff address.
+    expect(screen.getByRole('button', { name: /Use (dark|light) theme/ })).toBeInTheDocument()
+    expect(screen.getByLabelText('Email address')).toHaveAttribute('placeholder', 'name@toka.test')
   })
 
   it('offers demo logins only when the restaurant runs in demo mode', async () => {

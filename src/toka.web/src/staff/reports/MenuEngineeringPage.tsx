@@ -109,7 +109,7 @@ export function MenuEngineeringPage() {
         {report.data && report.data.sections.length > 0 && (
           <label className="text-s-xs">
             <span className="block font-medium">Section</span>
-            <select value={section?.sectionId} onChange={(e) => setChosen(e.target.value)} className="mt-1 h-8 rounded-sm border border-rule bg-paper px-2 text-s-base">
+            <select value={section?.sectionId} onChange={(e) => setChosen(e.target.value)} className="mt-1 h-8 rounded-sm border border-field-edge bg-paper px-2 text-s-base">
               {report.data.sections.map((s) => (
                 <option key={s.sectionId} value={s.sectionId}>
                   {s.name}

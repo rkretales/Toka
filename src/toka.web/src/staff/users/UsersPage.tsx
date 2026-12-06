@@ -85,7 +85,7 @@ export function UsersPage() {
                           aria-label={`Role for ${u.name}`}
                           value={drafts[u.id] ?? u.role}
                           onChange={(e) => setDrafts({ ...drafts, [u.id]: e.target.value as StaffRole })}
-                          className="h-8 rounded-sm border border-rule bg-paper px-2"
+                          className="h-8 rounded-sm border border-field-edge bg-paper px-2"
                         >
                           {roles.map((r) => (
                             <option key={r} value={r}>
@@ -128,7 +128,7 @@ export function UsersPage() {
                     className={`py-1 text-right max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:justify-end max-sm:gap-y-1 max-sm:py-0 ${confirmingDisable === u.id ? 'max-sm:col-span-2 max-sm:justify-start max-sm:text-left' : 'max-sm:[grid-area:actions]'}`}
                   >
                     {!own && u.invited && !u.disabled && (
-                      <button type="button" onClick={() => resend.isPending || resend.mutate(u.id, { onSuccess: () => setSaved(`Invitation sent again to ${u.name}.`) })} className="mr-2 h-8 rounded-sm border border-rule px-2 text-s-xs">
+                      <button type="button" onClick={() => resend.isPending || resend.mutate(u.id, { onSuccess: () => setSaved(`Invitation sent again to ${u.name}.`) })} className="mr-2 h-8 rounded-sm border border-field-edge px-2 text-s-xs">
                         Resend invitation to {u.name}
                       </button>
                     )}
@@ -174,7 +174,7 @@ export function UsersPage() {
                             setConfirmingDisable(u.id)
                             focusSoon(`disable-question-${u.id}`)
                           }}
-                          className={`h-8 rounded-sm px-2 text-s-xs ${u.disabled ? 'border border-rule' : 'text-muted underline'}`}
+                          className={`h-8 rounded-sm px-2 text-s-xs ${u.disabled ? 'border border-field-edge' : 'text-muted underline'}`}
                         >
                           {u.disabled ? `Restore ${u.name}` : `Disable ${u.name}`}
                         </button>

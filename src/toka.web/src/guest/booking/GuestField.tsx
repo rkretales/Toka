@@ -2,7 +2,7 @@ import { CircleAlert } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-export const guestControl = 'mt-1 h-11 w-full rounded-sm border border-rule bg-paper px-3 text-g-base aria-invalid:border-error'
+export const guestControl = 'mt-1 h-11 w-full rounded-sm border border-field-edge bg-paper px-3 text-g-base aria-invalid:border-error'
 
 /**
  * A labelled guest-site field with an optional hint, and an error beneath it with an icon (never

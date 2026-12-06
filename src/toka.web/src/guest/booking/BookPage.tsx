@@ -219,7 +219,7 @@ export function BookPage() {
                   {offers.map((offer) => (
                     <label
                       key={offer.time}
-                      className="tabular relative inline-flex min-h-11 min-w-20 cursor-pointer flex-col items-center justify-center rounded-sm border border-rule px-3 py-1.5 has-checked:border-ink has-checked:bg-ink has-checked:text-paper has-disabled:cursor-not-allowed has-disabled:text-muted has-disabled:line-through has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[var(--shu)]"
+                      className="tabular relative inline-flex min-h-11 min-w-20 cursor-pointer flex-col items-center justify-center rounded-sm border border-field-edge px-3 py-1.5 has-checked:border-ink has-checked:bg-ink has-checked:text-paper has-disabled:cursor-not-allowed has-disabled:text-muted has-disabled:line-through has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[var(--shu)]"
                     >
                       <input type="radio" name="time" value={offer.time} checked={time === offer.time} disabled={!offer.available} onChange={() => {
                         setTime(offer.time)

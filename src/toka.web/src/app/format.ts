@@ -14,6 +14,20 @@ export function formatMoney(money: Money, language: string) {
   }).format(money.amount)
 }
 
+/**
+ * A price as a menu card prints it: whole euros stand alone (€24, €95), and cents show only when
+ * there are any (€9.50). Bills, baskets and totals keep `formatMoney`, always to the cent.
+ */
+export function formatMenuPrice(money: Money, language: string) {
+  const digits = Number.isInteger(money.amount) ? 0 : 2
+  return new Intl.NumberFormat(locales[language] ?? 'en-IE', {
+    style: 'currency',
+    currency: money.currency,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(money.amount)
+}
+
 /** The time now (hh:mm, 24-hour) in the restaurant's time zone, not the browser's. */
 export const nowIn = (timeZone: string) => new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
 

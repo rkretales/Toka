@@ -125,7 +125,7 @@ function RecipeEditor({ dish, initial, onDone, onSaved }: { dish: DishCostRow; i
                 onChange={(e) => setRows(rows.map((r, i) => (i === index ? { ...r, item: e.target.value } : r)))}
                 aria-invalid={problems.item ? true : undefined}
                 aria-describedby={problems.item ? `line-${row.key}-item` : undefined}
-                className="mt-1 h-8 w-full rounded-sm border border-rule bg-paper px-2 aria-invalid:border-error"
+                className="mt-1 h-8 w-full rounded-sm border border-field-edge bg-paper px-2 aria-invalid:border-error"
               >
                 <option value="">Choose…</option>
                 <optgroup label="Prep recipes">
@@ -155,7 +155,7 @@ function RecipeEditor({ dish, initial, onDone, onSaved }: { dish: DishCostRow; i
                   onChange={(e) => setRows(rows.map((r, i) => (i === index ? { ...r, quantity: e.target.value } : r)))}
                   aria-invalid={problems.quantity ? true : undefined}
                   aria-describedby={problems.quantity ? `line-${row.key}-quantity` : undefined}
-                  className="tabular mt-1 h-8 w-[6.5rem] rounded-sm border border-rule bg-paper px-2 text-right aria-invalid:border-error"
+                  className="tabular mt-1 h-8 w-[6.5rem] rounded-sm border border-field-edge bg-paper px-2 text-right aria-invalid:border-error"
                 />
               </label>
               {/* The unit and the bin sit level with the fields, under an empty label line, even when a line shows an error. */}
@@ -198,7 +198,7 @@ function RecipeEditor({ dish, initial, onDone, onSaved }: { dish: DishCostRow; i
           setRows([...rows, { key: Date.now(), item: '', quantity: '' }])
           requestAnimationFrame(() => [...(list?.querySelectorAll<HTMLElement>('li select') ?? [])].at(-1)?.focus())
         }}
-        className="h-8 rounded-sm border border-rule px-3 hover:bg-surface"
+        className="h-8 rounded-sm border border-field-edge px-3 hover:bg-surface"
       >
         Add line
       </button>
@@ -207,7 +207,7 @@ function RecipeEditor({ dish, initial, onDone, onSaved }: { dish: DishCostRow; i
         <button type="submit" disabled={save.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
           Save recipe
         </button>
-        <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
+        <button type="button" onClick={onDone} className="h-8 rounded-sm border border-field-edge px-3 hover:bg-surface">
           Cancel
         </button>
       </PanelFoot>

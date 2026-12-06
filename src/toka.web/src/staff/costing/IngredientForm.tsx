@@ -74,7 +74,7 @@ export function IngredientForm({ today, onDone, onSaved }: { today: string; onDo
         <button type="submit" disabled={create.isPending} className="h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-60">
           Save ingredient
         </button>
-        <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
+        <button type="button" onClick={onDone} className="h-8 rounded-sm border border-field-edge px-3 hover:bg-surface">
           Cancel
         </button>
       </PanelFoot>

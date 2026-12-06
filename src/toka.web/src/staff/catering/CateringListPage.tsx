@@ -75,14 +75,14 @@ export function CateringListPage() {
       </h1>
 
       <div className="space-y-2">
-        <div role="group" aria-label="Show" className="inline-flex flex-wrap rounded-sm border border-rule">
+        <div role="group" aria-label="Show" className="inline-flex flex-wrap rounded-sm border border-field-edge">
           {views.map((v) => (
             <button
               key={v.key}
               type="button"
               aria-pressed={view === v.key}
               onClick={() => setChosen(v.key)}
-              className="inline-flex h-8 items-center gap-2 border-rule px-3 not-first:border-l hover:bg-surface aria-pressed:bg-ink aria-pressed:font-medium aria-pressed:text-paper"
+              className="inline-flex h-8 items-center gap-2 border-field-edge px-3 not-first:border-l hover:bg-surface aria-pressed:bg-ink aria-pressed:font-medium aria-pressed:text-paper"
             >
               {v.label}
               <span className="tabular text-s-xs opacity-80">{lists[v.key].length}</span>

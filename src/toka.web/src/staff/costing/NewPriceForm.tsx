@@ -102,7 +102,7 @@ export function NewPriceForm({ ingredient, today, onDone, onSaved }: { ingredien
             Check impact
           </button>
         )}
-        <button type="button" onClick={onDone} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
+        <button type="button" onClick={onDone} className="h-8 rounded-sm border border-field-edge px-3 hover:bg-surface">
           Cancel
         </button>
       </PanelFoot>

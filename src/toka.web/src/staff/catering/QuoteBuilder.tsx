@@ -138,7 +138,7 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
                     ;(next ?? form?.querySelector<HTMLElement>('[data-add-line]'))?.focus()
                   })
                 }}
-                className="mt-1 grid size-8 place-items-center rounded-sm border border-rule"
+                className="mt-1 grid size-8 place-items-center rounded-sm border border-field-edge"
               >
                 <X size={14} strokeWidth={1.5} aria-hidden="true" />
               </button>
@@ -155,7 +155,7 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
           setExtras([...extras, { key: Date.now() + extras.length, name: '', quantity: '1', unitGross: '', vatCategory: 'food' }])
           requestAnimationFrame(() => [...(form?.querySelectorAll<HTMLElement>('fieldset') ?? [])].at(-1)?.querySelector<HTMLElement>('input')?.focus())
         }}
-        className="inline-flex h-8 items-center gap-1 rounded-sm border border-rule px-2 text-s-xs"
+        className="inline-flex h-8 items-center gap-1 rounded-sm border border-field-edge px-2 text-s-xs"
       >
         <Plus size={14} strokeWidth={1.5} aria-hidden="true" />
         Add a line

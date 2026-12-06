@@ -14,7 +14,7 @@ type Group = { id: string; title: string; items: Item[] }
 /** Lower case without accents, so "sake" finds "Saké" and "BREAM" finds "Sea bream". */
 const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('en')
 
-const stepper = 'grid size-8 shrink-0 place-items-center rounded-sm border border-rule hover:bg-surface disabled:opacity-40 disabled:hover:bg-transparent'
+const stepper = 'grid size-8 shrink-0 place-items-center rounded-sm border border-field-edge hover:bg-surface disabled:opacity-40 disabled:hover:bg-transparent'
 
 /**
  * A light record of what the table had: items, quantities, how they paid (R25). Prices come from
@@ -151,7 +151,7 @@ export function BillForm({ booking, onClosed, onCancel }: { booking: FloorBookin
         <button type="submit" disabled={close.isPending} className="tabular h-8 rounded-sm bg-ink px-3 font-medium text-paper hover:opacity-90 disabled:opacity-50">
           Close bill · {formatMoney({ amount: total, currency }, 'en')}
         </button>
-        <button type="button" onClick={onCancel} className="h-8 rounded-sm border border-rule px-3 hover:bg-surface">
+        <button type="button" onClick={onCancel} className="h-8 rounded-sm border border-field-edge px-3 hover:bg-surface">
           Cancel
         </button>
       </PanelFoot>
