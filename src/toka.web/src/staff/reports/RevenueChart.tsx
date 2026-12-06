@@ -38,7 +38,7 @@ export function RevenueChart({ days, currency }: { days: DayRevenue[]; currency:
       <ul aria-hidden="true" className="flex flex-wrap gap-x-4 gap-y-1 text-s-xs">
         {channels.map((c) => (
           <li key={c.key} className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-[2px]" style={{ background: c.color }} />
+            <span className="size-2.5 rounded-sm" style={{ background: c.color }} />
             {c.label}
           </li>
         ))}
@@ -85,7 +85,7 @@ export function RevenueChart({ days, currency }: { days: DayRevenue[]; currency:
         {hover !== null && days[hover] && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-2 z-10 min-w-40 -translate-y-full rounded-sm border border-rule bg-paper p-2 text-s-xs shadow-[var(--overlay-shadow)]"
+            className="pointer-events-none absolute -top-2 z-10 min-w-40 -translate-y-full rounded-sm border border-transparent bg-paper p-2 text-s-xs shadow-[var(--overlay-shadow)]"
             // The bars start after the 2.75rem axis gutter.
             style={{ left: `clamp(0%, calc(2.75rem + (100% - 2.75rem) * ${centre(hover) / 100}), calc(100% - 10rem))` }}
           >
@@ -93,7 +93,7 @@ export function RevenueChart({ days, currency }: { days: DayRevenue[]; currency:
             {channels.map((c) => (
               <p key={c.key} className="flex justify-between gap-3 tabular">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="size-2 rounded-[2px]" style={{ background: c.color }} />
+                  <span className="size-2 rounded-sm" style={{ background: c.color }} />
                   {c.label}
                 </span>
                 {money(days[hover][c.key])}

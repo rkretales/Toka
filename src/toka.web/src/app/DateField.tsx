@@ -85,7 +85,7 @@ export function DateField({ id, describedBy, value, onChange, min, max, isAvaila
         </svg>
       </button>
       {open && (
-        <div role="dialog" aria-label={t('calendar.choose')} className={`popover-in absolute top-full z-20 mt-1 rounded-md bg-paper p-3 shadow-[var(--overlay-shadow)] ${align === 'end' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}>
+        <div role="dialog" aria-label={t('calendar.choose')} className={`popover-in absolute top-full z-20 mt-1 rounded-md border border-transparent bg-paper p-3 shadow-[var(--overlay-shadow)] ${align === 'end' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}>
           <Calendar
             value={value}
             min={min}

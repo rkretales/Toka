@@ -104,7 +104,7 @@ function PinnedNote({ role, icon, onDismiss, children }: { role?: 'alert'; icon:
   }, [id])
 
   return (
-    <div ref={note} role={role} className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-md items-start gap-2 rounded-md bg-paper p-3 text-s-base shadow-[var(--overlay-shadow)]">
+    <div ref={note} role={role} className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-md items-start gap-2 rounded-md border border-transparent bg-paper p-3 text-s-base shadow-[var(--overlay-shadow)]">
       {icon}
       <p className="min-w-0 flex-1">{children}</p>
       <button

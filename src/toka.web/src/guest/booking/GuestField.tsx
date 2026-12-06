@@ -54,7 +54,7 @@ export function FormAlert({ children, focus = true }: { children: ReactNode; foc
     ;(invalid ?? alert.current)?.focus()
   }, [children, focus])
   return (
-    <p ref={alert} role="alert" tabIndex={-1} className="flex max-w-prose items-start gap-2 text-error outline-none">
+    <p ref={alert} role="alert" tabIndex={-1} className="flex max-w-prose items-start gap-2 text-error focus:outline-hidden">
       <CircleAlert size={18} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0" />
       <span>{children}</span>
     </p>

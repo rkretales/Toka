@@ -4,6 +4,22 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- The browser bar takes the paper colour (--paper, light and dark). -->
+    <meta name="theme-color" data-theme-color="light" media="(prefers-color-scheme: light)" content="#f8f7f4" />
+    <meta name="theme-color" data-theme-color="dark" media="(prefers-color-scheme: dark)" content="#161311" />
+    <script>
+      // A light or dark choice from an earlier visit applies before the first paint, so the page
+      // never flashes the system's scheme first. Keep in step with src/app/theme.ts.
+      try {
+        var theme = localStorage.getItem('toka.theme')
+        if (theme === 'light' || theme === 'dark') {
+          document.documentElement.dataset.theme = theme
+          document.querySelectorAll('meta[data-theme-color]').forEach(function (meta) {
+            meta.media = meta.dataset.themeColor === theme ? 'all' : 'not all'
+          })
+        }
+      } catch (e) {}
+    </script>
     <meta name="description" content="Tōka 灯花 — kaiseki, omakase counter and tatami rooms. A fictional restaurant built as a portfolio project." />
     <title>Tōka 灯花</title>
   </head>

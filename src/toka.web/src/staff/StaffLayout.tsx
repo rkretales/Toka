@@ -135,7 +135,7 @@ export function StaffLayout() {
           {/* Still signed in: said where the user is, and Sign out stays focused to try again. */}
           <ActionAlert error={signOut.error} subject="Sign out" onDismiss={() => signOut.reset()} />
         </header>
-        <main id="staff-main" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none">
+        <main id="staff-main" tabIndex={-1} className="min-w-0 flex-1 p-4 focus:outline-hidden">
           {closed ? <NotForRole screen={closed.label} roles={closed.roles} /> : <Outlet />}
         </main>
       </div>

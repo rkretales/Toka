@@ -49,7 +49,7 @@ function EventActions({ eventId, status }: { eventId: string; status: CateringSt
       {cancellable.has(status) &&
         (confirmingCancel ? (
           <span role="group" aria-label="Cancel this event?" className="inline-flex flex-wrap items-center gap-2">
-            <span id="event-cancel-question" tabIndex={-1} className="font-medium outline-none">
+            <span id="event-cancel-question" tabIndex={-1} className="font-medium focus:outline-hidden">
               Cancel this event? The refund follows the 14-day rule.
             </span>
             <button type="button" onClick={() => move.isPending || move.mutate('cancelled', { onSettled: backToCancel })} aria-disabled={move.isPending || undefined} className="h-8 rounded-sm border border-error px-2 text-s-xs text-error aria-disabled:opacity-60">
@@ -99,7 +99,7 @@ export function CateringEventPage({ eventId }: { eventId: string }) {
         <h1 className="text-s-xl font-semibold">
           {e.reference} · {e.guestName}
         </h1>
-        <p id="event-status" tabIndex={-1} className="text-muted outline-none">
+        <p id="event-status" tabIndex={-1} className="text-muted focus:outline-hidden">
           {statusLabels[e.status]} · {longDate(e.eventDate)} {e.startTime} · {e.guests} guests
         </p>
       </header>

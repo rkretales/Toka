@@ -216,7 +216,7 @@ function MergeDuplicate({ guest }: { guest: GuestProfile }) {
             {/* Merging cannot be undone, so it asks first, under the profile chosen. */}
             {confirming === m.id && (
               <div role="group" aria-labelledby={`merge-question-${m.id}`} className="mt-1 space-y-2 border-l-2 border-error pl-3">
-                <p id={`merge-question-${m.id}`} tabIndex={-1} className="text-s-base outline-none">
+                <p id={`merge-question-${m.id}`} tabIndex={-1} className="text-s-base focus:outline-hidden">
                   Merge {guest.name} into {m.name} ({m.email})? Bookings, visits and notes move to that profile and this one goes. It cannot be undone.
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -304,7 +304,7 @@ function PrivacyActions({ guest }: { guest: GuestProfile }) {
       {/* The question opens under its button, with focus on it; Keep goes back to Anonymise. */}
       {confirming && (
         <div role="group" aria-labelledby={questionId} className="space-y-2 border-l-2 border-error pl-3">
-          <p id={questionId} tabIndex={-1} className="outline-none">
+          <p id={questionId} tabIndex={-1} className="focus:outline-hidden">
             This removes {guest.name}&apos;s name, contact details, allergies and notes. It cannot be undone.
           </p>
           <div className="flex flex-wrap gap-2">

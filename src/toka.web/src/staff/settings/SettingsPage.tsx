@@ -242,7 +242,7 @@ function Closures({ onSaved }: { onSaved: (message: string) => void }) {
 
   return (
     <section className="max-w-2xl space-y-3">
-      <h2 id={headingId} tabIndex={-1} className="text-s-base font-semibold outline-none">
+      <h2 id={headingId} tabIndex={-1} className="text-s-base font-semibold focus:outline-hidden">
         Closures
       </h2>
       <p className="text-s-xs text-muted">No bookings are taken on a closed day or service; a closed day or dinner also stops delivery and takeaway.</p>

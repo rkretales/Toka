@@ -174,7 +174,7 @@ export function QuoteBuilder({ event }: { event: EventDetail }) {
         </p>
       )}
       {send.isSuccess && (
-        <p id="quote-sent" role="status" tabIndex={-1} className="outline-none">
+        <p id="quote-sent" role="status" tabIndex={-1} className="focus:outline-hidden">
           Version {send.data.number} sent to {event.guestEmail}.
         </p>
       )}

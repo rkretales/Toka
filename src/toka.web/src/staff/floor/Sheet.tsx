@@ -43,7 +43,7 @@ export function Sheet({ label, open, onClose, onClosed, children }: { label: str
         else onClose()
         onClosed?.()
       }}
-      className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-md overflow-y-auto border-0 bg-paper p-0 text-ink shadow-[var(--overlay-shadow)] backdrop:bg-[oklch(0.2_0.01_250/0.35)]"
+      className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-md overflow-y-auto border-0 border-l border-transparent bg-paper p-0 text-ink shadow-[var(--overlay-shadow)] backdrop:bg-scrim"
     >
       <div className="sticky top-0 z-10 flex justify-end bg-paper px-2 pt-2">
         <button type="button" aria-label="Close" onClick={onClose} className="grid size-9 place-items-center rounded-sm hover:bg-surface">

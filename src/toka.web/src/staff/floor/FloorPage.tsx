@@ -116,7 +116,7 @@ export function FloorPage({ date, onDateChange }: { date: string; onDateChange: 
           </div>
         </header>
 
-        <p id="floor-notice" role="status" tabIndex={-1} className="flex items-start gap-1.5 font-medium outline-none empty:hidden">
+        <p id="floor-notice" role="status" tabIndex={-1} className="flex items-start gap-1.5 font-medium focus:outline-hidden empty:hidden">
           {notice && <CircleCheck size={16} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0 text-success" />}
           {notice}
         </p>

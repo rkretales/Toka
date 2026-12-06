@@ -241,7 +241,7 @@ export function BookPage() {
               <div className="max-w-prose space-y-3 border-l-2 border-rule pl-4">
                 {!waitlist.isSuccess && <p className="text-muted">{t('book.waitlistIntro')}</p>}
                 {waitlist.isSuccess ? (
-                  <p id="waitlisted" role="status" tabIndex={-1} className="font-medium outline-none">
+                  <p id="waitlisted" role="status" tabIndex={-1} className="font-medium focus:outline-hidden">
                     {t('book.waitlisted')}
                   </p>
                 ) : (

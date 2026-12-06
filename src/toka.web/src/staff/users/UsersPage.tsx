@@ -135,7 +135,7 @@ export function UsersPage() {
                     {!own &&
                       (confirmingDisable === u.id ? (
                         <span role="group" aria-label={`Disable ${u.name}?`} className="inline-flex flex-wrap items-center justify-end gap-2">
-                          <span id={`disable-question-${u.id}`} tabIndex={-1} className="text-s-xs font-medium outline-none">
+                          <span id={`disable-question-${u.id}`} tabIndex={-1} className="text-s-xs font-medium focus:outline-hidden">
                             Sign {u.name} out and disable?
                           </span>
                           <button
@@ -251,7 +251,7 @@ function InviteForm({ onInvited }: { onInvited: () => void }) {
         invite.isError && <FormAlert>{staffProblem(invite.error, 'The invitation could not be sent.')}</FormAlert>
       )}
       {invite.isSuccess && (
-        <p id="invite-sent" role="status" tabIndex={-1} className="outline-none">
+        <p id="invite-sent" role="status" tabIndex={-1} className="focus:outline-hidden">
           Invitation sent to {invite.variables.email}.
         </p>
       )}

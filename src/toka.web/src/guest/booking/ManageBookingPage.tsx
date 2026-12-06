@@ -123,7 +123,7 @@ export function ManageBookingPage({ token }: { token: string }) {
           </div>
         )}
 
-        <p id="cancelled-note" role="status" tabIndex={-1} className="mt-6 outline-none">
+        <p id="cancelled-note" role="status" tabIndex={-1} className="mt-6 focus:outline-hidden">
           {cancel.isSuccess && `${t('manage.cancelled')}${cancel.data.refunded.amount > 0 ? ` ${t('manage.refunding', { amount: money(cancel.data.refunded.amount) })}` : ''}`}
         </p>
         {(cancel.isSuccess || ['cancelled', 'lapsed', 'completed', 'no-show'].includes(b.status)) && (
@@ -147,7 +147,7 @@ export function ManageBookingPage({ token }: { token: string }) {
 
         {mode === 'cancel' && changeable.includes(b.status) && (
           <div role="group" aria-labelledby="cancel-question" className="mt-6 border-l-2 border-shu pl-4">
-            <p id="cancel-question" tabIndex={-1} className="font-medium">
+            <p id="cancel-question" tabIndex={-1} className="font-medium focus:outline-hidden">
               {t('manage.cancelQuestion')}
             </p>
             {b.depositPaid.amount > 0 && (
@@ -191,7 +191,7 @@ export function ManageBookingPage({ token }: { token: string }) {
           />
         )}
         {changedNote && mode === 'view' && (
-          <p id="changed-note" role="status" tabIndex={-1} className="mt-6 font-medium outline-none">
+          <p id="changed-note" role="status" tabIndex={-1} className="mt-6 font-medium focus:outline-hidden">
             {changedNote}
           </p>
         )}

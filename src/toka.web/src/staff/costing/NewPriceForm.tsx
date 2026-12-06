@@ -52,7 +52,7 @@ export function NewPriceForm({ ingredient, today, onDone, onSaved }: { ingredien
 
       {stillChecked && preview.data && (
         <div>
-          <p id={impactId} tabIndex={-1} className="font-medium outline-none">
+          <p id={impactId} tabIndex={-1} className="font-medium focus:outline-hidden">
             {preview.data.affected.length === 0 ? 'No recipe uses this ingredient.' : 'Dishes affected'}
           </p>
           {preview.data.affected.length > 0 && (

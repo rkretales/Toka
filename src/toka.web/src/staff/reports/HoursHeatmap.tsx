@@ -27,7 +27,7 @@ export function HoursHeatmap({ cells }: { cells: Cell[] }) {
       <div
         role="img"
         aria-label={`Busiest hours by weekday${peak ? `. Peak: ${peak.weekday} at ${peak.hour}:00 with ${peak.covers} covers and ${peak.orders} orders.` : '.'}`}
-        className="relative grid gap-[2px] text-s-xs"
+        className="relative grid gap-0.5 text-s-xs"
         style={{ gridTemplateColumns: `2.5rem repeat(${hours.length}, minmax(0, 1fr))` }}
         onMouseLeave={() => setHover(null)}
       >
@@ -50,7 +50,7 @@ export function HoursHeatmap({ cells }: { cells: Cell[] }) {
                   key={h}
                   aria-hidden="true"
                   onMouseEnter={() => setHover(cell ?? null)}
-                  className="h-6 rounded-[2px] border border-rule"
+                  className="h-6 rounded-sm border border-rule"
                   style={{ background: value === 0 ? 'transparent' : steps[Math.min(steps.length - 1, Math.floor((value / max) * steps.length))] }}
                 />
               )
@@ -58,7 +58,7 @@ export function HoursHeatmap({ cells }: { cells: Cell[] }) {
           </Fragment>
         ))}
         {hover && (
-          <p aria-hidden="true" className="pointer-events-none absolute -top-1 right-0 -translate-y-full rounded-sm border border-rule bg-paper px-2 py-1 shadow-[var(--overlay-shadow)] tabular">
+          <p aria-hidden="true" className="pointer-events-none absolute -top-1 right-0 -translate-y-full rounded-sm border border-transparent bg-paper px-2 py-1 shadow-[var(--overlay-shadow)] tabular">
             {hover.weekday} {hover.hour}:00 · {hover.covers} covers · {hover.orders} orders
           </p>
         )}
@@ -66,7 +66,7 @@ export function HoursHeatmap({ cells }: { cells: Cell[] }) {
       <p aria-hidden="true" className="flex items-center gap-1 text-s-xs text-muted">
         Fewer
         {steps.map((s) => (
-          <span key={s} className="h-2.5 w-4 rounded-[2px]" style={{ background: s }} />
+          <span key={s} className="h-2.5 w-4 rounded-sm" style={{ background: s }} />
         ))}
         More
       </p>

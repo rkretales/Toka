@@ -271,12 +271,12 @@ export function OrderPage() {
 
         {/* From lg the basket stays in view beside the menu; taller than the window, it scrolls inside with the button pinned at its foot. */}
         <form ref={form} id="basket" onSubmit={placeOrder} noValidate aria-labelledby="basket-title" className="col-span-12 scroll-mt-6 space-y-6 lg:sticky lg:top-8 lg:col-span-5 lg:max-h-[calc(100dvh-4rem)] lg:scroll-pb-36 lg:self-start lg:overflow-y-auto lg:pr-1">
-          <h2 id="basket-title" tabIndex={-1} className="font-serif text-g-xl outline-none">
+          <h2 id="basket-title" tabIndex={-1} className="font-serif text-g-xl focus:outline-hidden">
             {t('order.basket')}
           </h2>
           {lines.length === 0 ? (
             // Focusable, so an order sent with nothing in it brings the guest back here from far down the page.
-            <p data-field="items" tabIndex={-1} className={errors.items ? 'flex items-start gap-1.5 text-error' : 'text-muted'}>
+            <p data-field="items" tabIndex={-1} className={errors.items ? 'flex items-start gap-1.5 text-error focus:outline-hidden' : 'text-muted focus:outline-hidden'}>
               {errors.items && <CircleAlert size={16} strokeWidth={1.5} aria-hidden="true" className="mt-1 shrink-0" />}
               {errors.items ?? t('order.empty')}
             </p>
@@ -294,14 +294,14 @@ export function OrderPage() {
                 <dt>{t('order.deliveryFee')}</dt>
                 <dd>{method !== 'delivery' ? '—' : !postcodeKnown ? t('order.feeByPostcode') : pricing || !basket ? '…' : basket.deliveryFee.amount === 0 ? t('order.free') : formatMoney(basket.deliveryFee, language)}</dd>
               </div>
-              <div id="order-total" tabIndex={-1} className="flex justify-between py-2 font-medium outline-none">
+              <div id="order-total" tabIndex={-1} className="flex justify-between py-2 font-medium focus:outline-hidden">
                 <dt>{method === 'delivery' && !postcodeKnown ? t('order.totalBeforeDelivery') : t('order.total')}</dt>
                 <dd data-total aria-live="polite">{priced ? formatMoney(priced.total, language) : priceFailed ? '—' : pendingTotal}</dd>
               </div>
             </dl>
           )}
           {priceFailed && (
-            <p id="price-failed" role="alert" tabIndex={-1} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-error outline-none">
+            <p id="price-failed" role="alert" tabIndex={-1} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-error focus:outline-hidden">
               <span className="inline-flex items-start gap-1.5">
                 <CircleAlert size={16} strokeWidth={1.5} aria-hidden="true" className="mt-1 shrink-0" />
                 {t('order.priceFailed')}
@@ -413,7 +413,7 @@ export function OrderPage() {
               <FormAlert>{t('form.check')}</FormAlert>
             ) : (
               (blocking.length > 0 || (submit.isError && !slotFull)) && (
-                <div id="order-problem" role="alert" tabIndex={-1} className="space-y-1 text-error outline-none">
+                <div id="order-problem" role="alert" tabIndex={-1} className="space-y-1 text-error focus:outline-hidden">
                   {blocking.map((p) => (
                     <p key={`${p.code}${p.dishId ?? ''}`}>{basketProblem(p)}</p>
                   ))}

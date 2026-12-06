@@ -176,7 +176,7 @@ export function MenuEngineeringPage() {
                 Margin →
               </span>
               {hover && (
-                <p aria-hidden="true" className="pointer-events-none absolute -top-2 right-0 -translate-y-full rounded-sm border border-rule bg-paper px-2 py-1 text-s-xs shadow-[var(--overlay-shadow)] tabular">
+                <p aria-hidden="true" className="pointer-events-none absolute -top-2 right-0 -translate-y-full rounded-sm border border-transparent bg-paper px-2 py-1 text-s-xs shadow-[var(--overlay-shadow)] tabular">
                   {hover.name} · {hover.units} sold · {hover.popularityPercent.toFixed(1)}% · {money(hover.averageMargin ?? 0)} margin
                 </p>
               )}

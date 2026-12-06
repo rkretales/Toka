@@ -172,7 +172,7 @@ export function QuotePage({ token }: { token: string }) {
           </h2>
           <div className="col-span-12 mt-4 max-w-prose space-y-4 md:col-span-9 md:mt-0">
             {q.status === 'cancelled' ? (
-              <p id="cancelled-note" role="status" tabIndex={-1} className="outline-none">
+              <p id="cancelled-note" role="status" tabIndex={-1} className="focus:outline-hidden">
                 {t('quote.cancelledNote')}
               </p>
             ) : (
@@ -258,7 +258,7 @@ export function QuotePage({ token }: { token: string }) {
                 {change.isError && !serverFieldErrors(change.error, t).guests && <FormAlert>{problemMessage(change.error, t)}</FormAlert>}
                 {sameCount && <p role="status">{t('quote.nothingChanged')}</p>}
                 {change.isSuccess && !sameCount && (
-                  <p id="guests-changed" role="status" tabIndex={-1} className="outline-none">
+                  <p id="guests-changed" role="status" tabIndex={-1} className="focus:outline-hidden">
                     {t('quote.changed', { number: change.data.version.number })}
                   </p>
                 )}
@@ -282,7 +282,7 @@ export function QuotePage({ token }: { token: string }) {
             )}
             {q.canCancel && confirmingCancel && (
               <div role="group" aria-labelledby="cancel-question" className="border-l-2 border-shu pl-4">
-                <p id="cancel-question" tabIndex={-1} className="font-medium outline-none">
+                <p id="cancel-question" tabIndex={-1} className="font-medium focus:outline-hidden">
                   {t('quote.cancelQuestion')}
                 </p>
                 {q.depositPaid.amount > 0 && <p className="mt-1 text-muted">{q.refundIfCancelled.amount > 0 ? t('quote.cancelRefund', { amount: money(q.refundIfCancelled) }) : t('quote.cancelForfeit', { amount: money(q.depositPaid) })}</p>}

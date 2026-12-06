@@ -13,6 +13,8 @@
   --warning: oklch(0.58 0.12 75);
   --error: oklch(0.5 0.17 22);
   --overlay-shadow: 0 8px 24px oklch(0.2 0.01 60 / 0.12);
+  /* Dims the page behind a modal sheet. */
+  --scrim: oklch(0.2 0.01 250 / 0.35);
   color-scheme: light;
 }
 
@@ -55,6 +57,7 @@
     --warning: oklch(0.8 0.11 80);
     --error: oklch(0.7 0.15 22);
     --overlay-shadow: 0 8px 24px oklch(0 0 0 / 0.4);
+    --scrim: oklch(0 0 0 / 0.5);
     --series-1: #3987e5;
     --series-2: #d95926;
     --series-3: #199e70;
@@ -88,6 +91,7 @@
   --warning: oklch(0.8 0.11 80);
   --error: oklch(0.7 0.15 22);
   --overlay-shadow: 0 8px 24px oklch(0 0 0 / 0.4);
+  --scrim: oklch(0 0 0 / 0.5);
   --series-1: #3987e5;
   --series-2: #d95926;
   --series-3: #199e70;
@@ -120,6 +124,7 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-error: var(--error);
+  --color-scrim: var(--scrim);
 
   /* The system Mincho and Gothic stand in for the Japanese faces until those load. */
   --font-serif: 'Spectral', 'Shippori Mincho', 'Yu Mincho', 'Hiragino Mincho ProN', serif;
@@ -176,9 +181,13 @@
     position: relative;
   }
 
-  /* A heading focused after moving to its page is where reading starts, not a control: no ring. */
+  /*
+   * A heading focused after moving to its page is where reading starts, not a control: no ring.
+   * The outline is transparent rather than removed, so Windows High Contrast still draws it.
+   */
   :is(h1, h2, h3)[tabindex='-1']:focus {
-    outline: none;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
   }
 
   /* A field focused for an error scrolls into view with its label, not flush to the top edge. */
@@ -198,6 +207,10 @@
   dialog {
     scroll-padding-top: 5rem;
     scroll-padding-bottom: 4rem;
+  }
+  /* Scrolling to the end of a panel or sheet stops there instead of carrying on into the page. */
+  :is([data-side-panel], dialog) {
+    overscroll-behavior: contain;
   }
   #staff-main :is(input, select, textarea) {
     scroll-margin-top: 2.5rem;
