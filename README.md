@@ -7,6 +7,20 @@ The platform behind a fictional Japanese restaurant in an unnamed EU city: a kai
 
 It is a portfolio project. The restaurant, its guests and every figure in the demo data are invented.
 
+## Screenshots
+
+The guest site opens on the current micro-season, one of the 72 in the old calendar.
+
+![Guest home on the micro-season 楓蔦黄, Maple leaves and ivy turn yellow](docs/screenshots/guest-home.png)
+
+The host's floor: the room to scale, who is seated, arrived or booked next, the counter and the waitlist.
+
+![Staff floor plan for Tuesday 10 November](docs/screenshots/staff-floor.png)
+
+The Kitchen Screen: today's delivery and takeaway orders by stage, with late tickets and ID checks in words.
+
+![Kitchen Screen with orders by stage](docs/screenshots/kitchen-screen.png)
+
 ## Run it
 
 You need the .NET 10 SDK, Node 24 and Docker.
