@@ -1,9 +1,9 @@
 <Project>
 
   <PropertyGroup>
-    <AspireVersion>13.5.3</AspireVersion>
-    <AspNetCoreVersion>10.0.14</AspNetCoreVersion>
-    <EfCoreVersion>10.0.14</EfCoreVersion>
+    <AspireVersion>13.6.5</AspireVersion>
+    <AspNetCoreVersion>10.0.15</AspNetCoreVersion>
+    <EfCoreVersion>10.0.15</EfCoreVersion>
     <OpenTelemetryVersion>1.17.0</OpenTelemetryVersion>
   </PropertyGroup>
 
